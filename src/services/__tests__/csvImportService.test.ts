@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { createSampleOffers } from '@/data/defaults';
+import {
+  createSampleOffers,
+  createSampleSavedComparison,
+  DEFAULT_APP_SETTINGS,
+} from '@/data/defaults';
 import { compareProperties } from '@/engine/comparisonEngine';
 import { calculatePropertyCost } from '@/engine/costCalculator';
 import {
+  exportAddedOffersToCsv,
+  exportFullBackupJson,
   generateCsvTemplateContent,
+  importDataFromText,
   importPropertyOffersFromCsv,
   parseCsvMatrix,
 } from '@/services/csvImportService';
@@ -73,5 +80,68 @@ describe('csvImportService', () => {
   it('returns an error when CSV lacks recognizable columns or data rows', () => {
     expect(importPropertyOffersFromCsv('').errors.length).toBeGreaterThan(0);
     expect(importPropertyOffersFromCsv('ColA,ColB\n1,2').errors.length).toBeGreaterThan(0);
+  });
+
+  it('losslessly roundtrips all added offers via exportAddedOffersToCsv -> importDataFromText', () => {
+    const samples = createSampleOffers();
+    // Mutate Offer A with dynamic floor rise rule, facing rule, and optional expense to verify rule fidelity
+    samples[0].floorRise = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'per_sft',
+      startingFloor: 5,
+      selectedFloor: 6,
+      rate: 50,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    samples[0].facingCharges = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'per_sft',
+      rate: 100,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    samples[0].additionalExpenses[0].requirement = 'optional';
+
+    const csv = exportAddedOffersToCsv(samples);
+    const parsed = importDataFromText(csv);
+
+    expect(parsed.sourceFormat).toBe('csv');
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.offers).toHaveLength(samples.length);
+
+    samples.forEach((orig, idx) => {
+      const reimported = parsed.offers[idx];
+      expect(calculatePropertyCost(reimported).totalEstimatedPurchaseCost).toBe(
+        calculatePropertyCost(orig).totalEstimatedPurchaseCost
+      );
+      expect(reimported.additionalExpenses.length).toBe(orig.additionalExpenses.length);
+      expect(reimported.floorRise.rate).toBe(orig.floorRise.rate);
+      expect(reimported.facingCharges.rate).toBe(orig.facingCharges.rate);
+      expect(reimported.pricingMode).toBe(orig.pricingMode);
+    });
+
+    expect(parsed.offers[0].additionalExpenses[0].requirement).toBe('optional');
+  });
+
+  it('roundtrips full JSON backup including saved comparisons and settings', () => {
+    const samples = createSampleOffers();
+    const comparisons = [createSampleSavedComparison()];
+    const json = exportFullBackupJson({
+      properties: samples,
+      comparisons,
+      settings: { ...DEFAULT_APP_SETTINGS, userNamePlaceholder: 'Purna' },
+      activePropertyIds: samples.map((s) => s.id),
+    });
+
+    const parsed = importDataFromText(json);
+    expect(parsed.sourceFormat).toBe('json');
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.offers).toHaveLength(samples.length);
+    expect(parsed.comparisons).toHaveLength(1);
+    expect(parsed.comparisons?.[0].propertyIds).toEqual(parsed.offers.map((o) => o.id));
+    expect(parsed.settings?.userNamePlaceholder).toBe('Purna');
   });
 });

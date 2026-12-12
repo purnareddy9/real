@@ -6,6 +6,7 @@ import {
   ArrowUpDown,
   Award,
   BookmarkPlus,
+  Check,
   CheckCircle2,
   Copy,
   Download,
@@ -26,10 +27,14 @@ import type {
 } from '@/types/property';
 import { getEffectiveBasePrice, getOfferDisplayName } from '@/engine/comparisonEngine';
 import {
-  exportComparisonToCsv,
   exportComparisonToExcel,
   exportComparisonToPdf,
 } from '@/services/exportService';
+import {
+  downloadAddedOffersCsv,
+  exportAddedOffersToCsv,
+  type CsvImportResult,
+} from '@/services/csvImportService';
 import { formatCurrency, formatNumber, formatPercent } from '@/utils/formatters';
 import { HeadToHeadCard } from '@/components/comparison/HeadToHeadCard';
 import { ImportCsvModal } from '@/components/comparison/ImportCsvModal';
@@ -60,7 +65,7 @@ interface ComparisonViewProps {
   onDeleteProperty: (id: string) => void;
   onInspectBreakdown: (id: string) => void;
   onSaveComparisonGroup: (name: string) => void;
-  onImportOffers: (offers: PropertyOffer[], replaceExisting: boolean) => void;
+  onImportResult: (result: CsvImportResult, replaceExisting: boolean) => void;
 }
 
 type SortKey =
@@ -94,7 +99,7 @@ export function ComparisonView({
   onDeleteProperty,
   onInspectBreakdown,
   onSaveComparisonGroup,
-  onImportOffers,
+  onImportResult,
 }: ComparisonViewProps) {
   const [sortKey, setSortKey] = React.useState<SortKey>('total');
   const [sortDir, setSortDir] = React.useState<'ascending' | 'descending'>('ascending');
@@ -102,7 +107,20 @@ export function ComparisonView({
   const [saveName, setSaveName] = React.useState('');
   const [showSaveBar, setShowSaveBar] = React.useState(false);
   const [showImportModal, setShowImportModal] = React.useState(false);
+  const [copiedCsv, setCopiedCsv] = React.useState(false);
   const [sortAnnouncement, setSortAnnouncement] = React.useState('');
+
+  const handleCopyAddedData = async () => {
+    if (allOffers.length === 0) return;
+    const csv = exportAddedOffersToCsv(allOffers);
+    try {
+      await navigator.clipboard.writeText(csv);
+      setCopiedCsv(true);
+      setTimeout(() => setCopiedCsv(false), 2500);
+    } catch {
+      downloadAddedOffersCsv(allOffers);
+    }
+  };
 
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
   const tableCaptionId = React.useId();
@@ -404,17 +422,26 @@ export function ComparisonView({
           <Button
             variant="outline"
             size="sm"
-            disabled={analysis.items.length === 0}
-            onClick={() =>
-              exportComparisonToCsv(analysis, {
-                title: 'Property Comparison Report',
-                currency,
-                numberingSystem,
-              })
-            }
+            disabled={allOffers.length === 0}
+            title="Export all added offers to CSV (re-importable in any tab)"
+            onClick={() => downloadAddedOffersCsv(allOffers)}
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            CSV
+            Export CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={allOffers.length === 0}
+            title="Copy all added offers as CSV to paste into a new tab"
+            onClick={handleCopyAddedData}
+          >
+            {copiedCsv ? (
+              <Check className="h-3.5 w-3.5 text-[var(--status-success)]" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {copiedCsv ? 'Copied!' : 'Copy Data'}
           </Button>
           <Button
             variant="outline"
@@ -910,7 +937,7 @@ export function ComparisonView({
         currency={currency}
         numberingSystem={numberingSystem}
         onClose={() => setShowImportModal(false)}
-        onImportOffers={onImportOffers}
+        onImportResult={onImportResult}
       />
     </div>
   );

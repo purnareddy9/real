@@ -7,11 +7,11 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { CurrencyCode, NumberingSystem, PropertyOffer } from '@/types/property';
+import type { CurrencyCode, NumberingSystem } from '@/types/property';
 import { calculatePropertyCost } from '@/engine/costCalculator';
 import {
   downloadCsvTemplate,
-  importPropertyOffersFromCsv,
+  importDataFromText,
   type CsvImportResult,
 } from '@/services/csvImportService';
 import { formatCurrency, formatNumber } from '@/utils/formatters';
@@ -22,7 +22,7 @@ interface ImportCsvModalProps {
   currency: CurrencyCode;
   numberingSystem: NumberingSystem;
   onClose: () => void;
-  onImportOffers: (offers: PropertyOffer[], replaceExisting: boolean) => void;
+  onImportResult: (result: CsvImportResult, replaceExisting: boolean) => void;
 }
 
 export function ImportCsvModal({
@@ -30,14 +30,14 @@ export function ImportCsvModal({
   currency,
   numberingSystem,
   onClose,
-  onImportOffers,
+  onImportResult,
 }: ImportCsvModalProps) {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const titleId = React.useId();
 
   const [fileName, setFileName] = React.useState('');
-  const [csvText, setCsvText] = React.useState('');
+  const [rawText, setRawText] = React.useState('');
   const [replaceExisting, setReplaceExisting] = React.useState(false);
 
   React.useEffect(() => {
@@ -53,7 +53,7 @@ export function ImportCsvModal({
 
   const resetAndClose = () => {
     setFileName('');
-    setCsvText('');
+    setRawText('');
     setReplaceExisting(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -68,22 +68,22 @@ export function ImportCsvModal({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setCsvText(reader.result);
+        setRawText(reader.result);
       }
     };
     reader.readAsText(file);
   };
 
   const parseResult: CsvImportResult | null = React.useMemo(() => {
-    if (!csvText.trim()) return null;
-    return importPropertyOffersFromCsv(csvText);
-  }, [csvText]);
+    if (!rawText.trim()) return null;
+    return importDataFromText(rawText);
+  }, [rawText]);
 
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
 
   const handleConfirmImport = () => {
     if (!parseResult || parseResult.offers.length === 0) return;
-    onImportOffers(parseResult.offers, replaceExisting);
+    onImportResult(parseResult, replaceExisting);
     resetAndClose();
   };
 
@@ -103,10 +103,10 @@ export function ImportCsvModal({
             </div>
             <div>
               <h2 id={titleId} className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
-                Import Property Offers from CSV
+                Import Property Offers (CSV / Backup)
               </h2>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-                Upload a CSV exported from this app or your own spreadsheet with offer rows.
+                Upload an exported CSV / JSON backup from another tab, or paste copied data below.
               </p>
             </div>
           </div>
@@ -129,7 +129,7 @@ export function ImportCsvModal({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.json,text/csv,application/json"
                 onChange={handleFileChange}
                 className="sr-only"
                 id="csv-file-upload"
@@ -142,7 +142,7 @@ export function ImportCsvModal({
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
-                Choose CSV File
+                Choose CSV / JSON File
               </Button>
               <Button
                 type="button"
@@ -167,14 +167,14 @@ export function ImportCsvModal({
               htmlFor="csv-paste-input"
               className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
             >
-              Or paste CSV text directly:
+              Or paste exported CSV / JSON text copied from another tab:
             </label>
             <Textarea
               id="csv-paste-input"
               rows={4}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              placeholder="Offer,Mode,Size (SFT),Floor,Basic / SFT,Basic / Package Price,GST,Reg. & Stamp Duty,Other / Handover"
+              value={rawText}
+              onChange={(e) => setRawText(e.target.value)}
+              placeholder="Paste copied CSV or JSON data here, or choose a file above..."
               className="font-mono text-xs bg-[var(--surface-card)]"
             />
           </div>
@@ -215,6 +215,9 @@ export function ImportCsvModal({
               <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[var(--status-success)]">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 Ready to import {parseResult.offers.length} property offer(s)
+                {parseResult.comparisons && parseResult.comparisons.length > 0
+                  ? ` + ${parseResult.comparisons.length} saved group(s)`
+                  : ''}
               </span>
               <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
                 <input

@@ -14,6 +14,7 @@ import {
 } from '@/data/defaults';
 import { compareProperties, getOfferDisplayName } from '@/engine/comparisonEngine';
 import { dataRepository } from '@/services/storageService';
+import type { CsvImportResult } from '@/services/csvImportService';
 import { CURRENCY_CONFIG } from '@/utils/formatters';
 import {
   applyThemePreference,
@@ -218,11 +219,23 @@ export default function App() {
     setSubView('breakdown');
   };
 
-  const handleImportOffers = (imported: PropertyOffer[], replaceExisting: boolean) => {
+  const handleImportResult = (result: CsvImportResult, replaceExisting: boolean) => {
+    const imported = result.offers;
     if (imported.length === 0) return;
+
     if (replaceExisting) {
       setProperties(imported);
-      setActivePropertyIds(imported.slice(0, 10).map((o) => o.id));
+      const nextActive =
+        result.activePropertyIds && result.activePropertyIds.length > 0
+          ? result.activePropertyIds.slice(0, 10)
+          : imported.slice(0, 10).map((o) => o.id);
+      setActivePropertyIds(nextActive);
+      if (result.comparisons) {
+        setComparisons(result.comparisons);
+      }
+      if (result.settings) {
+        setSettings((prev) => ({ ...prev, ...result.settings }));
+      }
     } else {
       setProperties((prev) => [...prev, ...imported]);
       setActivePropertyIds((prev) => {
@@ -233,6 +246,9 @@ export default function App() {
         }
         return next;
       });
+      if (result.comparisons && result.comparisons.length > 0) {
+        setComparisons((prev) => [...result.comparisons!, ...prev]);
+      }
     }
     setCalculatorOfferId(imported[0].id);
   };
@@ -433,7 +449,7 @@ export default function App() {
             }}
             onInspectBreakdown={handleInspectBreakdown}
             onSaveComparisonGroup={handleSaveActiveComparisonGroup}
-            onImportOffers={handleImportOffers}
+            onImportResult={handleImportResult}
           />
         )}
 
@@ -515,8 +531,12 @@ export default function App() {
             settings={settings}
             themePreference={themePreference}
             hasSampleData={hasSampleData}
+            allOffers={properties}
+            comparisons={comparisons}
+            activePropertyIds={activePropertyIds}
             onUpdateSettings={setSettings}
             onChangeThemePreference={handleChangeThemePreference}
+            onImportResult={handleImportResult}
             onDeleteSampleData={() => setConfirmState({ kind: 'delete-sample' })}
             onRestoreSampleData={handleRestoreSampleData}
             onClearAllData={() => setConfirmState({ kind: 'clear-all' })}

@@ -1,11 +1,31 @@
 import * as React from 'react';
-import { Monitor, Moon, RotateCcw, Sun, Trash2 } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  FileJson,
+  Monitor,
+  Moon,
+  RotateCcw,
+  Sun,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import type {
   AppSettings,
   CurrencyCode,
   NumberingSystem,
+  PropertyOffer,
+  SavedComparisonGroup,
   ThemePreference,
 } from '@/types/property';
+import {
+  downloadAddedOffersCsv,
+  downloadFullBackupJson,
+  exportAddedOffersToCsv,
+  type CsvImportResult,
+} from '@/services/csvImportService';
+import { ImportCsvModal } from '@/components/comparison/ImportCsvModal';
 import { CURRENCY_CONFIG } from '@/utils/formatters';
 import { getSystemResolvedScheme } from '@/utils/theme';
 import {
@@ -24,8 +44,12 @@ interface SettingsViewProps {
   settings: AppSettings;
   themePreference: ThemePreference;
   hasSampleData: boolean;
+  allOffers: PropertyOffer[];
+  comparisons: SavedComparisonGroup[];
+  activePropertyIds: string[];
   onUpdateSettings: (next: AppSettings) => void;
   onChangeThemePreference: (pref: ThemePreference) => void;
+  onImportResult: (result: CsvImportResult, replaceExisting: boolean) => void;
   onDeleteSampleData: () => void;
   onRestoreSampleData: () => void;
   onClearAllData: () => void;
@@ -35,12 +59,29 @@ export function SettingsView({
   settings,
   themePreference,
   hasSampleData,
+  allOffers,
+  comparisons,
+  activePropertyIds,
   onUpdateSettings,
   onChangeThemePreference,
+  onImportResult,
   onDeleteSampleData,
   onRestoreSampleData,
   onClearAllData,
 }: SettingsViewProps) {
+  const [showImportModal, setShowImportModal] = React.useState(false);
+  const [copiedCsv, setCopiedCsv] = React.useState(false);
+
+  const handleCopyCsv = async () => {
+    if (allOffers.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(exportAddedOffersToCsv(allOffers));
+      setCopiedCsv(true);
+      setTimeout(() => setCopiedCsv(false), 2500);
+    } catch {
+      downloadAddedOffersCsv(allOffers);
+    }
+  };
   const [systemScheme, setSystemScheme] = React.useState<'light' | 'dark'>(() =>
     getSystemResolvedScheme()
   );
@@ -227,6 +268,57 @@ export function SettingsView({
         </CardContent>
       </Card>
 
+      {/* Cross-Tab Export & Import */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Export &amp; Import Data (New Tab / Backup)</CardTitle>
+          <CardDescription>
+            Export all {allOffers.length} added offer(s) and saved comparisons to move them into another browser tab or deployment.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-3">
+          <Button
+            variant="outline"
+            disabled={allOffers.length === 0}
+            onClick={() => downloadAddedOffersCsv(allOffers)}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Export All Offers (.csv)
+          </Button>
+          <Button
+            variant="outline"
+            disabled={allOffers.length === 0}
+            onClick={handleCopyCsv}
+          >
+            {copiedCsv ? (
+              <Check className="h-4 w-4 text-[var(--status-success)]" aria-hidden="true" />
+            ) : (
+              <Copy className="h-4 w-4" aria-hidden="true" />
+            )}
+            {copiedCsv ? 'Copied CSV!' : 'Copy Offers CSV'}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={allOffers.length === 0}
+            onClick={() =>
+              downloadFullBackupJson({
+                properties: allOffers,
+                comparisons,
+                settings,
+                activePropertyIds,
+              })
+            }
+          >
+            <FileJson className="h-4 w-4" aria-hidden="true" />
+            Export Full Backup (.json)
+          </Button>
+          <Button onClick={() => setShowImportModal(true)}>
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            Import CSV / Backup
+          </Button>
+        </CardContent>
+      </Card>
+
       {/* Data Management */}
       <Card>
         <CardHeader>
@@ -252,6 +344,14 @@ export function SettingsView({
           </Button>
         </CardContent>
       </Card>
+
+      <ImportCsvModal
+        open={showImportModal}
+        currency={settings.currency}
+        numberingSystem={settings.numberingSystem}
+        onClose={() => setShowImportModal(false)}
+        onImportResult={onImportResult}
+      />
     </div>
   );
 }
