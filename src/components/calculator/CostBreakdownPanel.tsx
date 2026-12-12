@@ -159,6 +159,56 @@ export function CostBreakdownPanel({
         </CardContent>
       </Card>
 
+      {/* UDS & Estimated Land Value Equity */}
+      {breakdown.uds.hasUdsData && (
+        <Card className="border-amber-500/30 bg-amber-50/40 dark:bg-amber-950/20">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-[var(--text-primary)]">
+              UDS &amp; Land Value Breakdown
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0 grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <span className="block text-[var(--text-secondary)]">UDS Land Share</span>
+              <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                {breakdown.uds.udsSqYds} Sq.Yds ({breakdown.uds.udsSft} SFT)
+              </span>
+            </div>
+            <div>
+              <span className="block text-[var(--text-secondary)]">Total Cost / Sq.Yd UDS</span>
+              <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                {breakdown.uds.totalCostPerUdsSqYd > 0
+                  ? fmt(breakdown.uds.totalCostPerUdsSqYd)
+                  : '—'}
+              </span>
+            </div>
+            {breakdown.uds.landValue > 0 && (
+              <>
+                <div>
+                  <span className="block text-[var(--text-secondary)]">
+                    Est. Land Value ({breakdown.uds.landSharePercentOfTotal}%)
+                  </span>
+                  <span className="font-bold tabular-nums text-[var(--status-success)]">
+                    {fmt(breakdown.uds.landValue)}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[var(--text-secondary)]">
+                    Net Structure (Total − Land)
+                  </span>
+                  <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                    {fmt(breakdown.uds.effectiveStructureCost)}
+                    {breakdown.uds.structureCostPerFlatSft > 0
+                      ? ` (${fmt(breakdown.uds.structureCostPerFlatSft)}/SFT)`
+                      : ''}
+                  </span>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Reverse / Implied Base Price Box for All-Inclusive Packages */}
       {imp && (
         <Card className="border-emerald-500/35 bg-[var(--status-success-bg)]/50">

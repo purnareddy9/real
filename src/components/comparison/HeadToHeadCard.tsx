@@ -135,7 +135,7 @@ export function HeadToHeadCard({
                 >
                   <td className="py-2.5 pr-3 text-[var(--text-primary)]">{row.label}</td>
                   <td className="py-2.5 px-3 text-right tabular-nums">
-                    <div>{fmt(row.offerAValue)}</div>
+                    <div>{row.displayA ?? fmt(row.offerAValue)}</div>
                     {row.noteA && (
                       <div className="text-[11px] font-normal text-[var(--text-muted)]">
                         {row.noteA}
@@ -143,7 +143,7 @@ export function HeadToHeadCard({
                     )}
                   </td>
                   <td className="py-2.5 px-3 text-right tabular-nums">
-                    <div>{fmt(row.offerBValue)}</div>
+                    <div>{row.displayB ?? fmt(row.offerBValue)}</div>
                     {row.noteB && (
                       <div className="text-[11px] font-normal text-[var(--text-muted)]">
                         {row.noteB}
@@ -151,7 +151,19 @@ export function HeadToHeadCard({
                     )}
                   </td>
                   <td className="py-2.5 pl-3 text-right tabular-nums whitespace-nowrap">
-                    {row.deltaBMinusA === 0 ? (
+                    {row.displayDelta ? (
+                      <span
+                        className={
+                          row.deltaBMinusA > 0
+                            ? 'font-semibold text-[var(--status-success)]'
+                            : row.deltaBMinusA < 0
+                            ? 'font-semibold text-[var(--status-danger)]'
+                            : 'text-[var(--text-muted)]'
+                        }
+                      >
+                        {row.displayDelta}
+                      </span>
+                    ) : row.deltaBMinusA === 0 ? (
                       <span className="text-[var(--text-muted)]">—</span>
                     ) : row.deltaBMinusA < 0 ? (
                       <span className="font-semibold text-[var(--status-success)]">

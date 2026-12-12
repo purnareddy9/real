@@ -2,6 +2,14 @@ export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP' | 'AED' | 'SGD';
 
 export type NumberingSystem = 'indian' | 'international';
 
+export type UdsUnit = 'sq_yds' | 'sft';
+
+export interface UdsConfig {
+  udsArea: number;
+  udsUnit: UdsUnit;
+  landRatePerUnit: number;
+}
+
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 export type PricingMode = 'itemized' | 'all_inclusive';
@@ -182,6 +190,7 @@ export interface PropertyOffer {
   registration: RegistrationConfig;
   customTaxes: CustomTaxItem[];
   additionalExpenses: AdditionalExpense[];
+  uds?: UdsConfig;
   createdAt: string;
   updatedAt: string;
 }
@@ -230,6 +239,21 @@ export interface ValidationWarning {
   field?: string;
   message: string;
   isCriticalMissingData?: boolean;
+}
+
+export interface UdsBreakdown {
+  hasUdsData: boolean;
+  udsArea: number;
+  udsUnit: UdsUnit;
+  udsSqYds: number;
+  udsSft: number;
+  landRatePerUnit: number;
+  landRatePerSqYd: number;
+  landValue: number;
+  landSharePercentOfTotal: number;
+  effectiveStructureCost: number;
+  structureCostPerFlatSft: number;
+  totalCostPerUdsSqYd: number;
 }
 
 export interface PropertyCostBreakdown {
@@ -304,6 +328,7 @@ export interface PropertyCostBreakdown {
   totalAdditionalCharges: number;
   totalEstimatedPurchaseCost: number;
   allInclusivePricePerSft: number;
+  uds: UdsBreakdown;
   isEstimated: boolean;
   hasCriticalMissingData: boolean;
   warnings: ValidationWarning[];

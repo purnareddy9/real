@@ -594,4 +594,35 @@ describe('calculatePropertyCost', () => {
     expect(Math.round(inclFloorFacing)).toBe(9422222);
     expect(Math.round(inclFloorFacing / 1350)).toBe(6979);
   });
+
+  it('computes UDS area conversions, estimated land value, and net structure cost accurately', () => {
+    const offer = createEmptyPropertyOffer('UDS Test');
+    offer.basicInfo.flatSizeSft = 1350;
+    offer.basicPrice = { pricePerSft: 6800, totalBasicPrice: 9180000, lastEditedField: 'per_sft' };
+    offer.uds = {
+      udsArea: 42,
+      udsUnit: 'sq_yds',
+      landRatePerUnit: 75000,
+    };
+
+    const res = calculatePropertyCost(offer);
+    expect(res.uds.hasUdsData).toBe(true);
+    expect(res.uds.udsSqYds).toBe(42);
+    expect(res.uds.udsSft).toBe(378);
+    expect(res.uds.landValue).toBe(3150000);
+    expect(res.uds.effectiveStructureCost).toBe(res.totalEstimatedPurchaseCost - 3150000);
+    expect(res.uds.landSharePercentOfTotal).toBeGreaterThan(0);
+
+    // Also test SFT unit normalization (378 SFT = 42 Sq.Yds)
+    offer.uds = {
+      udsArea: 378,
+      udsUnit: 'sft',
+      landRatePerUnit: 10000,
+    };
+    const resSft = calculatePropertyCost(offer);
+    expect(resSft.uds.udsSqYds).toBe(42);
+    expect(resSft.uds.udsSft).toBe(378);
+    expect(resSft.uds.landValue).toBe(3780000);
+    expect(resSft.uds.landRatePerSqYd).toBe(90000);
+  });
 });

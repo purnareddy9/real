@@ -147,6 +147,13 @@ export const propertyOfferSchema = z.object({
       notes: z.string(),
     })
   ),
+  uds: z
+    .object({
+      udsArea: nonNegativeNumber,
+      udsUnit: z.enum(['sq_yds', 'sft']).default('sq_yds'),
+      landRatePerUnit: nonNegativeNumber,
+    })
+    .optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

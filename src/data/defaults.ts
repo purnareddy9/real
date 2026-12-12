@@ -235,6 +235,11 @@ export function createEmptyPropertyOffer(label = ''): PropertyOffer {
     },
     customTaxes: [],
     additionalExpenses: [],
+    uds: {
+      udsArea: 0,
+      udsUnit: 'sq_yds',
+      landRatePerUnit: 0,
+    },
     createdAt: now,
     updatedAt: now,
   };
@@ -372,6 +377,11 @@ export function createSampleOffers(): PropertyOffer[] {
         notes: 'Water meter + pipeline connection',
       }),
     ],
+    uds: {
+      udsArea: 42,
+      udsUnit: 'sq_yds',
+      landRatePerUnit: 75000,
+    },
     createdAt: now,
     updatedAt: now,
   };
@@ -505,6 +515,11 @@ export function createSampleOffers(): PropertyOffer[] {
         notes: 'Excluded handover expense',
       }),
     ],
+    uds: {
+      udsArea: 42,
+      udsUnit: 'sq_yds',
+      landRatePerUnit: 75000,
+    },
     createdAt: now,
     updatedAt: now,
   };
@@ -638,6 +653,11 @@ export function createSampleOffers(): PropertyOffer[] {
         notes: 'Water meter + connection',
       }),
     ],
+    uds: {
+      udsArea: 46,
+      udsUnit: 'sq_yds',
+      landRatePerUnit: 80000,
+    },
     createdAt: now,
     updatedAt: now,
   };

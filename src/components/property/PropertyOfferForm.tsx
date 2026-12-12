@@ -600,6 +600,71 @@ export function PropertyOfferForm({
                 </Select>
               </div>
 
+              {/* UDS & Land Value */}
+              <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+                      UDS (Undivided Share of Land) &amp; Land Value
+                    </span>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Optional — compare how much actual land share and estimated land equity each offer gives you.
+                    </p>
+                  </div>
+                  {liveBreakdown.uds.hasUdsData && (
+                    <Badge variant="primary">
+                      {liveBreakdown.uds.udsSqYds} Sq.Yds ({liveBreakdown.uds.udsSft} SFT)
+                      {liveBreakdown.uds.landValue > 0
+                        ? ` · Land ${fmt(liveBreakdown.uds.landValue)} (${liveBreakdown.uds.landSharePercentOfTotal}%)`
+                        : ''}
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="uds-area">UDS Area</Label>
+                    <Controller
+                      control={control}
+                      name="uds.udsArea"
+                      render={({ field }) => (
+                        <NumericTextInput
+                          id="uds-area"
+                          value={field.value ?? 0}
+                          onValueChange={field.onChange}
+                          placeholder="e.g. 42"
+                        />
+                      )}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="uds-unit">UDS Unit</Label>
+                    <Select id="uds-unit" {...register('uds.udsUnit')}>
+                      <option value="sq_yds">Sq. Yards (Sq. Yds)</option>
+                      <option value="sft">Sq. Feet (SFT)</option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="uds-land-rate">
+                      Est. Land Rate /{' '}
+                      {watchedValues?.uds?.udsUnit === 'sft' ? 'SFT' : 'Sq.Yd'} ({currency})
+                    </Label>
+                    <Controller
+                      control={control}
+                      name="uds.landRatePerUnit"
+                      render={({ field }) => (
+                        <NumericTextInput
+                          id="uds-land-rate"
+                          value={field.value ?? 0}
+                          onValueChange={field.onChange}
+                          placeholder="e.g. 75000"
+                        />
+                      )}
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-1 sm:col-span-2 lg:col-span-3">
                 <Label htmlFor="property-notes">Notes</Label>
                 <Textarea id="property-notes" placeholder="Additional offer terms..." {...register('basicInfo.notes')} />

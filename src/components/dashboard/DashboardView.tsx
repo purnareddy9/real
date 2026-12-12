@@ -95,6 +95,12 @@ export function DashboardView({
       additionalCharges: breakdown.totalAdditionalCharges,
       finalCost: breakdown.totalEstimatedPurchaseCost,
       allInPerSft: breakdown.allInclusivePricePerSft,
+      udsSqYds: breakdown.uds.udsSqYds,
+      landValue: breakdown.uds.landValue,
+      structureCost:
+        breakdown.uds.landValue > 0
+          ? breakdown.uds.effectiveStructureCost
+          : breakdown.totalEstimatedPurchaseCost,
       isCheapest,
       isMostExpensive,
     };
@@ -490,6 +496,43 @@ export function DashboardView({
             </div>
           </CardContent>
         </Card>
+
+        {chartData.some((c) => c.landValue > 0) && (
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>UDS Land Value vs Net Structure &amp; Charges Cost</CardTitle>
+              <CardDescription>
+                Shows how much of each offer&apos;s total cost goes toward actual UDS land equity vs construction &amp; charges
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="h-64 sm:h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 11 }} width={56} />
+                    <Tooltip formatter={(value) => fmt(Number(value ?? 0))} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar
+                      dataKey="landValue"
+                      stackId="uds"
+                      name="Est. UDS Land Value"
+                      fill="#059669"
+                    />
+                    <Bar
+                      dataKey="structureCost"
+                      stackId="uds"
+                      name="Net Structure & Other Charges"
+                      fill="#3b82f6"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

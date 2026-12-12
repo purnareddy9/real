@@ -83,6 +83,8 @@ type SortKey =
   | 'otherExpenses'
   | 'total'
   | 'allInPerSft'
+  | 'uds'
+  | 'landValue'
   | 'diff';
 
 export function ComparisonView({
@@ -193,6 +195,10 @@ export function ComparisonView({
           return breakdown.totalEstimatedPurchaseCost;
         case 'allInPerSft':
           return breakdown.allInclusivePricePerSft;
+        case 'uds':
+          return breakdown.uds.udsSqYds;
+        case 'landValue':
+          return breakdown.uds.landValue;
         case 'diff':
           return item.differenceFromCheapest;
       }
@@ -602,6 +608,24 @@ export function ComparisonView({
                         {fmt(breakdown.otherExpenses.totalAdded)}
                       </span>
                     </div>
+                    {breakdown.uds.hasUdsData && (
+                      <>
+                        <div>
+                          <span className="block text-[var(--text-muted)]">UDS Share</span>
+                          <span className="font-medium text-[var(--text-primary)] tabular-nums">
+                            {breakdown.uds.udsSqYds} Sq.Yds ({breakdown.uds.udsSft} SFT)
+                          </span>
+                        </div>
+                        <div>
+                          <span className="block text-[var(--text-muted)]">Est. Land Value</span>
+                          <span className="font-semibold text-[var(--status-success)] tabular-nums">
+                            {breakdown.uds.landValue > 0
+                              ? `${fmt(breakdown.uds.landValue)} (${breakdown.uds.landSharePercentOfTotal}%)`
+                              : 'Enter land rate'}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -663,7 +687,7 @@ export function ComparisonView({
           aria-labelledby={tableCaptionId}
           className="overflow-x-auto max-w-full"
         >
-          <table className="w-full min-w-[1360px] border-separate border-spacing-0 text-left text-sm">
+          <table className="w-full min-w-[1520px] border-separate border-spacing-0 text-left text-sm">
             <caption
               id={tableCaptionId}
               className="px-4 py-2.5 text-left text-xs text-[var(--text-secondary)] border-b border-[var(--border-subtle)] bg-[var(--surface-card)]"
@@ -686,6 +710,8 @@ export function ComparisonView({
                 {renderSortHeader('otherExpenses', 'Additional Charges', true)}
                 {renderSortHeader('total', 'Final Cost', true)}
                 {renderSortHeader('allInPerSft', 'All-In / SFT', true)}
+                {renderSortHeader('uds', 'UDS', true)}
+                {renderSortHeader('landValue', 'Est. Land Value', true)}
                 {renderSortHeader('diff', 'vs Cheapest', true)}
                 <th
                   scope="col"
@@ -698,7 +724,7 @@ export function ComparisonView({
             <tbody className="divide-y divide-[var(--border-subtle)]">
               {filteredAndSortedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={16} className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
+                  <td colSpan={18} className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
                     No property offers match. Click &ldquo;Add Offer&rdquo; to add one.
                   </td>
                 </tr>
@@ -841,6 +867,37 @@ export function ComparisonView({
                         {offer.basicInfo.flatSizeSft > 0
                           ? fmt(breakdown.allInclusivePricePerSft)
                           : '—'}
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
+                        {breakdown.uds.hasUdsData ? (
+                          <div>
+                            <span className="font-medium">{breakdown.uds.udsSqYds} Sq.Yds</span>
+                            <span className="block text-[10px] text-[var(--text-muted)]">
+                              {breakdown.uds.udsSft} SFT
+                            </span>
+                          </div>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
+                        {breakdown.uds.landValue > 0 ? (
+                          <div>
+                            <span className="font-semibold text-[var(--status-success)]">
+                              {fmt(breakdown.uds.landValue)}
+                            </span>
+                            <span className="block text-[10px] text-[var(--text-muted)]">
+                              {breakdown.uds.landSharePercentOfTotal}% · Net{' '}
+                              {fmt(breakdown.uds.effectiveStructureCost)}
+                            </span>
+                          </div>
+                        ) : breakdown.uds.hasUdsData && breakdown.uds.totalCostPerUdsSqYd > 0 ? (
+                          <span className="text-[11px] text-[var(--text-muted)]">
+                            {fmt(breakdown.uds.totalCostPerUdsSqYd)}/Sq.Yd
+                          </span>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
                         {breakdown.hasCriticalMissingData ? (

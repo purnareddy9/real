@@ -121,6 +121,8 @@ describe('csvImportService', () => {
       expect(reimported.floorRise.rate).toBe(orig.floorRise.rate);
       expect(reimported.facingCharges.rate).toBe(orig.facingCharges.rate);
       expect(reimported.pricingMode).toBe(orig.pricingMode);
+      expect(reimported.uds?.udsArea).toBe(orig.uds?.udsArea);
+      expect(reimported.uds?.landRatePerUnit).toBe(orig.uds?.landRatePerUnit);
     });
 
     expect(parsed.offers[0].additionalExpenses[0].requirement).toBe('optional');

@@ -404,6 +404,10 @@ export function exportAddedOffersToCsv(offers: PropertyOffer[]): string {
     'Additional Expenses Detail',
     'Other / Handover',
     'Total Purchase Cost',
+    'UDS Area',
+    'UDS Unit',
+    'Land Rate / Unit',
+    'Est. Land Value',
     'Notes',
   ];
 
@@ -533,6 +537,10 @@ export function exportAddedOffersToCsv(offers: PropertyOffer[]): string {
       serializeAdditionalExpenses(offer.additionalExpenses),
       breakdown.otherExpenses.totalAdded,
       breakdown.totalEstimatedPurchaseCost,
+      offer.uds?.udsArea ?? 0,
+      offer.uds?.udsUnit ?? 'sq_yds',
+      offer.uds?.landRatePerUnit ?? 0,
+      breakdown.uds.landValue,
       offer.basicInfo.notes,
     ];
   });
@@ -637,6 +645,11 @@ function sanitizeImportedOffer(raw: Partial<PropertyOffer>, index: number): Prop
     additionalExpenses: Array.isArray(raw.additionalExpenses)
       ? raw.additionalExpenses.map((e) => ({ ...e, id: createId('exp') }))
       : [],
+    uds: {
+      udsArea: raw.uds?.udsArea ?? base.uds?.udsArea ?? 0,
+      udsUnit: raw.uds?.udsUnit ?? base.uds?.udsUnit ?? 'sq_yds',
+      landRatePerUnit: raw.uds?.landRatePerUnit ?? base.uds?.landRatePerUnit ?? 0,
+    },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -863,6 +876,9 @@ export function importPropertyOffersFromCsv(csvText: string): CsvImportResult {
     documentation: findColumnIndex(normHeaders, ['documentation', 'documentation charges']),
     water: findColumnIndex(normHeaders, ['water', 'water meter', 'water connection']),
     electricity: findColumnIndex(normHeaders, ['electricity', 'electricity charges']),
+    udsArea: findColumnIndex(normHeaders, ['uds area', 'uds sq yds', 'uds sft', 'uds']),
+    udsUnit: findColumnIndex(normHeaders, ['uds unit']),
+    landRate: findColumnIndex(normHeaders, ['land rate unit', 'land rate', 'land rate per unit', 'land price']),
     notes: findColumnIndex(normHeaders, ['notes', 'remarks', 'comments']),
   };
 
@@ -913,6 +929,15 @@ export function importPropertyOffersFromCsv(csvText: string): CsvImportResult {
     if (getRaw(col.facing)) offer.basicInfo.facing = getRaw(col.facing);
     if (getRaw(col.possession)) offer.basicInfo.possessionDate = getRaw(col.possession);
     if (getRaw(col.notes)) offer.basicInfo.notes = getRaw(col.notes);
+
+    const udsAreaCell = getParsed(col.udsArea);
+    const udsUnitRaw = getRaw(col.udsUnit).toLowerCase();
+    const landRateCell = getParsed(col.landRate);
+    offer.uds = {
+      udsArea: udsAreaCell.kind === 'number' ? Math.max(0, udsAreaCell.value) : 0,
+      udsUnit: udsUnitRaw.includes('sft') || udsUnitRaw.includes('ft') ? 'sft' : 'sq_yds',
+      landRatePerUnit: landRateCell.kind === 'number' ? Math.max(0, landRateCell.value) : 0,
+    };
 
     const saleTypeRaw = getRaw(col.saleType).toLowerCase();
     if (saleTypeRaw.includes('resale')) {

@@ -1315,6 +1315,45 @@ export function calculatePropertyCost(
   const allInclusivePricePerSft =
     flatSizeSft > 0 ? roundCurrency(totalEstimatedPurchaseCost / flatSizeSft) : 0;
 
+  // UDS (Undivided Share of Land) & Estimated Land Value metrics (informational equity breakdown, does not add to purchase cost)
+  const rawUdsArea = Math.max(0, sanitizeNumber(offer.uds?.udsArea ?? 0));
+  const udsUnit = offer.uds?.udsUnit ?? 'sq_yds';
+  const rawLandRate = Math.max(0, sanitizeNumber(offer.uds?.landRatePerUnit ?? 0));
+  const udsSqYds =
+    udsUnit === 'sft' ? Number((rawUdsArea / 9).toFixed(2)) : Number(rawUdsArea.toFixed(2));
+  const udsSft = udsUnit === 'sft' ? rawUdsArea : roundCurrency(rawUdsArea * 9);
+  const landRatePerSqYd =
+    udsUnit === 'sft' ? roundCurrency(rawLandRate * 9) : roundCurrency(rawLandRate);
+  const landValue =
+    rawUdsArea > 0 && rawLandRate > 0 ? roundCurrency(rawUdsArea * rawLandRate) : 0;
+  const landSharePercentOfTotal =
+    landValue > 0 && totalEstimatedPurchaseCost > 0
+      ? Number(((landValue / totalEstimatedPurchaseCost) * 100).toFixed(1))
+      : 0;
+  const effectiveStructureCost =
+    landValue > 0 ? roundCurrency(Math.max(0, totalEstimatedPurchaseCost - landValue)) : 0;
+  const structureCostPerFlatSft =
+    landValue > 0 && flatSizeSft > 0 ? roundCurrency(effectiveStructureCost / flatSizeSft) : 0;
+  const totalCostPerUdsSqYd =
+    udsSqYds > 0 && totalEstimatedPurchaseCost > 0
+      ? roundCurrency(totalEstimatedPurchaseCost / udsSqYds)
+      : 0;
+
+  const uds = {
+    hasUdsData: rawUdsArea > 0,
+    udsArea: rawUdsArea,
+    udsUnit,
+    udsSqYds,
+    udsSft,
+    landRatePerUnit: rawLandRate,
+    landRatePerSqYd,
+    landValue,
+    landSharePercentOfTotal,
+    effectiveStructureCost,
+    structureCostPerFlatSft,
+    totalCostPerUdsSqYd,
+  };
+
   const isEstimated =
     (!gstIncluded && gstIsEstimated && gstAmount > 0) ||
     (!regIncluded && regIsEstimated && registrationTotalAdded > 0) ||
@@ -1418,6 +1457,7 @@ export function calculatePropertyCost(
     totalAdditionalCharges,
     totalEstimatedPurchaseCost,
     allInclusivePricePerSft,
+    uds,
     isEstimated,
     hasCriticalMissingData,
     warnings,

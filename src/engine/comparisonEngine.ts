@@ -20,6 +20,9 @@ export interface HeadToHeadRow {
   deltaBMinusA: number; // Negative means Offer B is cheaper by |delta|
   noteA?: string;
   noteB?: string;
+  displayA?: string;
+  displayB?: string;
+  displayDelta?: string;
   isSummary?: boolean;
 }
 
@@ -195,6 +198,60 @@ export function compareTwoOffersHeadToHead(
     },
   ];
 
+  if (a.uds.hasUdsData || b.uds.hasUdsData) {
+    const udsDiff = Number((b.uds.udsSqYds - a.uds.udsSqYds).toFixed(2));
+    rows.push({
+      label: 'UDS (Undivided Share of Land)',
+      offerAValue: a.uds.udsSqYds,
+      offerBValue: b.uds.udsSqYds,
+      deltaBMinusA: udsDiff,
+      displayA: a.uds.hasUdsData ? `${a.uds.udsSqYds} Sq.Yds` : '—',
+      displayB: b.uds.hasUdsData ? `${b.uds.udsSqYds} Sq.Yds` : '—',
+      noteA: a.uds.hasUdsData ? `${a.uds.udsSft} SFT` : undefined,
+      noteB: b.uds.hasUdsData ? `${b.uds.udsSft} SFT` : undefined,
+      displayDelta:
+        udsDiff === 0
+          ? 'Equal'
+          : udsDiff > 0
+          ? `+${udsDiff} Sq.Yds (B more land)`
+          : `${udsDiff} Sq.Yds (A more land)`,
+    });
+
+    if (a.uds.landValue > 0 || b.uds.landValue > 0) {
+      const landDiff = roundCurrency(b.uds.landValue - a.uds.landValue);
+      rows.push({
+        label: 'Estimated Land Value (Equity Inside Price)',
+        offerAValue: a.uds.landValue,
+        offerBValue: b.uds.landValue,
+        deltaBMinusA: landDiff,
+        noteA: a.uds.landValue > 0 ? `${a.uds.landSharePercentOfTotal}% of total` : undefined,
+        noteB: b.uds.landValue > 0 ? `${b.uds.landSharePercentOfTotal}% of total` : undefined,
+        displayDelta:
+          landDiff === 0
+            ? 'Equal'
+            : landDiff > 0
+            ? `+${fmt(landDiff)} (B more land value)`
+            : `−${fmt(Math.abs(landDiff))} (A more land value)`,
+      });
+
+      const structDiff = roundCurrency(b.uds.effectiveStructureCost - a.uds.effectiveStructureCost);
+      rows.push({
+        label: 'Net Structure & Charges (Total − Land)',
+        offerAValue: a.uds.effectiveStructureCost,
+        offerBValue: b.uds.effectiveStructureCost,
+        deltaBMinusA: structDiff,
+        noteA:
+          a.uds.structureCostPerFlatSft > 0
+            ? `${fmt(a.uds.structureCostPerFlatSft)}/SFT`
+            : undefined,
+        noteB:
+          b.uds.structureCostPerFlatSft > 0
+            ? `${fmt(b.uds.structureCostPerFlatSft)}/SFT`
+            : undefined,
+      });
+    }
+  }
+
   const diffTotal = roundCurrency(
     a.totalEstimatedPurchaseCost - b.totalEstimatedPurchaseCost
   );
@@ -240,6 +297,22 @@ export function compareTwoOffersHeadToHead(
       )}/SFT (${fmt(cheaperBase.baseAmount)} total) vs ${fmt(
         pricierBase.basePerSft
       )}/SFT on ${pricierName}.`
+    );
+  }
+
+  if (a.uds.hasUdsData && b.uds.hasUdsData && a.uds.udsSqYds !== b.uds.udsSqYds) {
+    const moreLandItem = b.uds.udsSqYds > a.uds.udsSqYds ? itemB : itemA;
+    const lessLandItem = b.uds.udsSqYds > a.uds.udsSqYds ? itemA : itemB;
+    const extraSqYds = Number(
+      (moreLandItem.breakdown.uds.udsSqYds - lessLandItem.breakdown.uds.udsSqYds).toFixed(2)
+    );
+    const extraLandValue = roundCurrency(
+      moreLandItem.breakdown.uds.landValue - lessLandItem.breakdown.uds.landValue
+    );
+    summaryHighlights.push(
+      `${getOfferDisplayName(moreLandItem.offer)} provides ${extraSqYds} Sq.Yds more UDS (${moreLandItem.breakdown.uds.udsSqYds} vs ${lessLandItem.breakdown.uds.udsSqYds} Sq.Yds)${
+        extraLandValue > 0 ? `, adding ~${fmt(extraLandValue)} in estimated land value` : ''
+      }.`
     );
   }
 
@@ -523,6 +596,29 @@ export function compareProperties(
           numbering
         )}.`
       );
+    }
+
+    const withUds = validComparisonItems.filter((i) => i.breakdown.uds.hasUdsData);
+    if (withUds.length >= 2) {
+      const sortedByUds = [...withUds].sort(
+        (a, b) => b.breakdown.uds.udsSqYds - a.breakdown.uds.udsSqYds
+      );
+      const topUds = sortedByUds[0];
+      const lowUds = sortedByUds[sortedByUds.length - 1];
+      if (topUds.breakdown.uds.udsSqYds > lowUds.breakdown.uds.udsSqYds) {
+        const landDiff = roundCurrency(
+          topUds.breakdown.uds.landValue - lowUds.breakdown.uds.landValue
+        );
+        insights.push(
+          `${getOfferDisplayName(topUds.offer)} gives the largest land share (${
+            topUds.breakdown.uds.udsSqYds
+          } Sq.Yds vs ${lowUds.breakdown.uds.udsSqYds} Sq.Yds)${
+            landDiff > 0
+              ? ` — ${formatCurrency(landDiff, currency, numbering)} more estimated land value.`
+              : '.'
+          }`
+        );
+      }
     }
   }
 

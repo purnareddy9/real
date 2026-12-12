@@ -18,7 +18,7 @@ const STORAGE_KEYS = {
   sampleVersion: 'propvalue.sampleVersion',
 } as const;
 
-const CURRENT_SAMPLE_VERSION = '4';
+const CURRENT_SAMPLE_VERSION = '5';
 
 /**
  * Backend-ready repository interface.
@@ -152,6 +152,11 @@ export class LocalStorageRepository implements DataRepository {
         rate: 0,
         manualOverrideEnabled: false,
         manualOverrideAmount: 0,
+      },
+      uds: p.uds ?? {
+        udsArea: 0,
+        udsUnit: 'sq_yds',
+        landRatePerUnit: 0,
       },
     }));
     const comparisons = safeReadJson<SavedComparisonGroup[]>(STORAGE_KEYS.comparisons) ?? [];
