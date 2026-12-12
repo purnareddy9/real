@@ -218,6 +218,25 @@ export default function App() {
     setSubView('breakdown');
   };
 
+  const handleImportOffers = (imported: PropertyOffer[], replaceExisting: boolean) => {
+    if (imported.length === 0) return;
+    if (replaceExisting) {
+      setProperties(imported);
+      setActivePropertyIds(imported.slice(0, 10).map((o) => o.id));
+    } else {
+      setProperties((prev) => [...prev, ...imported]);
+      setActivePropertyIds((prev) => {
+        const next = [...prev];
+        for (const offer of imported) {
+          if (next.length >= 10) break;
+          if (!next.includes(offer.id)) next.push(offer.id);
+        }
+        return next;
+      });
+    }
+    setCalculatorOfferId(imported[0].id);
+  };
+
   const handleCreateComparisonGroup = (
     groupData: Omit<SavedComparisonGroup, 'id' | 'createdAt' | 'updatedAt'>
   ) => {
@@ -414,6 +433,7 @@ export default function App() {
             }}
             onInspectBreakdown={handleInspectBreakdown}
             onSaveComparisonGroup={handleSaveActiveComparisonGroup}
+            onImportOffers={handleImportOffers}
           />
         )}
 

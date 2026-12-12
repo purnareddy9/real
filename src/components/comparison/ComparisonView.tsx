@@ -15,6 +15,7 @@ import {
   Plus,
   Trash2,
   Trophy,
+  Upload,
 } from 'lucide-react';
 import type {
   ComparisonAnalysis,
@@ -31,6 +32,7 @@ import {
 } from '@/services/exportService';
 import { formatCurrency, formatNumber, formatPercent } from '@/utils/formatters';
 import { HeadToHeadCard } from '@/components/comparison/HeadToHeadCard';
+import { ImportCsvModal } from '@/components/comparison/ImportCsvModal';
 import { NegotiationAndLoanPanel } from '@/components/comparison/NegotiationAndLoanPanel';
 import {
   Badge,
@@ -58,6 +60,7 @@ interface ComparisonViewProps {
   onDeleteProperty: (id: string) => void;
   onInspectBreakdown: (id: string) => void;
   onSaveComparisonGroup: (name: string) => void;
+  onImportOffers: (offers: PropertyOffer[], replaceExisting: boolean) => void;
 }
 
 type SortKey =
@@ -91,12 +94,14 @@ export function ComparisonView({
   onDeleteProperty,
   onInspectBreakdown,
   onSaveComparisonGroup,
+  onImportOffers,
 }: ComparisonViewProps) {
   const [sortKey, setSortKey] = React.useState<SortKey>('total');
   const [sortDir, setSortDir] = React.useState<'ascending' | 'descending'>('ascending');
   const [modeFilter, setModeFilter] = React.useState<'all' | 'itemized' | 'all_inclusive'>('all');
   const [saveName, setSaveName] = React.useState('');
   const [showSaveBar, setShowSaveBar] = React.useState(false);
+  const [showImportModal, setShowImportModal] = React.useState(false);
   const [sortAnnouncement, setSortAnnouncement] = React.useState('');
 
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
@@ -410,6 +415,14 @@ export function ComparisonView({
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowImportModal(true)}
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            Import CSV
           </Button>
           <Button
             variant="secondary"
@@ -891,6 +904,14 @@ export function ComparisonView({
           </CardContent>
         </Card>
       )}
+
+      <ImportCsvModal
+        open={showImportModal}
+        currency={currency}
+        numberingSystem={numberingSystem}
+        onClose={() => setShowImportModal(false)}
+        onImportOffers={onImportOffers}
+      />
     </div>
   );
 }
