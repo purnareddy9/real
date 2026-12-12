@@ -1,0 +1,564 @@
+import * as React from 'react';
+import {
+  AlertTriangle,
+  Banknote,
+  ChevronDown,
+  ChevronUp,
+  Handshake,
+} from 'lucide-react';
+import type {
+  ComparisonItem,
+  CurrencyCode,
+  NumberingSystem,
+} from '@/types/property';
+import { getOfferDisplayName } from '@/engine/comparisonEngine';
+import {
+  buildNegotiationScenarios,
+  calculateLoanPlan,
+} from '@/engine/loanCalculator';
+import { formatCurrency, formatPercent, roundCurrency } from '@/utils/formatters';
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Label,
+  NumericTextInput,
+  Select,
+} from '@/components/ui/primitives';
+
+interface NegotiationAndLoanPanelProps {
+  items: ComparisonItem[];
+  currency: CurrencyCode;
+  numberingSystem: NumberingSystem;
+}
+
+export function NegotiationAndLoanPanel({
+  items,
+  currency,
+  numberingSystem,
+}: NegotiationAndLoanPanelProps) {
+  const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
+
+  const packageOffers = React.useMemo(
+    () => items.filter((i) => i.offer.pricingMode === 'all_inclusive'),
+    [items]
+  );
+  const itemizedOffers = React.useMemo(
+    () => items.filter((i) => i.offer.pricingMode === 'itemized'),
+    [items]
+  );
+
+  // Negotiation state
+  const [negOpen, setNegOpen] = React.useState(true);
+  const [negOfferId, setNegOfferId] = React.useState<string>(
+    () => packageOffers[0]?.offer.id ?? items[0]?.offer.id ?? ''
+  );
+  const [benchmarkOfferId, setBenchmarkOfferId] = React.useState<string>(
+    () => itemizedOffers[0]?.offer.id ?? items[1]?.offer.id ?? ''
+  );
+  const [stepAmount, setStepAmount] = React.useState<number>(100000);
+  const [customTargetPrice, setCustomTargetPrice] = React.useState<number>(0);
+
+  React.useEffect(() => {
+    if (items.length === 0) return;
+    if (!items.some((i) => i.offer.id === negOfferId)) {
+      setNegOfferId(packageOffers[0]?.offer.id ?? items[0].offer.id);
+    }
+    if (!items.some((i) => i.offer.id === benchmarkOfferId)) {
+      setBenchmarkOfferId(
+        itemizedOffers[0]?.offer.id ??
+          items.find((i) => i.offer.id !== negOfferId)?.offer.id ??
+          items[0].offer.id
+      );
+    }
+  }, [items, packageOffers, itemizedOffers, negOfferId, benchmarkOfferId]);
+
+  const selectedNegItem = items.find((i) => i.offer.id === negOfferId) ?? items[0];
+  const selectedBenchmarkItem =
+    items.find((i) => i.offer.id === benchmarkOfferId) ?? null;
+
+  const basePackageQuote = selectedNegItem
+    ? selectedNegItem.offer.pricingMode === 'all_inclusive'
+      ? selectedNegItem.breakdown.quotedPackagePrice
+      : selectedNegItem.breakdown.totalEstimatedPurchaseCost
+    : 0;
+
+  React.useEffect(() => {
+    if (basePackageQuote > 0 && customTargetPrice === 0) {
+      setCustomTargetPrice(Math.max(0, roundCurrency(basePackageQuote - stepAmount * 2)));
+    }
+  }, [basePackageQuote, customTargetPrice, stepAmount]);
+
+  const targetPrices = React.useMemo(() => {
+    if (basePackageQuote <= 0) return [];
+    const step = Math.max(0, stepAmount);
+    const list = [
+      basePackageQuote,
+      basePackageQuote - step * 2,
+      basePackageQuote - step * 3,
+      basePackageQuote - step * 4,
+      basePackageQuote - step * 5,
+    ].filter((p) => p > 0);
+    if (customTargetPrice > 0 && !list.includes(customTargetPrice)) {
+      list.push(customTargetPrice);
+    }
+    return [...new Set(list)].sort((a, b) => b - a);
+  }, [basePackageQuote, stepAmount, customTargetPrice]);
+
+  const scenarios = React.useMemo(() => {
+    if (!selectedNegItem) return [];
+    return buildNegotiationScenarios(
+      selectedNegItem.offer,
+      targetPrices,
+      selectedBenchmarkItem?.breakdown ?? null
+    );
+  }, [selectedNegItem, targetPrices, selectedBenchmarkItem]);
+
+  // Loan & Cash-Needed Planner state
+  const [loanOpen, setLoanOpen] = React.useState(false);
+  const [loanOfferId, setLoanOfferId] = React.useState<string>(
+    () => items[0]?.offer.id ?? ''
+  );
+
+  React.useEffect(() => {
+    if (items.length > 0 && !items.some((i) => i.offer.id === loanOfferId)) {
+      setLoanOfferId(items[0].offer.id);
+    }
+  }, [items, loanOfferId]);
+
+  const loanItem = items.find((i) => i.offer.id === loanOfferId) ?? items[0];
+
+  const defaultPropVal = loanItem
+    ? loanItem.offer.pricingMode === 'all_inclusive'
+      ? loanItem.breakdown.quotedPackagePrice
+      : roundCurrency(
+          loanItem.breakdown.basicPrice +
+            loanItem.breakdown.floorRise.amount +
+            loanItem.breakdown.facingCharges.amount +
+            loanItem.breakdown.amenities.totalAdded +
+            loanItem.breakdown.parking.totalAdded
+        )
+    : 0;
+
+  const defaultNonFinanced = loanItem
+    ? roundCurrency(
+        loanItem.breakdown.totalEstimatedPurchaseCost - defaultPropVal
+      )
+    : 0;
+
+  const [eligiblePropertyValue, setEligiblePropertyValue] = React.useState<number>(defaultPropVal);
+  const [nonFinancedCashExtras, setNonFinancedCashExtras] = React.useState<number>(defaultNonFinanced);
+  const [maxLtvPercent, setMaxLtvPercent] = React.useState<number>(75);
+  const [totalSavingsAvailable, setTotalSavingsAvailable] = React.useState<number>(2500000);
+  const [emergencyReserveToKeep, setEmergencyReserveToKeep] = React.useState<number>(300000);
+  const [annualInterestRatePercent, setAnnualInterestRatePercent] = React.useState<number>(8.5);
+  const [tenureYears, setTenureYears] = React.useState<number>(25);
+  const [monthlyNetIncome, setMonthlyNetIncome] = React.useState<number>(125000);
+
+  // Sync property value & cash extras when user switches selected offer
+  const handleSelectLoanOffer = (id: string) => {
+    setLoanOfferId(id);
+    const found = items.find((i) => i.offer.id === id);
+    if (!found) return;
+    const pv =
+      found.offer.pricingMode === 'all_inclusive'
+        ? found.breakdown.quotedPackagePrice
+        : roundCurrency(
+            found.breakdown.basicPrice +
+              found.breakdown.floorRise.amount +
+              found.breakdown.facingCharges.amount +
+              found.breakdown.amenities.totalAdded +
+              found.breakdown.parking.totalAdded
+          );
+    const extras = roundCurrency(Math.max(0, found.breakdown.totalEstimatedPurchaseCost - pv));
+    setEligiblePropertyValue(pv);
+    setNonFinancedCashExtras(extras);
+  };
+
+  const loanResult = React.useMemo(
+    () =>
+      calculateLoanPlan({
+        eligiblePropertyValue,
+        nonFinancedCashExtras,
+        maxLtvPercent,
+        totalSavingsAvailable,
+        emergencyReserveToKeep,
+        annualInterestRatePercent,
+        tenureYears,
+        monthlyNetIncome,
+      }),
+    [
+      eligiblePropertyValue,
+      nonFinancedCashExtras,
+      maxLtvPercent,
+      totalSavingsAvailable,
+      emergencyReserveToKeep,
+      annualInterestRatePercent,
+      tenureYears,
+      monthlyNetIncome,
+    ]
+  );
+
+  if (items.length === 0) return null;
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Negotiation What-If Target Table */}
+      <Card>
+        <CardHeader className="p-0">
+          <button
+            type="button"
+            onClick={() => setNegOpen((v) => !v)}
+            aria-expanded={negOpen}
+            className="flex w-full items-center justify-between gap-3 p-4 text-left cursor-pointer hover:bg-[var(--surface-elevated)] rounded-t-xl"
+          >
+            <div className="flex items-center gap-2.5">
+              <Handshake className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
+              <div>
+                <CardTitle className="text-base">
+                  Negotiation Target &amp; Implied Base Rate Simulator
+                </CardTitle>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Test target package prices (e.g., ₹1.10 Cr, ₹1.08 Cr, ₹1.07 Cr) against your benchmark offer.
+                </p>
+              </div>
+            </div>
+            {negOpen ? (
+              <ChevronUp className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+            )}
+          </button>
+        </CardHeader>
+
+        {negOpen && selectedNegItem && (
+          <CardContent className="border-t border-[var(--border-subtle)] pt-4 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="neg-offer" className="text-xs">Offer to Negotiate</Label>
+                <Select
+                  id="neg-offer"
+                  value={selectedNegItem.offer.id}
+                  onChange={(e) => {
+                    setNegOfferId(e.target.value);
+                    setCustomTargetPrice(0);
+                  }}
+                  className="min-h-9 py-1 text-xs"
+                >
+                  {items.map((i) => (
+                    <option key={i.offer.id} value={i.offer.id}>
+                      {getOfferDisplayName(i.offer)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="neg-bench" className="text-xs">Benchmark Offer (Compare Savings)</Label>
+                <Select
+                  id="neg-bench"
+                  value={selectedBenchmarkItem?.offer.id ?? ''}
+                  onChange={(e) => setBenchmarkOfferId(e.target.value)}
+                  className="min-h-9 py-1 text-xs"
+                >
+                  {items.map((i) => (
+                    <option key={i.offer.id} value={i.offer.id}>
+                      {getOfferDisplayName(i.offer)} ({fmt(i.breakdown.totalEstimatedPurchaseCost)})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="neg-step" className="text-xs">Step Down ({currency})</Label>
+                <NumericTextInput
+                  id="neg-step"
+                  className="min-h-9"
+                  value={stepAmount}
+                  onValueChange={setStepAmount}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="neg-custom" className="text-xs">Custom Target Package ({currency})</Label>
+                <NumericTextInput
+                  id="neg-custom"
+                  className="min-h-9"
+                  value={customTargetPrice}
+                  onValueChange={setCustomTargetPrice}
+                />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] text-xs uppercase text-[var(--text-secondary)]">
+                    <th className="py-2 pr-3 text-left">Target Package Quote</th>
+                    <th className="py-2 px-3 text-right">Total Cost (Incl. Handover)</th>
+                    <th className="py-2 px-3 text-right">Implied Base Price</th>
+                    <th className="py-2 px-3 text-right">Implied Rate / SFT</th>
+                    <th className="py-2 pl-3 text-right">
+                      vs {selectedBenchmarkItem ? getOfferDisplayName(selectedBenchmarkItem.offer) : 'Benchmark'}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {scenarios.map((row) => (
+                    <tr
+                      key={row.targetPackagePrice}
+                      className={
+                        row.targetPackagePrice === customTargetPrice
+                          ? 'bg-blue-50/50 dark:bg-blue-950/20'
+                          : ''
+                      }
+                    >
+                      <td className="py-2 pr-3 font-medium tabular-nums">
+                        {fmt(row.targetPackagePrice)}
+                        {row.targetPackagePrice === basePackageQuote && (
+                          <Badge variant="neutral" className="ml-2">Current Quote</Badge>
+                        )}
+                        {row.targetPackagePrice === customTargetPrice &&
+                          row.targetPackagePrice !== basePackageQuote && (
+                            <Badge variant="primary" className="ml-2">Custom Target</Badge>
+                          )}
+                      </td>
+                      <td className="py-2 px-3 text-right tabular-nums">
+                        {fmt(row.totalPurchaseCost)}
+                      </td>
+                      <td className="py-2 px-3 text-right tabular-nums">
+                        {fmt(row.impliedBasicPrice)}
+                      </td>
+                      <td className="py-2 px-3 text-right tabular-nums font-medium">
+                        {fmt(row.impliedRatePerSft)}/SFT
+                      </td>
+                      <td className="py-2 pl-3 text-right tabular-nums">
+                        {row.savingsVsBenchmark > 0 ? (
+                          <span className="font-semibold text-[var(--status-success)]">
+                            Save {fmt(row.savingsVsBenchmark)}
+                          </span>
+                        ) : row.savingsVsBenchmark < 0 ? (
+                          <span className="font-semibold text-[var(--status-danger)]">
+                            +{fmt(Math.abs(row.savingsVsBenchmark))} pricier
+                          </span>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">Break-even</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        )}
+      </Card>
+
+      {/* 2. Home Loan, LTV, Upfront Cash & EMI Planner */}
+      <Card>
+        <CardHeader className="p-0">
+          <button
+            type="button"
+            onClick={() => setLoanOpen((v) => !v)}
+            aria-expanded={loanOpen}
+            className="flex w-full items-center justify-between gap-3 p-4 text-left cursor-pointer hover:bg-[var(--surface-elevated)] rounded-t-xl"
+          >
+            <div className="flex items-center gap-2.5">
+              <Banknote className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
+              <div>
+                <CardTitle className="text-base">
+                  Home Loan, LTV &amp; Upfront Cash-Needed Planner
+                </CardTitle>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Estimate down payment, bank loan at your LTV %, cash shortfall/surplus, and monthly EMI.
+                </p>
+              </div>
+            </div>
+            {loanOpen ? (
+              <ChevronUp className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+            )}
+          </button>
+        </CardHeader>
+
+        {loanOpen && (
+          <CardContent className="border-t border-[var(--border-subtle)] pt-4 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="space-y-1 sm:col-span-2">
+                <Label htmlFor="loan-offer-select" className="text-xs">
+                  Pre-fill Values From Offer
+                </Label>
+                <Select
+                  id="loan-offer-select"
+                  value={loanOfferId}
+                  onChange={(e) => handleSelectLoanOffer(e.target.value)}
+                  className="min-h-9 py-1 text-xs"
+                >
+                  {items.map((i) => (
+                    <option key={i.offer.id} value={i.offer.id}>
+                      {getOfferDisplayName(i.offer)} — {fmt(i.breakdown.totalEstimatedPurchaseCost)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="loan-prop-val" className="text-xs">
+                  Bank-Eligible Property Value ({currency})
+                </Label>
+                <NumericTextInput
+                  id="loan-prop-val"
+                  className="min-h-9"
+                  value={eligiblePropertyValue}
+                  onValueChange={setEligiblePropertyValue}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="loan-extras" className="text-xs">
+                  Non-Financed Taxes &amp; Handover ({currency})
+                </Label>
+                <NumericTextInput
+                  id="loan-extras"
+                  className="min-h-9"
+                  value={nonFinancedCashExtras}
+                  onValueChange={setNonFinancedCashExtras}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="loan-ltv" className="text-xs">Max LTV (%)</Label>
+                <NumericTextInput
+                  id="loan-ltv"
+                  max={100}
+                  className="min-h-9"
+                  value={maxLtvPercent}
+                  onValueChange={setMaxLtvPercent}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="loan-savings" className="text-xs">Total Savings Available ({currency})</Label>
+                <NumericTextInput
+                  id="loan-savings"
+                  className="min-h-9"
+                  value={totalSavingsAvailable}
+                  onValueChange={setTotalSavingsAvailable}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="loan-reserve" className="text-xs">Emergency Reserve to Keep ({currency})</Label>
+                <NumericTextInput
+                  id="loan-reserve"
+                  className="min-h-9"
+                  value={emergencyReserveToKeep}
+                  onValueChange={setEmergencyReserveToKeep}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="loan-income" className="text-xs">Monthly In-Hand Income ({currency})</Label>
+                <NumericTextInput
+                  id="loan-income"
+                  className="min-h-9"
+                  value={monthlyNetIncome}
+                  onValueChange={setMonthlyNetIncome}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="loan-rate" className="text-xs">Interest Rate (% p.a.)</Label>
+                <NumericTextInput
+                  id="loan-rate"
+                  max={40}
+                  className="min-h-9"
+                  value={annualInterestRatePercent}
+                  onValueChange={setAnnualInterestRatePercent}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="loan-tenure" className="text-xs">Tenure (Years)</Label>
+                <NumericTextInput
+                  id="loan-tenure"
+                  integer
+                  max={40}
+                  className="min-h-9"
+                  value={tenureYears}
+                  onValueChange={setTenureYears}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3">
+                <span className="text-xs text-[var(--text-secondary)]">Max Bank Loan ({maxLtvPercent}% LTV)</span>
+                <p className="mt-1 text-lg font-bold tabular-nums">{fmt(loanResult.maxLoanAmount)}</p>
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  Actual loan needed: {fmt(loanResult.effectiveLoanToTake)}
+                </span>
+              </div>
+
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3">
+                <span className="text-xs text-[var(--text-secondary)]">Total Upfront Cash Needed</span>
+                <p className="mt-1 text-lg font-bold tabular-nums">{fmt(loanResult.totalCashRequiredUpfront)}</p>
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  Down {fmt(loanResult.minimumDownPayment)} + Extras {fmt(loanResult.nonFinancedCashExtras)}
+                </span>
+              </div>
+
+              <div
+                className={`rounded-lg border p-3 ${
+                  loanResult.cashSurplusOrShortfall < 0
+                    ? 'border-red-500/30 bg-[var(--status-danger-bg)]'
+                    : 'border-emerald-500/30 bg-[var(--status-success-bg)]'
+                }`}
+              >
+                <span className="text-xs font-medium">
+                  {loanResult.cashSurplusOrShortfall < 0 ? 'Cash Shortfall' : 'Cash Surplus After Reserve'}
+                </span>
+                <p
+                  className={`mt-1 text-lg font-bold tabular-nums ${
+                    loanResult.cashSurplusOrShortfall < 0
+                      ? 'text-[var(--status-danger)]'
+                      : 'text-[var(--status-success)]'
+                  }`}
+                >
+                  {loanResult.cashSurplusOrShortfall < 0
+                    ? `−${fmt(Math.abs(loanResult.cashSurplusOrShortfall))}`
+                    : `+${fmt(loanResult.cashSurplusOrShortfall)}`}
+                </p>
+                <span className="text-[11px] text-[var(--text-secondary)]">
+                  Usable savings: {fmt(loanResult.usableOwnContribution)}
+                </span>
+              </div>
+
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3">
+                <span className="text-xs text-[var(--text-secondary)]">Estimated Monthly EMI</span>
+                <p className="mt-1 text-lg font-bold tabular-nums">{fmt(loanResult.monthlyEmi)}/mo</p>
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  {monthlyNetIncome > 0
+                    ? `${formatPercent(loanResult.emiToIncomePercent)} of monthly income`
+                    : `${tenureYears} yrs @ ${annualInterestRatePercent}%`}
+                </span>
+              </div>
+            </div>
+
+            {loanResult.cashSurplusOrShortfall < 0 && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Your usable savings ({fmt(loanResult.usableOwnContribution)}) fall short of the required upfront cash ({fmt(loanResult.totalCashRequiredUpfront)}) by {fmt(Math.abs(loanResult.cashSurplusOrShortfall))}. Adjust LTV %, emergency reserve, or negotiate a lower purchase price.
+                </span>
+              </div>
+            )}
+          </CardContent>
+        )}
+      </Card>
+    </div>
+  );
+}

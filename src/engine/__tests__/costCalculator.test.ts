@@ -1,0 +1,597 @@
+import { describe, expect, it } from 'vitest';
+import { calculatePropertyCost } from '@/engine/costCalculator';
+import { compareProperties, compareTwoOffersHeadToHead } from '@/engine/comparisonEngine';
+import { buildNegotiationScenarios, calculateLoanPlan } from '@/engine/loanCalculator';
+import {
+  createEmptyCustomTax,
+  createEmptyExpense,
+  createEmptyPropertyOffer,
+  createSampleOffers,
+} from '@/data/defaults';
+import { formatCurrency } from '@/utils/formatters';
+
+describe('calculatePropertyCost', () => {
+  it('applies default 12.5% simplified tax (5% GST + 7.5% Registration) on basic price', () => {
+    const offer = createEmptyPropertyOffer('Test A');
+    offer.basicInfo.flatSizeSft = 1500;
+    offer.basicPrice = {
+      pricePerSft: 6000,
+      totalBasicPrice: 0,
+      lastEditedField: 'per_sft',
+    };
+
+    const result = calculatePropertyCost(offer);
+    expect(result.basicPrice).toBe(9000000);
+    expect(result.effectiveBasicPricePerSft).toBe(6000);
+    expect(result.gst.amount).toBe(450000); // 5%
+    expect(result.registration.registrationFee).toBe(675000); // 7.5%
+    expect(result.totalEstimatedPurchaseCost).toBe(10125000);
+    expect(result.allInclusivePricePerSft).toBe(6750);
+    expect(result.isEstimated).toBe(true);
+    expect(result.hasCriticalMissingData).toBe(false);
+  });
+
+  it('computes price per SFT from entered total basic price', () => {
+    const offer = createEmptyPropertyOffer('Test B');
+    offer.basicInfo.flatSizeSft = 1600;
+    offer.basicPrice = {
+      pricePerSft: 0,
+      totalBasicPrice: 8800000,
+      lastEditedField: 'total',
+    };
+
+    const result = calculatePropertyCost(offer);
+    expect(result.basicPrice).toBe(8800000);
+    expect(result.effectiveBasicPricePerSft).toBe(5500);
+  });
+
+  it('calculates floor rise across all 4 modes and supports manual override and included mode', () => {
+    const offer = createEmptyPropertyOffer('Floor Test');
+    offer.basicInfo.flatSizeSft = 1000;
+    offer.basicPrice = { pricePerSft: 5000, totalBasicPrice: 5000000, lastEditedField: 'per_sft' };
+
+    // 1. per_sft: floor 7, start 5 -> 3 chargeable floors * 20/sft * 1000 = 60,000
+    offer.floorRise = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'per_sft',
+      startingFloor: 5,
+      selectedFloor: 7,
+      rate: 20,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    let res = calculatePropertyCost(offer);
+    expect(res.floorRise.chargeableFloors).toBe(3);
+    expect(res.floorRise.amount).toBe(60000);
+
+    // 2. per_floor: 3 * 25000 = 75,000
+    offer.floorRise.calculationType = 'per_floor';
+    offer.floorRise.rate = 25000;
+    res = calculatePropertyCost(offer);
+    expect(res.floorRise.amount).toBe(75000);
+
+    // 3. percentage_basic: 2% of 5,000,000 = 100,000
+    offer.floorRise.calculationType = 'percentage_basic';
+    offer.floorRise.rate = 2;
+    res = calculatePropertyCost(offer);
+    expect(res.floorRise.amount).toBe(100000);
+
+    // 4. custom amount
+    offer.floorRise.calculationType = 'custom';
+    offer.floorRise.rate = 85000;
+    res = calculatePropertyCost(offer);
+    expect(res.floorRise.amount).toBe(85000);
+
+    // 5. manual override
+    offer.floorRise.manualOverrideEnabled = true;
+    offer.floorRise.manualOverrideAmount = 50000;
+    res = calculatePropertyCost(offer);
+    expect(res.floorRise.amount).toBe(50000);
+    expect(res.floorRise.isManualOverride).toBe(true);
+
+    // 6. included in quoted price -> counted 0
+    offer.floorRise.includedInQuotedPrice = true;
+    res = calculatePropertyCost(offer);
+    expect(res.floorRise.amount).toBe(0);
+    expect(res.floorRise.includedInPackage).toBe(true);
+  });
+
+  it('never double-counts amenities, parking, GST, registration, or expenses marked included', () => {
+    const offer = createEmptyPropertyOffer('No Double Count');
+    offer.pricingMode = 'all_inclusive';
+    offer.basicInfo.flatSizeSft = 1500;
+    offer.basicPrice = { pricePerSft: 6000, totalBasicPrice: 9000000, lastEditedField: 'per_sft' };
+    offer.allInclusivePackage = {
+      quotedPackagePrice: 11200000,
+      includedComponents: {
+        floorRise: true,
+        facingCharges: true,
+        amenities: true,
+        parking: true,
+        gst: true,
+        registration: true,
+        stampDuty: true,
+      },
+    };
+
+    // Even if user left amounts filled in these sections, they must NOT be added again
+    offer.amenitiesAndParking.amenities = { inclusion: 'additional', amount: 300000 };
+    offer.amenitiesAndParking.coveredCarParking = { inclusion: 'additional', amount: 250000 };
+    offer.gst = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationMethod: 'percentage_basic',
+      percentage: 5,
+      customTaxableAmount: 0,
+      manualAmount: 0,
+    };
+    offer.registration = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationMethod: 'percentage_agreement',
+      registrationPercentage: 1.5,
+      customTaxableAmount: 0,
+      manualRegistrationAmount: 0,
+      stampDutyUsePercentage: true,
+      stampDutyPercentage: 5.5,
+      stampDutyManualAmount: 0,
+      transferDocumentationCharges: 20000,
+    };
+    offer.additionalExpenses = [
+      createEmptyExpense({
+        id: 'e1',
+        name: 'Corpus',
+        amount: 100000,
+        includedInQuotedPrice: false,
+        requirement: 'mandatory',
+      }),
+      createEmptyExpense({
+        id: 'e2',
+        name: 'Maintenance',
+        amount: 60000,
+        includedInQuotedPrice: true, // already in quote
+        requirement: 'mandatory',
+      }),
+    ];
+
+    const res = calculatePropertyCost(offer);
+    expect(res.amenities.totalAdded).toBe(0);
+    expect(res.parking.totalAdded).toBe(0);
+    expect(res.gst.amount).toBe(0);
+    expect(res.registration.totalAdded).toBe(0);
+    expect(res.otherExpenses.totalAdded).toBe(100000);
+    expect(res.totalEstimatedPurchaseCost).toBe(11300000);
+  });
+
+  it('supports configurable GST & registration bases and optional expense toggle', () => {
+    const offer = createEmptyPropertyOffer('Itemized Full');
+    offer.taxMode = 'detailed';
+    offer.basicInfo.flatSizeSft = 1000;
+    offer.basicPrice = { pricePerSft: 5000, totalBasicPrice: 5000000, lastEditedField: 'per_sft' };
+    offer.amenitiesAndParking.amenities = { inclusion: 'additional', amount: 200000 };
+    offer.gst = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationMethod: 'percentage_basic_amenities',
+      percentage: 5,
+      customTaxableAmount: 0,
+      manualAmount: 0,
+    };
+    offer.registration = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationMethod: 'percentage_agreement',
+      registrationPercentage: 1,
+      customTaxableAmount: 0,
+      manualRegistrationAmount: 0,
+      stampDutyUsePercentage: true,
+      stampDutyPercentage: 5,
+      stampDutyManualAmount: 0,
+      transferDocumentationCharges: 10000,
+    };
+    offer.additionalExpenses = [
+      createEmptyExpense({
+        id: 'm1',
+        name: 'Corpus',
+        amount: 100000,
+        requirement: 'mandatory',
+      }),
+      createEmptyExpense({
+        id: 'o1',
+        name: 'Legal',
+        amount: 25000,
+        requirement: 'optional',
+      }),
+    ];
+
+    // Agreement value = 5,000,000 + 200,000 = 5,200,000
+    // GST = 5% of 5,200,000 = 260,000
+    // Reg = 1% of 5,200,000 = 52,000
+    // Stamp duty = 5% of 5,200,000 = 260,000
+    // Transfer = 10,000
+    // Mandatory + Optional = 125,000
+    const resWithOptional = calculatePropertyCost(offer, { includeOptionalExpensesInTotal: true });
+    expect(resWithOptional.gst.amount).toBe(260000);
+    expect(resWithOptional.registration.totalAdded).toBe(322000);
+    expect(resWithOptional.totalEstimatedPurchaseCost).toBe(
+      5000000 + 200000 + 260000 + 322000 + 125000
+    );
+
+    const resWithoutOptional = calculatePropertyCost(offer, {
+      includeOptionalExpensesInTotal: false,
+    });
+    expect(resWithoutOptional.otherExpenses.totalAdded).toBe(100000);
+    expect(resWithoutOptional.totalEstimatedPurchaseCost).toBe(
+      5000000 + 200000 + 260000 + 322000 + 100000
+    );
+  });
+
+  it('flags missing critical data and blocks Best Value recommendation', () => {
+    const [offerA, offerB] = createSampleOffers();
+    const incomplete = createEmptyPropertyOffer('Incomplete Offer');
+    incomplete.basicInfo.builderOrSellerName = 'Seller X';
+
+    const analysis = compareProperties([offerA, offerB, incomplete]);
+    expect(analysis.canRecommendBestValue).toBe(false);
+    expect(analysis.incompleteProperties).toHaveLength(1);
+    expect(analysis.incompleteProperties[0].id).toBe(incomplete.id);
+  });
+
+  it('identifies cheapest offer and savings correctly across sample offers', () => {
+    const samples = createSampleOffers();
+    const analysis = compareProperties(samples);
+    expect(analysis.canRecommendBestValue).toBe(true);
+    expect(analysis.cheapestOption).not.toBeNull();
+    expect(analysis.mostExpensiveOption).not.toBeNull();
+    // Sample Offer A (Builder 6th fl = 1,12,79,700) beats Offer B (Investor 1.12Cr + 2.547L = 1,14,54,700)
+    expect(analysis.cheapestOption?.offer.id).toBe('sample-offer-a');
+    expect(analysis.cheapestOption?.breakdown.totalEstimatedPurchaseCost).toBe(11279700);
+    expect(analysis.potentialSavings).toBeGreaterThan(0);
+    expect(analysis.insights.length).toBeGreaterThan(0);
+  });
+
+  it('adds only excluded GST & registration in all-inclusive package when partially included', () => {
+    const offer = createEmptyPropertyOffer('Partial Package');
+    offer.pricingMode = 'all_inclusive';
+    offer.taxMode = 'detailed';
+    offer.basicInfo.flatSizeSft = 2000;
+    offer.allInclusivePackage = {
+      quotedPackagePrice: 10000000,
+      includedComponents: {
+        floorRise: true,
+        facingCharges: true,
+        amenities: true,
+        parking: true,
+        gst: false,
+        registration: false,
+        stampDuty: false,
+      },
+    };
+    offer.gst = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationMethod: 'percentage_custom',
+      percentage: 5,
+      customTaxableAmount: 8000000,
+      manualAmount: 0,
+    };
+    offer.registration = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationMethod: 'percentage_custom',
+      registrationPercentage: 1,
+      customTaxableAmount: 9000000,
+      manualRegistrationAmount: 0,
+      stampDutyUsePercentage: false,
+      stampDutyPercentage: 0,
+      stampDutyManualAmount: 450000,
+      transferDocumentationCharges: 15000,
+    };
+
+    const res = calculatePropertyCost(offer);
+    expect(res.gst.amount).toBe(400000);
+    expect(res.registration.registrationFee).toBe(90000);
+    expect(res.registration.stampDuty).toBe(450000);
+    expect(res.registration.transferCharges).toBe(15000);
+    expect(res.totalEstimatedPurchaseCost).toBe(10000000 + 400000 + 90000 + 450000 + 15000);
+  });
+
+  it('flags negative amounts with validation warnings and formats INR in Indian numbering', () => {
+    const offer = createEmptyPropertyOffer('Negative Check');
+    offer.basicInfo.flatSizeSft = 1000;
+    offer.basicPrice = { pricePerSft: -500, totalBasicPrice: 0, lastEditedField: 'per_sft' };
+
+    const res = calculatePropertyCost(offer);
+    expect(res.hasCriticalMissingData).toBe(true);
+    expect(res.warnings.some((w) => w.code === 'NEGATIVE_BASIC_PRICE')).toBe(true);
+    expect(formatCurrency(11200000, 'INR', 'indian')).toBe('₹1,12,00,000');
+  });
+
+  it('compares up to 10 offers accurately and detects lower-base higher-final-cost traps', () => {
+    const offers = Array.from({ length: 10 }, (_, idx) => {
+      const o = createEmptyPropertyOffer(`Opt ${idx + 1}`);
+      o.basicInfo.builderOrSellerName = `Seller ${idx + 1}`;
+      o.basicInfo.flatSizeSft = 1500;
+      o.basicPrice = {
+        pricePerSft: 5000 + idx * 100,
+        totalBasicPrice: (5000 + idx * 100) * 1500,
+        lastEditedField: 'per_sft',
+      };
+      // Give Opt 1 huge additional expenses so it loses despite lowest basic price
+      if (idx === 0) {
+        o.additionalExpenses = [
+          createEmptyExpense({
+            id: 'huge',
+            name: 'Extra Club & Infra',
+            amount: 2500000,
+            requirement: 'mandatory',
+          }),
+        ];
+      }
+      return o;
+    });
+
+    const analysis = compareProperties(offers);
+    expect(analysis.comparedCount).toBe(10);
+    expect(analysis.cheapestOption?.offer.label).toBe('Opt 2');
+    expect(analysis.insights.some((i) => i.includes('has a lower base price'))).toBe(true);
+  });
+
+  it('calculates facing-wise charges (e.g. East facing ₹100/SFT) and includes them in agreement value', () => {
+    const offer = createEmptyPropertyOffer('Builder Facing Test');
+    offer.gst.applicable = false;
+    offer.registration.applicable = false;
+    offer.basicInfo.flatSizeSft = 1650;
+    offer.basicInfo.facing = 'East';
+    offer.basicPrice = { pricePerSft: 5800, totalBasicPrice: 9570000, lastEditedField: 'per_sft' };
+    offer.facingCharges = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'per_sft',
+      rate: 100,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+
+    const res = calculatePropertyCost(offer);
+    expect(res.facingCharges.amount).toBe(165000);
+    expect(res.totalEstimatedPurchaseCost).toBe(9570000 + 165000);
+  });
+
+  it('reverse-calculates implied net base price out of an all-inclusive ₹1.12 Cr package', () => {
+    const offer = createEmptyPropertyOffer('Investor 1.12Cr');
+    offer.pricingMode = 'all_inclusive';
+    offer.basicInfo.flatSizeSft = 1600;
+    offer.allInclusivePackage = {
+      quotedPackagePrice: 11200000,
+      includedComponents: {
+        floorRise: true,
+        facingCharges: true,
+        amenities: true,
+        parking: true,
+        gst: true,
+        registration: true,
+        stampDuty: true,
+      },
+    };
+    offer.gst = {
+      applicable: true,
+      includedInQuotedPrice: true,
+      calculationMethod: 'percentage_basic',
+      percentage: 5,
+      customTaxableAmount: 0,
+      manualAmount: 0,
+    };
+    offer.registration = {
+      applicable: true,
+      includedInQuotedPrice: true,
+      calculationMethod: 'percentage_agreement',
+      registrationPercentage: 1.5,
+      customTaxableAmount: 0,
+      manualRegistrationAmount: 0,
+      stampDutyUsePercentage: true,
+      stampDutyPercentage: 5.5,
+      stampDutyManualAmount: 0,
+      transferDocumentationCharges: 0,
+    };
+
+    // 112% of B = 1,12,00,000 => Implied Base = 1,00,00,000 (₹6,250/SFT)
+    const res = calculatePropertyCost(offer);
+    expect(res.impliedPackage).not.toBeNull();
+    expect(res.impliedPackage?.impliedBasicPrice).toBe(10000000);
+    expect(res.impliedPackage?.impliedBasicPricePerSft).toBe(6250);
+    expect(res.impliedPackage?.includedGst).toBe(500000);
+    expect(res.impliedPackage?.includedRegistration).toBe(150000);
+    expect(res.impliedPackage?.includedStampDuty).toBe(550000);
+    expect(res.totalEstimatedPurchaseCost).toBe(11200000);
+  });
+
+  it('computes head-to-head savings from waived facing & floor-rise charges between Builder and Investor', () => {
+    const [, investorOffer, builder8thWithFacing] = createSampleOffers();
+    const analysis = compareProperties([builder8thWithFacing, investorOffer]);
+    const h2h = compareTwoOffersHeadToHead(analysis.items[0], analysis.items[1]);
+
+    expect(h2h.netSavings).toBeGreaterThan(0);
+    expect(h2h.summaryHighlights.some((h) => h.includes('Facing charges'))).toBe(true);
+    expect(h2h.summaryHighlights.some((h) => h.includes('Floor Rise charges'))).toBe(true);
+  });
+
+  it('reproduces exact ₹1.12 Cr implied base (₹93,95,556 / ₹6,960 SFT), negotiation targets, and loan shortfall', () => {
+    const [builder6th, investor8th] = createSampleOffers();
+    const builderBd = calculatePropertyCost(builder6th);
+    const investorBd = calculatePropertyCost(investor8th);
+
+    expect(builderBd.totalEstimatedPurchaseCost).toBe(11279700);
+    expect(investorBd.totalEstimatedPurchaseCost).toBe(11454700);
+    expect(investorBd.impliedPackage?.impliedBasicPrice).toBeCloseTo(9395555.56, 1);
+    expect(Math.round(investorBd.impliedPackage?.impliedBasicPricePerSft ?? 0)).toBe(6960);
+
+    const scenarios = buildNegotiationScenarios(
+      investor8th,
+      [11200000, 11000000, 10900000, 10800000, 10700000],
+      builderBd
+    );
+    expect(scenarios.map((s) => s.savingsVsBenchmark)).toEqual([
+      -175000,
+      25000,
+      125000,
+      225000,
+      325000,
+    ]);
+
+    const loan = calculateLoanPlan({
+      eligiblePropertyValue: 10000000,
+      nonFinancedCashExtras: 754700,
+      maxLtvPercent: 75,
+      totalSavingsAvailable: 2500000,
+      emergencyReserveToKeep: 0,
+      annualInterestRatePercent: 8.5,
+      tenureYears: 25,
+      monthlyNetIncome: 125000,
+    });
+    expect(loan.maxLoanAmount).toBe(7500000);
+    expect(loan.totalCashRequiredUpfront).toBe(3254700);
+    expect(loan.cashSurplusOrShortfall).toBe(-754700);
+    expect(loan.monthlyEmi).toBeGreaterThan(0);
+  });
+
+  it('computes implied base price in all-inclusive mode from includedComponents checkboxes and nominal rates', () => {
+    const offer = createEmptyPropertyOffer('Package Direct Entry');
+    offer.pricingMode = 'all_inclusive';
+    offer.taxMode = 'detailed';
+    offer.basicInfo.flatSizeSft = 1650;
+    offer.allInclusivePackage = {
+      quotedPackagePrice: 11200000,
+      includedComponents: {
+        floorRise: true,
+        facingCharges: true,
+        amenities: true,
+        parking: true,
+        gst: true,
+        registration: true,
+        stampDuty: true,
+      },
+    };
+    offer.amenitiesAndParking.amenities = { inclusion: 'included', amount: 250000 };
+    offer.amenitiesAndParking.coveredCarParking = { inclusion: 'included', amount: 300000 };
+    // Notice gst.applicable / registration.applicable left false as on a fresh offer
+    offer.gst.percentage = 5;
+    offer.gst.calculationMethod = 'percentage_basic_amenities';
+    offer.registration.registrationPercentage = 1.5;
+    offer.registration.stampDutyUsePercentage = true;
+    offer.registration.stampDutyPercentage = 5.5;
+
+    const res = calculatePropertyCost(offer);
+    expect(res.impliedPackage).not.toBeNull();
+    // Default registration basis is percentage_basic (base price only):
+    // (11,200,000 - (250,000 + 300,000 + 12,500)) / 1.12 = 9,497,767.86
+    expect(res.impliedPackage?.impliedBasicPrice).toBeCloseTo(9497767.86, 1);
+    expect(res.impliedPackage?.includedAmenities).toBe(250000);
+    expect(res.impliedPackage?.includedParking).toBe(300000);
+  });
+
+  it('ignores unchecked package items in implied base price even if stale included values remain', () => {
+    const [, investor8th] = createSampleOffers();
+    investor8th.allInclusivePackage.includedComponents.amenities = false;
+    investor8th.allInclusivePackage.includedComponents.floorRise = false;
+    investor8th.allInclusivePackage.includedComponents.facingCharges = false;
+    investor8th.floorRise.applicable = true;
+    investor8th.floorRise.rate = 50;
+
+    const res = calculatePropertyCost(investor8th);
+    expect(res.impliedPackage?.includedAmenities).toBe(0);
+    expect(res.impliedPackage?.includedParking).toBe(250000);
+    expect(res.impliedPackage?.impliedBasicPrice).toBeCloseTo(9722222.22, 1);
+  });
+
+  it('supports toggling GST/registration in simplified mode, custom taxes, and expense applicable flag', () => {
+    const offer = createEmptyPropertyOffer('Custom Tax & Expense');
+    offer.basicInfo.flatSizeSft = 1000;
+    offer.basicPrice = { pricePerSft: 5000, totalBasicPrice: 5000000, lastEditedField: 'per_sft' };
+    // Disable GST, keep 7.5% Registration
+    offer.gst.applicable = false;
+    offer.customTaxes = [
+      createEmptyCustomTax({
+        id: 'ct1',
+        name: 'Municipal Cess',
+        applicable: true,
+        includedInQuotedPrice: false,
+        calculationType: 'percentage_basic',
+        value: 1,
+        isConfirmed: true,
+      }),
+    ];
+    offer.additionalExpenses = [
+      createEmptyExpense({
+        id: 'e-active',
+        name: 'Corpus Fund',
+        amount: 100000,
+        applicable: true,
+        requirement: 'mandatory',
+        isConfirmed: true,
+      }),
+      createEmptyExpense({
+        id: 'e-disabled',
+        name: 'Water Connection',
+        amount: 50000,
+        applicable: false,
+        requirement: 'mandatory',
+      }),
+    ];
+
+    const res = calculatePropertyCost(offer);
+    expect(res.gst.amount).toBe(0);
+    expect(res.registration.registrationFee).toBe(375000); // 7.5% of 50L
+    expect(res.customTaxes.totalAdded).toBe(50000); // 1% of 50L
+    expect(res.otherExpenses.totalAdded).toBe(100000); // Water Connection marked not applicable
+    expect(res.totalEstimatedPurchaseCost).toBe(5000000 + 375000 + 50000 + 100000);
+  });
+
+  it('subtracts floor rise (₹50/SFT) and east facing (₹100/SFT) cleanly from ₹94,22,222 (₹6,979/SFT) to ₹92,19,722 (₹6,829/SFT)', () => {
+    const offer = createEmptyPropertyOffer('Investor Floor & Facing');
+    offer.pricingMode = 'all_inclusive';
+    offer.basicInfo.flatSizeSft = 1350;
+    offer.allInclusivePackage = {
+      quotedPackagePrice: 11200000,
+      includedComponents: {
+        floorRise: true,
+        facingCharges: true,
+        amenities: true,
+        parking: true,
+        gst: true,
+        registration: true,
+        stampDuty: false,
+      },
+    };
+    offer.amenitiesAndParking.amenities = { inclusion: 'included', amount: 600000 };
+    offer.floorRise = {
+      applicable: true,
+      includedInQuotedPrice: true,
+      calculationType: 'total_per_sft',
+      startingFloor: 5,
+      selectedFloor: 6,
+      rate: 50,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    offer.facingCharges = {
+      applicable: true,
+      includedInQuotedPrice: true,
+      calculationType: 'per_sft',
+      rate: 100,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+
+    const res = calculatePropertyCost(offer);
+    const imp = res.impliedPackage!;
+    expect(imp.includedFloorRise).toBe(67500);
+    expect(imp.includedFacingCharges).toBe(135000);
+    expect(Math.round(imp.impliedBasicPrice)).toBe(9219722);
+    expect(Math.round(imp.impliedBasicPricePerSft)).toBe(6829);
+    const inclFloorFacing = imp.impliedBasicPrice + imp.includedFloorRise + imp.includedFacingCharges;
+    expect(Math.round(inclFloorFacing)).toBe(9422222);
+    expect(Math.round(inclFloorFacing / 1350)).toBe(6979);
+  });
+});

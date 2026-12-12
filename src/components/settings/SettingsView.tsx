@@ -1,0 +1,257 @@
+import * as React from 'react';
+import { Monitor, Moon, RotateCcw, Sun, Trash2 } from 'lucide-react';
+import type {
+  AppSettings,
+  CurrencyCode,
+  NumberingSystem,
+  ThemePreference,
+} from '@/types/property';
+import { CURRENCY_CONFIG } from '@/utils/formatters';
+import { getSystemResolvedScheme } from '@/utils/theme';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  Select,
+} from '@/components/ui/primitives';
+
+interface SettingsViewProps {
+  settings: AppSettings;
+  themePreference: ThemePreference;
+  hasSampleData: boolean;
+  onUpdateSettings: (next: AppSettings) => void;
+  onChangeThemePreference: (pref: ThemePreference) => void;
+  onDeleteSampleData: () => void;
+  onRestoreSampleData: () => void;
+  onClearAllData: () => void;
+}
+
+export function SettingsView({
+  settings,
+  themePreference,
+  hasSampleData,
+  onUpdateSettings,
+  onChangeThemePreference,
+  onDeleteSampleData,
+  onRestoreSampleData,
+  onClearAllData,
+}: SettingsViewProps) {
+  const [systemScheme, setSystemScheme] = React.useState<'light' | 'dark'>(() =>
+    getSystemResolvedScheme()
+  );
+
+  React.useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) =>
+      setSystemScheme(e.matches ? 'dark' : 'light');
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--brand-navy)]">
+          Application Settings
+        </h1>
+        <p className="text-sm text-[var(--text-secondary)]">
+          Configure currency, numbering format, calculation preferences, theme, and local storage data.
+        </p>
+      </div>
+
+      {/* Display & Currency */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Currency &amp; Calculation Preferences</CardTitle>
+          <CardDescription>
+            All settings persist locally in your browser. Nothing is hardcoded.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="settings-currency">Display Currency</Label>
+              <Select
+                id="settings-currency"
+                value={settings.currency}
+                onChange={(e) => {
+                  const code = e.target.value as CurrencyCode;
+                  onUpdateSettings({
+                    ...settings,
+                    currency: code,
+                    numberingSystem: CURRENCY_CONFIG[code].defaultNumbering,
+                  });
+                }}
+              >
+                {Object.values(CURRENCY_CONFIG).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="settings-numbering">Numbering Format</Label>
+              <Select
+                id="settings-numbering"
+                value={settings.numberingSystem}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    ...settings,
+                    numberingSystem: e.target.value as NumberingSystem,
+                  })
+                }
+              >
+                <option value="indian">Indian Numbering (Lakhs / Crores — 1,12,00,000)</option>
+                <option value="international">International (Millions — 11,200,000)</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="settings-user-name">Profile Display Name</Label>
+              <Input
+                id="settings-user-name"
+                value={settings.userNamePlaceholder}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    ...settings,
+                    userNamePlaceholder: e.target.value,
+                  })
+                }
+                placeholder="Homebuyer"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] p-4 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.includeOptionalExpensesInTotal}
+              onChange={(e) =>
+                onUpdateSettings({
+                  ...settings,
+                  includeOptionalExpensesInTotal: e.target.checked,
+                })
+              }
+              className="mt-1"
+            />
+            <div>
+              <span className="block text-sm font-medium text-[var(--text-primary)]">
+                Include Optional Additional Expenses in Total Cost
+              </span>
+              <span className="block text-xs text-[var(--text-secondary)]">
+                When enabled, custom expenses marked &ldquo;Optional&rdquo; are included in each property&apos;s Total Estimated Purchase Cost. Uncheck to compare strictly mandatory costs.
+              </span>
+            </div>
+          </label>
+        </CardContent>
+      </Card>
+
+      {/* Theme Preference (3-state control per Modern Web Guidance) */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Appearance &amp; Color Scheme</CardTitle>
+          <CardDescription>
+            Choose between following your operating system theme or pinning light/dark mode.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <fieldset>
+            <legend className="sr-only">Color scheme preference</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => onChangeThemePreference('system')}
+                aria-pressed={themePreference === 'system'}
+                className={`flex items-center gap-3 rounded-xl border p-4 text-left cursor-pointer ${
+                  themePreference === 'system'
+                    ? 'border-[var(--brand-primary)] bg-blue-50/70 dark:bg-blue-950/30'
+                    : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
+                }`}
+              >
+                <Monitor className="h-5 w-5 text-[var(--brand-primary)]" aria-hidden="true" />
+                <div>
+                  <span className="block text-sm font-semibold">System</span>
+                  <span className="block text-xs text-[var(--text-secondary)]">
+                    Currently {systemScheme}
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onChangeThemePreference('light')}
+                aria-pressed={themePreference === 'light'}
+                className={`flex items-center gap-3 rounded-xl border p-4 text-left cursor-pointer ${
+                  themePreference === 'light'
+                    ? 'border-[var(--brand-primary)] bg-blue-50/70 dark:bg-blue-950/30'
+                    : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
+                }`}
+              >
+                <Sun className="h-5 w-5 text-amber-500" aria-hidden="true" />
+                <div>
+                  <span className="block text-sm font-semibold">Light</span>
+                  <span className="block text-xs text-[var(--text-secondary)]">
+                    Always light mode
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onChangeThemePreference('dark')}
+                aria-pressed={themePreference === 'dark'}
+                className={`flex items-center gap-3 rounded-xl border p-4 text-left cursor-pointer ${
+                  themePreference === 'dark'
+                    ? 'border-[var(--brand-primary)] bg-blue-50/70 dark:bg-blue-950/30'
+                    : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
+                }`}
+              >
+                <Moon className="h-5 w-5 text-indigo-400" aria-hidden="true" />
+                <div>
+                  <span className="block text-sm font-semibold">Dark</span>
+                  <span className="block text-xs text-[var(--text-secondary)]">
+                    Always dark mode
+                  </span>
+                </div>
+              </button>
+            </div>
+          </fieldset>
+        </CardContent>
+      </Card>
+
+      {/* Data Management */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Sample Data &amp; Local Storage</CardTitle>
+          <CardDescription>
+            Remove sample offers to start from scratch, or restore demo data anytime.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-3">
+          {hasSampleData && (
+            <Button variant="outline" onClick={onDeleteSampleData}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Delete All Sample Data
+            </Button>
+          )}
+          <Button variant="secondary" onClick={onRestoreSampleData}>
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            Load Demo Sample Offers
+          </Button>
+          <Button variant="destructive" onClick={onClearAllData}>
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            Reset All Properties &amp; Comparisons
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

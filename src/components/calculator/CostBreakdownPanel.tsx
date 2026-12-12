@@ -1,0 +1,376 @@
+import { AlertTriangle, Calculator, CheckCircle2, Info, ShieldCheck } from 'lucide-react';
+import type {
+  CurrencyCode,
+  NumberingSystem,
+  PropertyCostBreakdown,
+  PropertyOffer,
+} from '@/types/property';
+import { formatCurrency } from '@/utils/formatters';
+import { Badge, Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives';
+
+interface CostBreakdownPanelProps {
+  offer: PropertyOffer;
+  breakdown: PropertyCostBreakdown;
+  currency: CurrencyCode;
+  numberingSystem: NumberingSystem;
+  compact?: boolean;
+}
+
+export function CostBreakdownPanel({
+  offer,
+  breakdown,
+  currency,
+  numberingSystem,
+  compact = false,
+}: CostBreakdownPanelProps) {
+  const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
+  const imp = breakdown.impliedPackage;
+
+  const summaryRows = [
+    {
+      label:
+        offer.pricingMode === 'all_inclusive'
+          ? '1. Quoted Package Price'
+          : '1. Basic Price',
+      amount:
+        offer.pricingMode === 'all_inclusive'
+          ? breakdown.quotedPackagePrice
+          : breakdown.basicPrice,
+      note:
+        offer.pricingMode === 'all_inclusive'
+          ? imp
+            ? `Implied Net Base: ${fmt(imp.impliedBasicPrice)} (${fmt(
+                imp.impliedBasicPricePerSft
+              )}/SFT)`
+            : 'All-inclusive base quote'
+          : `${offer.basicInfo.flatSizeSft} SFT × ${fmt(
+              breakdown.effectiveBasicPricePerSft
+            )}/SFT`,
+      included: false,
+    },
+    {
+      label: '2. Floor Rise',
+      amount: breakdown.floorRise.amount,
+      note: breakdown.floorRise.explanation,
+      included: breakdown.floorRise.includedInPackage,
+    },
+    {
+      label: `3. Facing Charges (${offer.basicInfo.facing || 'Facing'})`,
+      amount: breakdown.facingCharges.amount,
+      note: breakdown.facingCharges.explanation,
+      included: breakdown.facingCharges.includedInPackage,
+    },
+    {
+      label: '4. Amenities (Incl. Clubhouse & Facilities)',
+      amount: breakdown.amenities.totalAdded,
+      note: breakdown.amenities.explanation,
+      included:
+        breakdown.amenities.totalAdded === 0 &&
+        breakdown.amenities.includedItems.length > 0,
+    },
+    {
+      label: '5. Parking',
+      amount: breakdown.parking.totalAdded,
+      note: breakdown.parking.explanation,
+      included:
+        breakdown.parking.totalAdded === 0 &&
+        breakdown.parking.includedItems.length > 0,
+    },
+    {
+      label: '6. GST',
+      amount: breakdown.gst.amount,
+      note: breakdown.gst.explanation,
+      included: breakdown.gst.includedInPackage,
+      estimated: breakdown.gst.isEstimated,
+    },
+    {
+      label: '7. Registration Fee',
+      amount: breakdown.registration.registrationFee,
+      note: breakdown.registration.explanation,
+      included: breakdown.registration.includedInPackage,
+      estimated: breakdown.registration.isEstimated,
+    },
+    {
+      label: '8. Stamp Duty & Transfer',
+      amount:
+        breakdown.registration.stampDuty + breakdown.registration.transferCharges,
+      note: breakdown.registration.includedInPackage
+        ? 'Included in quoted price'
+        : `Stamp duty ${fmt(breakdown.registration.stampDuty)} + Transfer ${fmt(
+            breakdown.registration.transferCharges
+          )}`,
+      included: breakdown.registration.includedInPackage,
+      estimated: breakdown.registration.isEstimated,
+    },
+    {
+      label: '9. Other & Handover Expenses',
+      amount: breakdown.otherExpenses.totalAdded,
+      note: breakdown.otherExpenses.explanation,
+      included: false,
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* Headline Total Card */}
+      <Card className="border-blue-200 bg-blue-50/70 dark:border-blue-800 dark:bg-blue-950/30">
+        <CardContent className="p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--brand-primary)]">
+                Total Estimated Purchase Cost
+              </p>
+              <p className="mt-1 text-2xl sm:text-3xl font-bold tabular-nums text-[var(--text-primary)]">
+                {fmt(breakdown.totalEstimatedPurchaseCost)}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {breakdown.isEstimated && (
+                <Badge variant="warning">Estimated Rates</Badge>
+              )}
+              <Badge variant="primary">
+                {offer.pricingMode === 'all_inclusive'
+                  ? 'All-Inclusive Mode'
+                  : 'Itemized Mode'}
+              </Badge>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] pt-3 text-xs">
+            <div>
+              <span className="text-[var(--text-secondary)] block">All-Inclusive / SFT</span>
+              <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                {offer.basicInfo.flatSizeSft > 0
+                  ? `${fmt(breakdown.allInclusivePricePerSft)}/SFT`
+                  : 'Enter SFT'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--text-secondary)] block">
+                {imp ? 'Implied Net Base / SFT' : 'Additional Over Base'}
+              </span>
+              <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                {imp
+                  ? `${fmt(imp.impliedBasicPricePerSft)}/SFT`
+                  : `+${fmt(breakdown.totalAdditionalCharges)}`}
+              </span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Reverse / Implied Base Price Box for All-Inclusive Packages */}
+      {imp && (
+        <Card className="border-emerald-500/35 bg-[var(--status-success-bg)]/50">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm text-[var(--status-success)]">
+              <Calculator className="h-4 w-4" aria-hidden="true" />
+              Implied Base Price (Inside {fmt(breakdown.quotedPackagePrice)} Package)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0 space-y-2 text-xs">
+            <div className="flex items-baseline justify-between">
+              <span className="font-medium text-[var(--text-secondary)]">
+                Base Price (After Removing Floor Rise &amp; Facing):
+              </span>
+              <span className="text-base font-bold tabular-nums text-[var(--status-success)]">
+                {fmt(imp.impliedBasicPrice)}
+                {offer.basicInfo.flatSizeSft > 0 && (
+                  <span className="ml-1.5 text-xs font-semibold">
+                    ({fmt(imp.impliedBasicPricePerSft)}/SFT)
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between border-b border-emerald-500/20 pb-2">
+              <span className="font-medium text-[var(--text-secondary)]">
+                Base Price (Including Floor Rise &amp; Facing):
+              </span>
+              <span className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
+                {fmt(imp.impliedBasicPrice + imp.includedFloorRise + imp.includedFacingCharges)}
+                {offer.basicInfo.flatSizeSft > 0 && (
+                  <span className="ml-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                    ({fmt(Math.round((imp.impliedBasicPrice + imp.includedFloorRise + imp.includedFacingCharges) / offer.basicInfo.flatSizeSft))}/SFT)
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[var(--text-secondary)]">
+              <div className="flex justify-between">
+                <span>Included GST:</span>
+                <span className="font-medium tabular-nums text-[var(--text-primary)]">
+                  {fmt(imp.includedGst)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Incl. Reg &amp; Stamp:</span>
+                <span className="font-medium tabular-nums text-[var(--text-primary)]">
+                  {fmt(imp.includedRegistration + imp.includedStampDuty + imp.includedTransferCharges)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Incl. Amenities:</span>
+                <span className="font-medium tabular-nums text-[var(--text-primary)]">
+                  {fmt(imp.includedAmenities)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Incl. Parking:</span>
+                <span className="font-medium tabular-nums text-[var(--text-primary)]">
+                  {fmt(imp.includedParking)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Incl. Floor Rise:</span>
+                <span className="font-medium tabular-nums text-[var(--text-primary)]">
+                  {fmt(imp.includedFloorRise)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Incl. Facing:</span>
+                <span className="font-medium tabular-nums text-[var(--text-primary)]">
+                  {fmt(imp.includedFacingCharges)}
+                </span>
+              </div>
+            </div>
+            {(imp.includedFloorRise > 0 || imp.includedFacingCharges > 0) && (
+              <div className="rounded bg-[var(--surface-card)]/70 px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)] space-y-0.5">
+                {imp.includedFloorRise > 0 && (
+                  <div>
+                    <strong>Floor Rise:</strong> {breakdown.floorRise.explanation.replace(/^Included in quoted price \(|\)$/g, '')} = {fmt(imp.includedFloorRise)}
+                  </div>
+                )}
+                {imp.includedFacingCharges > 0 && (
+                  <div>
+                    <strong>Facing:</strong> {breakdown.facingCharges.explanation.replace(/^Included in quoted price \(|\)$/g, '')} = {fmt(imp.includedFacingCharges)}
+                  </div>
+                )}
+              </div>
+            )}
+            <p className="text-[11px] text-[var(--text-muted)] pt-1">
+              {imp.formulaExplanation}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Warnings */}
+      {breakdown.warnings.length > 0 && (
+        <div className="space-y-2" role="region" aria-label="Calculation Warnings">
+          {breakdown.warnings.map((w) => (
+            <div
+              key={w.code}
+              className={
+                w.severity === 'error'
+                  ? 'flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger)]'
+                  : w.severity === 'warning'
+                  ? 'flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]'
+                  : 'flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 text-xs text-[var(--text-secondary)]'
+              }
+            >
+              {w.severity === 'info' ? (
+                <Info className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              )}
+              <span>{w.message}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Component Breakdown */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Cost Component Summary</CardTitle>
+        </CardHeader>
+        <CardContent className="divide-y divide-[var(--border-subtle)] pt-0">
+          {summaryRows.map((row) => (
+            <div
+              key={row.label}
+              className="flex items-start justify-between gap-3 py-2.5 text-sm"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                  <span>{row.label}</span>
+                  {row.included && <Badge variant="success">Included</Badge>}
+                  {row.estimated && !row.included && (
+                    <Badge variant="warning">Est.</Badge>
+                  )}
+                </div>
+                {!compact && (
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)] break-words">
+                    {row.note}
+                  </p>
+                )}
+              </div>
+              <span className="shrink-0 font-semibold tabular-nums text-[var(--text-primary)]">
+                {row.included ? fmt(0) : fmt(row.amount)}
+              </span>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      {/* Full Audit Trail */}
+      {!compact && (
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <ShieldCheck className="h-4 w-4 text-[var(--status-success)]" aria-hidden="true" />
+                Calculation Audit Trail
+              </CardTitle>
+              <span className="text-xs text-[var(--text-muted)]">
+                {breakdown.auditTrail.length} line items
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <div className="space-y-2">
+              {breakdown.auditTrail.map((line) => (
+                <div
+                  key={line.key}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        {line.label}
+                      </span>
+                      <Badge variant="neutral">{line.category}</Badge>
+                      {line.status === 'included_in_quote' && (
+                        <Badge variant="success">
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          Included (₹0 extra)
+                        </Badge>
+                      )}
+                      {line.status === 'not_applicable' && (
+                        <Badge variant="neutral">N/A</Badge>
+                      )}
+                      {line.status === 'excluded' && (
+                        <Badge variant="warning">Excluded by setting</Badge>
+                      )}
+                      {line.isManualOverride && (
+                        <Badge variant="primary">Manual Override</Badge>
+                      )}
+                      {line.status === 'counted' && (
+                        <Badge variant={line.isEstimated ? 'warning' : 'success'}>
+                          {line.isEstimated ? 'Estimated' : 'Confirmed'}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[var(--text-secondary)]">{line.formula}</p>
+                  </div>
+                  <div className="shrink-0 text-right font-semibold tabular-nums text-[var(--text-primary)]">
+                    {fmt(line.countedAmount)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
