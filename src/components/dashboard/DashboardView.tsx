@@ -368,12 +368,12 @@ export function DashboardView({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-72 w-full">
+            <div className="h-64 sm:h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 16, left: 8, bottom: 8 }}>
+                <BarChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 12 }} width={72} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 11 }} width={56} />
                   <Tooltip
                     formatter={(value) => fmt(Number(value ?? 0))}
                     labelFormatter={(_, payload) =>
@@ -409,12 +409,12 @@ export function DashboardView({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-72 w-full">
+            <div className="h-64 sm:h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 16, left: 8, bottom: 8 }}>
+                <BarChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 12 }} width={72} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 11 }} width={56} />
                   <Tooltip formatter={(value) => fmt(Number(value ?? 0))} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar dataKey="baseOrPackage" stackId="a" name="Base / Package" fill="#0f294a" />
@@ -437,12 +437,12 @@ export function DashboardView({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-72 w-full">
+            <div className="h-64 sm:h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 16, left: 8, bottom: 8 }}>
+                <BarChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 12 }} width={72} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 11 }} width={56} />
                   <Tooltip formatter={(value) => fmt(Number(value ?? 0))} />
                   <Bar
                     dataKey="additionalCharges"
@@ -465,12 +465,12 @@ export function DashboardView({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-72 w-full">
+            <div className="h-64 sm:h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 10, right: 16, left: 8, bottom: 8 }}>
+                <BarChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 12 }} width={72} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 11 }} width={56} />
                   <Tooltip formatter={(value) => fmt(Number(value ?? 0))} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar

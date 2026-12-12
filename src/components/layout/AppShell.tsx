@@ -152,11 +152,34 @@ export function AppShell({
           </div>
         </div>
 
+        {/* Mobile Filter Bar */}
+        <div className="border-t border-[var(--border-subtle)] px-4 py-2 md:hidden">
+          <search>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Filter offers by seller, project, facing..."
+                aria-label="Filter property offers"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] pl-8 pr-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              />
+            </div>
+          </search>
+        </div>
+
         {/* Simple Horizontal Tab Strip */}
         <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-card)]">
           <nav
             aria-label="Views"
-            className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 sm:px-6"
+            className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 sm:px-6"
           >
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -168,7 +191,7 @@ export function AppShell({
                   onClick={() => onSelectTab(tab.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer',
+                    'flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer',
                     isActive
                       ? 'border-[var(--brand-primary)] text-[var(--brand-primary)]'
                       : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

@@ -404,7 +404,7 @@ export function PropertyOfferForm({
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="space-y-5"
+      className="space-y-5 pb-24 lg:pb-0"
       aria-labelledby="property-form-heading"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2049,6 +2049,27 @@ export function PropertyOfferForm({
             numberingSystem={numberingSystem}
           />
         </div>
+      </div>
+
+      {/* Mobile Sticky Live-Total & Save Bar */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--surface-card)]/95 backdrop-blur-sm px-4 py-2.5 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">
+            Est. Total Purchase Cost
+          </div>
+          <div className="text-sm font-bold text-[var(--text-primary)] tabular-nums truncate">
+            {fmt(liveBreakdown.totalEstimatedPurchaseCost)}
+            {(watchedValues?.basicInfo?.flatSizeSft ?? 0) > 0 && (
+              <span className="ml-1.5 text-xs font-normal text-[var(--text-secondary)]">
+                ({fmt(liveBreakdown.allInclusivePricePerSft)}/SFT)
+              </span>
+            )}
+          </div>
+        </div>
+        <Button type="submit" size="sm" className="min-h-10 shrink-0">
+          <Save className="h-4 w-4" aria-hidden="true" />
+          {initialOffer ? 'Update Offer' : 'Save Offer'}
+        </Button>
       </div>
     </form>
   );

@@ -206,7 +206,7 @@ export function ComparisonView({
         scope="col"
         aria-sort={isSorted ? sortDir : undefined}
         className={`p-0 whitespace-nowrap bg-[var(--surface-elevated)] border-b border-[var(--border-subtle)] ${
-          stickyLeft ? 'sticky left-0 z-20 border-r border-[var(--border-subtle)]' : ''
+          stickyLeft ? 'md:sticky md:left-0 md:z-20 md:border-r md:border-[var(--border-subtle)]' : ''
         }`}
       >
         <button
@@ -454,6 +454,167 @@ export function ComparisonView({
         {sortAnnouncement}
       </div>
 
+      {/* Mobile Offer Cards */}
+      <div className="md:hidden space-y-3">
+        {filteredAndSortedItems.length === 0 ? (
+          <Card>
+            <CardContent className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
+              No property offers match. Tap &ldquo;Add Offer&rdquo; to add one.
+            </CardContent>
+          </Card>
+        ) : (
+          filteredAndSortedItems.map((item) => {
+            const { offer, breakdown } = item;
+            const baseInfo = getEffectiveBasePrice(item);
+            const isCheapest =
+              analysis.canRecommendBestValue &&
+              analysis.cheapestOption?.offer.id === offer.id;
+            const isHighest =
+              analysis.canRecommendBestValue &&
+              analysis.mostExpensiveOption?.offer.id === offer.id &&
+              analysis.potentialSavings > 0;
+
+            return (
+              <Card
+                key={offer.id}
+                className={
+                  isCheapest
+                    ? 'border-emerald-300 bg-[var(--status-success-bg)]/40'
+                    : isHighest
+                    ? 'border-rose-200 bg-[var(--status-danger-bg)]/20'
+                    : ''
+                }
+              >
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[var(--text-primary)] truncate">
+                        {offer.label ? `${offer.label} – ` : ''}
+                        {offer.basicInfo.builderOrSellerName || 'Unnamed'}
+                      </div>
+                      <div className="text-xs text-[var(--text-muted)] truncate">
+                        {offer.basicInfo.projectName || offer.basicInfo.location || '—'}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-1 shrink-0">
+                      <Badge variant={offer.pricingMode === 'all_inclusive' ? 'primary' : 'neutral'}>
+                        {offer.pricingMode === 'all_inclusive' ? 'All-Inclusive' : 'Itemized'}
+                      </Badge>
+                      {isCheapest && (
+                        <Badge variant="success">
+                          <Trophy className="h-3 w-3" aria-hidden="true" />
+                          Lowest
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 text-xs">
+                    <div>
+                      <span className="block text-[var(--text-muted)]">Final Cost</span>
+                      <button
+                        type="button"
+                        onClick={() => onInspectBreakdown(offer.id)}
+                        className="font-bold text-sm text-[var(--text-primary)] underline decoration-dotted underline-offset-4 hover:text-[var(--brand-primary)] tabular-nums"
+                      >
+                        {fmt(breakdown.totalEstimatedPurchaseCost)}
+                      </button>
+                    </div>
+                    <div>
+                      <span className="block text-[var(--text-muted)]">All-In / SFT</span>
+                      <span className="font-semibold text-sm text-[var(--text-primary)] tabular-nums">
+                        {offer.basicInfo.flatSizeSft > 0
+                          ? fmt(breakdown.allInclusivePricePerSft)
+                          : '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[var(--text-muted)]">Net Base / SFT</span>
+                      <span className="font-medium text-[var(--text-primary)] tabular-nums">
+                        {fmt(baseInfo.basePerSft)}
+                        {baseInfo.isImplied ? ' (Implied)' : ''}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[var(--text-muted)]">vs Cheapest</span>
+                      {breakdown.hasCriticalMissingData ? (
+                        <span className="text-[var(--status-warning)]">N/A</span>
+                      ) : item.differenceFromCheapest === 0 ? (
+                        <span className="font-semibold text-[var(--status-success)]">Cheapest</span>
+                      ) : (
+                        <span className="font-semibold text-[var(--status-danger)] tabular-nums">
+                          +{fmt(item.differenceFromCheapest)} ({formatPercent(item.percentAboveCheapest)})
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <span className="block text-[var(--text-muted)]">Size &amp; Floor</span>
+                      <span className="text-[var(--text-primary)]">
+                        {offer.basicInfo.flatSizeSft > 0
+                          ? `${formatNumber(offer.basicInfo.flatSizeSft, numberingSystem)} SFT`
+                          : '—'}{' '}
+                        · Fl {offer.basicInfo.floorNumber}/{offer.basicInfo.totalFloors}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[var(--text-muted)]">Additional Charges</span>
+                      <span className="font-medium text-[var(--status-warning)] tabular-nums">
+                        {fmt(breakdown.otherExpenses.totalAdded)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-9"
+                      onClick={() => onInspectBreakdown(offer.id)}
+                    >
+                      Breakdown
+                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-9"
+                        onClick={() => onEditProperty(offer.id)}
+                        aria-label={`Edit ${getOfferDisplayName(offer)}`}
+                      >
+                        <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="min-h-9 px-2.5"
+                        onClick={() => onDuplicateProperty(offer.id)}
+                        aria-label={`Duplicate ${getOfferDisplayName(offer)}`}
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="min-h-9 px-2.5 text-[var(--status-danger)]"
+                        onClick={() => onDeleteProperty(offer.id)}
+                        aria-label={`Delete ${getOfferDisplayName(offer)}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })
+        )}
+      </div>
+
       {/* Main Comparison Table */}
       <Card className="overflow-hidden">
         <div
@@ -526,7 +687,7 @@ export function ComparisonView({
                     >
                       <th
                         scope="row"
-                        className="sticky left-0 z-10 bg-[var(--surface-card)] px-3 py-2.5 font-semibold text-[var(--text-primary)] border-r border-[var(--border-subtle)] min-w-44"
+                        className="md:sticky md:left-0 md:z-10 bg-[var(--surface-card)] px-3 py-2.5 font-semibold text-[var(--text-primary)] md:border-r md:border-[var(--border-subtle)] min-w-36 md:min-w-44"
                       >
                         <div className="truncate">
                           {offer.label ? `${offer.label} – ` : ''}

@@ -292,8 +292,8 @@ export function NegotiationAndLoanPanel({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+            <div className="overflow-x-auto -mx-1 px-1">
+              <table className="w-full min-w-[540px] text-xs sm:text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] text-xs uppercase text-[var(--text-secondary)]">
                     <th className="py-2 pr-3 text-left">Target Package Quote</th>
