@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePropertyCost } from '@/engine/costCalculator';
 import { compareProperties, compareTwoOffersHeadToHead } from '@/engine/comparisonEngine';
-import { buildNegotiationScenarios, calculateLoanPlan } from '@/engine/loanCalculator';
+import {
+  buildNegotiationScenarios,
+  calculateAgreementNegotiationPlan,
+  calculateLoanPlan,
+} from '@/engine/loanCalculator';
 import {
   createEmptyCustomTax,
   createEmptyExpense,
@@ -653,5 +657,35 @@ describe('calculatePropertyCost', () => {
     expect(analysis.valuationInsights.some((msg) => msg.includes('Bigger Flat Value Winner'))).toBe(
       true
     );
+  });
+
+  it('solves negotiation target price with custom agreement value, registration savings, and seller margin', () => {
+    const plan = calculateAgreementNegotiationPlan({
+      quotedSellingPrice: 11200000,
+      flatSizeSft: 1350,
+      benchmarkTotalCost: 11279700,
+      benchmarkTaxAndRegAmount: 1177500, // 4,89,000 GST + 6,88,500 Reg
+      desiredNetSavings: 400000,
+      useCustomAgreementValue: true,
+      customAgreementValue: 5400000, // registered at ₹4,000/SFT
+      registrationPercent: 7.5,
+      registrationIncludedInPrice: false,
+      gstPercent: 0,
+      gstIncludedInPrice: false,
+      excludedHandoverCharges: 254700,
+      investorOriginalRatePerSft: 4000,
+      investorEarlierTaxPercent: 10,
+    });
+
+    // Reg on 54L @ 7.5% = 4,05,000; full 1.12 Cr reg @ 7.5% = 8,40,000 -> saves 4,35,000
+    expect(plan.buyerRegistrationOnAgreement).toBe(405000);
+    expect(plan.registrationSavedViaCustomAgreement).toBe(435000);
+    expect(plan.unregisteredBalanceOverAgreement).toBe(5800000);
+    // Target Total = 11279700 - 400000 = 10879700; minus 405000 reg minus 254700 handover = 10220000
+    expect(plan.recommendedAskSellingPrice).toBe(10220000);
+    expect(plan.negotiationCutFromQuote).toBe(980000);
+    // Investor earlier cost = 54,00,000 * 1.10 = 59,40,000; Profit at ask = 42,80,000
+    expect(plan.investorEstimatedAllInCost).toBe(5940000);
+    expect(plan.investorProfitAtRecommendedAsk).toBe(4280000);
   });
 });

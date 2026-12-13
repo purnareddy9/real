@@ -124,3 +124,164 @@ export function calculateLoanPlan(input: LoanPlanInput): LoanPlanResult {
     emiToIncomePercent,
   };
 }
+
+export interface AgreementNegotiationInput {
+  quotedSellingPrice: number;
+  flatSizeSft: number;
+  benchmarkTotalCost: number;
+  benchmarkTaxAndRegAmount: number;
+  desiredNetSavings: number;
+  useCustomAgreementValue: boolean;
+  customAgreementValue: number;
+  registrationPercent: number;
+  registrationIncludedInPrice: boolean;
+  gstPercent: number;
+  gstIncludedInPrice: boolean;
+  excludedHandoverCharges: number;
+  investorOriginalRatePerSft: number;
+  investorEarlierTaxPercent: number;
+}
+
+export interface AgreementNegotiationResult {
+  effectiveAgreementValue: number;
+  unregisteredBalanceOverAgreement: number;
+  buyerRegistrationOnAgreement: number;
+  buyerRegistrationAtFullPrice: number;
+  registrationSavedViaCustomAgreement: number;
+  buyerGstAmount: number;
+  totalTaxAndRegPayable: number;
+  taxAdvantageVsBenchmark: number;
+  allInCostAtCurrentQuote: number;
+  savingsAtCurrentQuoteVsBenchmark: number;
+  recommendedAskSellingPrice: number;
+  recommendedAskPerSft: number;
+  negotiationCutFromQuote: number;
+  aggressiveOpeningAsk: number;
+  breakEvenMaxSellingPrice: number;
+  investorEstimatedAllInCost: number;
+  investorProfitAtCurrentQuote: number;
+  investorProfitAtRecommendedAsk: number;
+  investorMarginPercentAtAsk: number;
+}
+
+export function calculateAgreementNegotiationPlan(
+  input: AgreementNegotiationInput
+): AgreementNegotiationResult {
+  const quote = Math.max(0, input.quotedSellingPrice);
+  const sft = Math.max(0, input.flatSizeSft);
+  const benchTotal = Math.max(0, input.benchmarkTotalCost);
+  const benchTaxes = Math.max(0, input.benchmarkTaxAndRegAmount);
+  const desiredSavings = Math.max(0, input.desiredNetSavings);
+  const regPct = input.registrationIncludedInPrice ? 0 : Math.max(0, input.registrationPercent);
+  const gstPct = input.gstIncludedInPrice ? 0 : Math.max(0, input.gstPercent);
+  const handover = Math.max(0, input.excludedHandoverCharges);
+
+  const hasCustomAgreement =
+    input.useCustomAgreementValue && input.customAgreementValue > 0;
+  const effectiveAgreementValue = hasCustomAgreement
+    ? roundCurrency(input.customAgreementValue)
+    : quote;
+
+  const unregisteredBalanceOverAgreement = hasCustomAgreement
+    ? roundCurrency(Math.max(0, quote - effectiveAgreementValue))
+    : 0;
+
+  const buyerRegistrationOnAgreement = roundCurrency(
+    effectiveAgreementValue * (regPct / 100)
+  );
+  const buyerRegistrationAtFullPrice = roundCurrency(quote * (regPct / 100));
+  const registrationSavedViaCustomAgreement = roundCurrency(
+    Math.max(0, buyerRegistrationAtFullPrice - buyerRegistrationOnAgreement)
+  );
+
+  const buyerGstAmount = roundCurrency(effectiveAgreementValue * (gstPct / 100));
+  const totalTaxAndRegPayable = roundCurrency(
+    buyerRegistrationOnAgreement + buyerGstAmount
+  );
+  const taxAdvantageVsBenchmark = roundCurrency(benchTaxes - totalTaxAndRegPayable);
+
+  const allInCostAtCurrentQuote = roundCurrency(
+    quote + totalTaxAndRegPayable + handover
+  );
+  const savingsAtCurrentQuoteVsBenchmark =
+    benchTotal > 0 ? roundCurrency(benchTotal - allInCostAtCurrentQuote) : 0;
+
+  // Target Ask Solver: solve SellingPrice where All-In Cost = benchTotal - desiredSavings
+  let recommendedAskSellingPrice = 0;
+  let breakEvenMaxSellingPrice = 0;
+
+  if (benchTotal > 0) {
+    if (hasCustomAgreement) {
+      // Taxes are fixed on Custom Agreement Value
+      recommendedAskSellingPrice = Math.max(
+        0,
+        roundCurrency(benchTotal - desiredSavings - totalTaxAndRegPayable - handover)
+      );
+      breakEvenMaxSellingPrice = Math.max(
+        0,
+        roundCurrency(benchTotal - totalTaxAndRegPayable - handover)
+      );
+    } else {
+      // Taxes scale with Selling Price
+      const multiplier = 1 + regPct / 100 + gstPct / 100;
+      recommendedAskSellingPrice = Math.max(
+        0,
+        roundCurrency((benchTotal - desiredSavings - handover) / multiplier)
+      );
+      breakEvenMaxSellingPrice = Math.max(
+        0,
+        roundCurrency((benchTotal - handover) / multiplier)
+      );
+    }
+  } else {
+    recommendedAskSellingPrice = Math.max(0, roundCurrency(quote - desiredSavings));
+    breakEvenMaxSellingPrice = quote;
+  }
+
+  const negotiationCutFromQuote = roundCurrency(quote - recommendedAskSellingPrice);
+  const recommendedAskPerSft = sft > 0 ? roundCurrency(recommendedAskSellingPrice / sft) : 0;
+  const openingBuffer = Math.max(200000, roundCurrency(desiredSavings * 0.4));
+  const aggressiveOpeningAsk = Math.max(
+    0,
+    roundCurrency(recommendedAskSellingPrice - openingBuffer)
+  );
+
+  // Investor Earlier Acquisition Margin (optional)
+  const origRate = Math.max(0, input.investorOriginalRatePerSft);
+  const origTaxPct = Math.max(0, input.investorEarlierTaxPercent);
+  const investorOrigBase = sft > 0 && origRate > 0 ? roundCurrency(origRate * sft) : 0;
+  const investorEstimatedAllInCost =
+    investorOrigBase > 0 ? roundCurrency(investorOrigBase * (1 + origTaxPct / 100)) : 0;
+  const investorProfitAtCurrentQuote =
+    investorEstimatedAllInCost > 0 ? roundCurrency(quote - investorEstimatedAllInCost) : 0;
+  const investorProfitAtRecommendedAsk =
+    investorEstimatedAllInCost > 0
+      ? roundCurrency(recommendedAskSellingPrice - investorEstimatedAllInCost)
+      : 0;
+  const investorMarginPercentAtAsk =
+    investorEstimatedAllInCost > 0
+      ? Number(((investorProfitAtRecommendedAsk / investorEstimatedAllInCost) * 100).toFixed(1))
+      : 0;
+
+  return {
+    effectiveAgreementValue,
+    unregisteredBalanceOverAgreement,
+    buyerRegistrationOnAgreement,
+    buyerRegistrationAtFullPrice,
+    registrationSavedViaCustomAgreement,
+    buyerGstAmount,
+    totalTaxAndRegPayable,
+    taxAdvantageVsBenchmark,
+    allInCostAtCurrentQuote,
+    savingsAtCurrentQuoteVsBenchmark,
+    recommendedAskSellingPrice,
+    recommendedAskPerSft,
+    negotiationCutFromQuote,
+    aggressiveOpeningAsk,
+    breakEvenMaxSellingPrice,
+    investorEstimatedAllInCost,
+    investorProfitAtCurrentQuote,
+    investorProfitAtRecommendedAsk,
+    investorMarginPercentAtAsk,
+  };
+}
