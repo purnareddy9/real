@@ -78,7 +78,7 @@ export function NegotiationAndLoanPanel({
   // Tax Arbitrage Check (same base price vs lower agreement value)
   const [refBasePriceForArbitrage, setRefBasePriceForArbitrage] = React.useState<number>(0);
   const [refExtrasForArbitrage, setRefExtrasForArbitrage] = React.useState<number>(0);
-  const [actualGstOnLowerAgrPct, setActualGstOnLowerAgrPct] = React.useState<number>(0);
+  const [actualGstOnLowerAgrPct, setActualGstOnLowerAgrPct] = React.useState<number>(5);
   const [actualRegOnLowerAgrPct, setActualRegOnLowerAgrPct] = React.useState<number>(7.5);
 
   React.useEffect(() => {
@@ -811,9 +811,35 @@ export function NegotiationAndLoanPanel({
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="arb-act-gst" className="text-[11px]">
-                          Actual GST % on Lower Agreement
-                        </Label>
+                        <div className="flex items-center justify-between gap-1">
+                          <Label htmlFor="arb-act-gst" className="text-[11px]">
+                            Actual GST % on Lower Agr.
+                          </Label>
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setActualGstOnLowerAgrPct(0)}
+                              className={`rounded px-1.5 py-0.5 text-[10px] border cursor-pointer ${
+                                actualGstOnLowerAgrPct === 0
+                                  ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] font-semibold'
+                                  : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
+                              }`}
+                            >
+                              0%
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setActualGstOnLowerAgrPct(5)}
+                              className={`rounded px-1.5 py-0.5 text-[10px] border cursor-pointer ${
+                                actualGstOnLowerAgrPct === 5
+                                  ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] font-semibold'
+                                  : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
+                              }`}
+                            >
+                              5%
+                            </button>
+                          </div>
+                        </div>
                         <NumericTextInput
                           id="arb-act-gst"
                           max={50}
@@ -900,6 +926,62 @@ export function NegotiationAndLoanPanel({
                           </Button>
                         </div>
                       </div>
+                    </div>
+
+                    {/* Step-by-Step Detailed Explanation Summary */}
+                    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 space-y-1.5 text-[11px] sm:text-xs">
+                      <div className="font-semibold text-[var(--text-primary)]">
+                        Detailed Tax &amp; Negotiation Explanation Summary
+                      </div>
+                      <ul className="space-y-1 text-[var(--text-secondary)] list-disc pl-4">
+                        <li>
+                          <strong>1. Full-Value Tax Included/Assumed:</strong>{' '}
+                          GST <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.fullRateGstAmount)}</strong> + Reg{' '}
+                          <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.fullRateRegAmount)}</strong> ={' '}
+                          <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.totalFullRateTaxes)}</strong> on benchmark base (or{' '}
+                          <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.taxOnFullQuotedPackage)}</strong> if full{' '}
+                          {fmt(basePackageQuote)} were taxed at full rates).
+                        </li>
+                        <li>
+                          <strong>2. Actual Tax Paid on Lower Agreement ({fmt(customAgreementValue)}):</strong>{' '}
+                          {actualGstOnLowerAgrPct}% GST (<strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.actualGstOnAgreement)}</strong>) +{' '}
+                          {actualRegOnLowerAgrPct}% Reg (<strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.actualRegOnAgreement)}</strong>) ={' '}
+                          <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.totalActualTaxes)}</strong>.
+                        </li>
+                        <li>
+                          <strong>3. Unshared GST &amp; Registration Tax Savings (Full Tax − Lower Agreement Tax):</strong>{' '}
+                          GST diff <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.gstSaved)}</strong> + Reg diff{' '}
+                          <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.regSaved)}</strong> ={' '}
+                          <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.totalTaxSavedByLowerAgreement)}</strong> saved vs benchmark taxes (or{' '}
+                          <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.taxSavedVsFullQuotedPackage)}</strong> saved vs taxing the full quote).
+                        </li>
+                        <li>
+                          <strong>4. How Much More Can You Negotiate on {fmt(basePackageQuote)}?</strong>{' '}
+                          At the same base price ({fmt(refBasePriceForArbitrage)}) + amenities ({fmt(refExtrasForArbitrage)}) + actual lower-agreement tax ({fmt(taxArbitrage.totalActualTaxes)}), the fair package total is{' '}
+                          <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.fairPackageAtSameBaseWithActualTax)}</strong>.{' '}
+                          {taxArbitrage.negotiableReductionTotal > 0 ? (
+                            <>
+                              That means you can negotiate up to{' '}
+                              <strong className="text-[var(--status-danger)]">{fmt(taxArbitrage.negotiableReductionTotal)}</strong> off the{' '}
+                              {fmt(basePackageQuote)} quote (<strong>{fmt(taxArbitrage.negotiableReductionFromTaxOnly)}</strong> from the tax gap +{' '}
+                              <strong>
+                                {fmt(
+                                  Math.max(
+                                    0,
+                                    basePackageQuote - taxArbitrage.fairPackageAtSameBaseWithFullTax
+                                  )
+                                )}
+                              </strong>{' '}
+                              above full-tax benchmark, or aim for{' '}
+                              <strong className="text-[var(--brand-primary)]">{fmt(taxArbitrage.splitFiftyFiftyTargetPackage)}</strong> on a 50/50 split).
+                            </>
+                          ) : (
+                            <>
+                              The current quote is already at or below the fair lower-agreement benchmark ({fmt(taxArbitrage.fairPackageAtSameBaseWithActualTax)}).
+                            </>
+                          )}
+                        </li>
+                      </ul>
                     </div>
                   </div>
                 )}

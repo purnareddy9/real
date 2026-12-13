@@ -712,5 +712,27 @@ describe('calculatePropertyCost', () => {
     expect(arb.fairPackageAtSameBaseWithActualTax).toBe(10185000);
     // Investor quoting 1,12,00,000 pockets 10,15,000 over fair actual-tax price!
     expect(arb.excessPocketedBySeller).toBe(1015000);
+
+    // Scenario B: 5% GST + 7.5% Reg paid on lower ₹54,00,000 agreement (₹2,70,000 + ₹4,05,000 = ₹6,75,000)
+    const arb5Pct = calculateAgreementTaxArbitrage({
+      quotedPackagePrice: 11200000,
+      referenceBasePrice: 9180000,
+      referenceIncludedExtras: 600000,
+      fullRateGstPercent: 5,
+      fullRateGstIncludesExtras: true,
+      fullRateRegPercent: 7.5,
+      lowerAgreementValue: 5400000,
+      actualGstPercentOnAgreement: 5,
+      actualRegPercentOnAgreement: 7.5,
+    });
+    expect(arb5Pct.actualGstOnAgreement).toBe(270000);
+    expect(arb5Pct.totalActualTaxes).toBe(675000);
+    expect(arb5Pct.gstSaved).toBe(219000);
+    expect(arb5Pct.regSaved).toBe(283500);
+    expect(arb5Pct.totalTaxSavedByLowerAgreement).toBe(502500);
+    expect(arb5Pct.taxOnFullQuotedPackage).toBe(1400000);
+    expect(arb5Pct.taxSavedVsFullQuotedPackage).toBe(725000);
+    expect(arb5Pct.fairPackageAtSameBaseWithActualTax).toBe(10455000);
+    expect(arb5Pct.negotiableReductionTotal).toBe(745000);
   });
 });

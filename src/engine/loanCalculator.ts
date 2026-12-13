@@ -302,16 +302,20 @@ export interface AgreementTaxArbitrageResult {
   fullRateGstAmount: number;
   fullRateRegAmount: number;
   totalFullRateTaxes: number;
+  taxOnFullQuotedPackage: number;
   actualGstOnAgreement: number;
   actualRegOnAgreement: number;
   totalActualTaxes: number;
   gstSaved: number;
   regSaved: number;
   totalTaxSavedByLowerAgreement: number;
+  taxSavedVsFullQuotedPackage: number;
   fairPackageAtSameBaseWithFullTax: number;
   fairPackageAtSameBaseWithActualTax: number;
   splitFiftyFiftyTargetPackage: number;
   excessPocketedBySeller: number;
+  negotiableReductionFromTaxOnly: number;
+  negotiableReductionTotal: number;
 }
 
 export function calculateAgreementTaxArbitrage(
@@ -330,6 +334,7 @@ export function calculateAgreementTaxArbitrage(
   const fullRateGstAmount = roundCurrency(gstBase * (fullGstPct / 100));
   const fullRateRegAmount = roundCurrency(refBase * (fullRegPct / 100));
   const totalFullRateTaxes = roundCurrency(fullRateGstAmount + fullRateRegAmount);
+  const taxOnFullQuotedPackage = roundCurrency(pkg * ((fullGstPct + fullRegPct) / 100));
 
   const actualGstOnAgreement = roundCurrency(agrVal * (actGstPct / 100));
   const actualRegOnAgreement = roundCurrency(agrVal * (actRegPct / 100));
@@ -338,6 +343,7 @@ export function calculateAgreementTaxArbitrage(
   const gstSaved = roundCurrency(fullRateGstAmount - actualGstOnAgreement);
   const regSaved = roundCurrency(fullRateRegAmount - actualRegOnAgreement);
   const totalTaxSavedByLowerAgreement = roundCurrency(totalFullRateTaxes - totalActualTaxes);
+  const taxSavedVsFullQuotedPackage = roundCurrency(taxOnFullQuotedPackage - totalActualTaxes);
 
   const fairPackageAtSameBaseWithFullTax = roundCurrency(refBase + extras + totalFullRateTaxes);
   const fairPackageAtSameBaseWithActualTax = roundCurrency(refBase + extras + totalActualTaxes);
@@ -345,20 +351,26 @@ export function calculateAgreementTaxArbitrage(
     fairPackageAtSameBaseWithActualTax + Math.max(0, totalTaxSavedByLowerAgreement) * 0.5
   );
   const excessPocketedBySeller = roundCurrency(pkg - fairPackageAtSameBaseWithActualTax);
+  const negotiableReductionFromTaxOnly = Math.max(0, totalTaxSavedByLowerAgreement);
+  const negotiableReductionTotal = Math.max(0, excessPocketedBySeller);
 
   return {
     fullRateGstAmount,
     fullRateRegAmount,
     totalFullRateTaxes,
+    taxOnFullQuotedPackage,
     actualGstOnAgreement,
     actualRegOnAgreement,
     totalActualTaxes,
     gstSaved,
     regSaved,
     totalTaxSavedByLowerAgreement,
+    taxSavedVsFullQuotedPackage,
     fairPackageAtSameBaseWithFullTax,
     fairPackageAtSameBaseWithActualTax,
     splitFiftyFiftyTargetPackage,
     excessPocketedBySeller,
+    negotiableReductionFromTaxOnly,
+    negotiableReductionTotal,
   };
 }
