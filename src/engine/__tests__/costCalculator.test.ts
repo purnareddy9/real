@@ -771,5 +771,24 @@ describe('calculatePropertyCost', () => {
     });
     expect(arbCustom.totalTaxSavedByLowerAgreement).toBe(637500);
     expect(arbCustom.fairPackageDeductingTaxSavings).toBe(10562500);
+
+    // Scenario E: Deduct amenities (₹6,00,000) & full implied taxes inside ₹1.12 Cr package
+    const arbImplied = calculateAgreementTaxArbitrage({
+      quotedPackagePrice: 11200000,
+      referenceBasePrice: 1350 * 6600, // Builder ₹6,600/SFT = ₹89,10,000
+      referenceIncludedExtras: 600000,
+      fullRateGstPercent: 5,
+      fullRateGstIncludesExtras: true,
+      fullRateRegPercent: 7.5,
+      lowerAgreementValue: 4500000,
+      actualGstPercentOnAgreement: 5,
+      actualRegPercentOnAgreement: 7.5,
+      fullTaxBasisMode: 'implied_after_amenities',
+    });
+    expect(Math.round(arbImplied.impliedNetBaseAfterAmenitiesAndTax)).toBe(9395556);
+    expect(Math.round(arbImplied.selectedFullTaxAmount)).toBe(1204444);
+    expect(Math.round(arbImplied.totalTaxSavedByLowerAgreement)).toBe(641944);
+    expect(Math.round(arbImplied.fairPackageDeductingTaxSavings)).toBe(10558056);
+    expect(Math.round(arbImplied.baseDifferenceVsBenchmark)).toBe(9395556 - 8910000);
   });
 });
