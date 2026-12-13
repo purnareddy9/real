@@ -201,7 +201,7 @@ export function NegotiationAndLoanPanel({
   }, [arbFlatSft, builderBaseRatePerSft, customTotalBasePriceArb]);
 
   const taxArbitrage = React.useMemo(() => {
-    if (!selectedNegItem || !useCustomAgreementValue || customAgreementValue <= 0) {
+    if (!selectedNegItem || !useCustomAgreementValue) {
       return null;
     }
     const benchOffer = selectedBenchmarkItem?.offer;
