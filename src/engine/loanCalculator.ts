@@ -285,3 +285,80 @@ export function calculateAgreementNegotiationPlan(
     investorMarginPercentAtAsk,
   };
 }
+
+export interface AgreementTaxArbitrageInput {
+  quotedPackagePrice: number;
+  referenceBasePrice: number;
+  referenceIncludedExtras: number; // e.g., amenities + parking + floor/facing included inside package
+  fullRateGstPercent: number;
+  fullRateGstIncludesExtras: boolean;
+  fullRateRegPercent: number;
+  lowerAgreementValue: number;
+  actualGstPercentOnAgreement: number;
+  actualRegPercentOnAgreement: number;
+}
+
+export interface AgreementTaxArbitrageResult {
+  fullRateGstAmount: number;
+  fullRateRegAmount: number;
+  totalFullRateTaxes: number;
+  actualGstOnAgreement: number;
+  actualRegOnAgreement: number;
+  totalActualTaxes: number;
+  gstSaved: number;
+  regSaved: number;
+  totalTaxSavedByLowerAgreement: number;
+  fairPackageAtSameBaseWithFullTax: number;
+  fairPackageAtSameBaseWithActualTax: number;
+  splitFiftyFiftyTargetPackage: number;
+  excessPocketedBySeller: number;
+}
+
+export function calculateAgreementTaxArbitrage(
+  input: AgreementTaxArbitrageInput
+): AgreementTaxArbitrageResult {
+  const pkg = Math.max(0, input.quotedPackagePrice);
+  const refBase = Math.max(0, input.referenceBasePrice);
+  const extras = Math.max(0, input.referenceIncludedExtras);
+  const fullGstPct = Math.max(0, input.fullRateGstPercent);
+  const fullRegPct = Math.max(0, input.fullRateRegPercent);
+  const agrVal = Math.max(0, input.lowerAgreementValue);
+  const actGstPct = Math.max(0, input.actualGstPercentOnAgreement);
+  const actRegPct = Math.max(0, input.actualRegPercentOnAgreement);
+
+  const gstBase = input.fullRateGstIncludesExtras ? refBase + extras : refBase;
+  const fullRateGstAmount = roundCurrency(gstBase * (fullGstPct / 100));
+  const fullRateRegAmount = roundCurrency(refBase * (fullRegPct / 100));
+  const totalFullRateTaxes = roundCurrency(fullRateGstAmount + fullRateRegAmount);
+
+  const actualGstOnAgreement = roundCurrency(agrVal * (actGstPct / 100));
+  const actualRegOnAgreement = roundCurrency(agrVal * (actRegPct / 100));
+  const totalActualTaxes = roundCurrency(actualGstOnAgreement + actualRegOnAgreement);
+
+  const gstSaved = roundCurrency(fullRateGstAmount - actualGstOnAgreement);
+  const regSaved = roundCurrency(fullRateRegAmount - actualRegOnAgreement);
+  const totalTaxSavedByLowerAgreement = roundCurrency(totalFullRateTaxes - totalActualTaxes);
+
+  const fairPackageAtSameBaseWithFullTax = roundCurrency(refBase + extras + totalFullRateTaxes);
+  const fairPackageAtSameBaseWithActualTax = roundCurrency(refBase + extras + totalActualTaxes);
+  const splitFiftyFiftyTargetPackage = roundCurrency(
+    fairPackageAtSameBaseWithActualTax + Math.max(0, totalTaxSavedByLowerAgreement) * 0.5
+  );
+  const excessPocketedBySeller = roundCurrency(pkg - fairPackageAtSameBaseWithActualTax);
+
+  return {
+    fullRateGstAmount,
+    fullRateRegAmount,
+    totalFullRateTaxes,
+    actualGstOnAgreement,
+    actualRegOnAgreement,
+    totalActualTaxes,
+    gstSaved,
+    regSaved,
+    totalTaxSavedByLowerAgreement,
+    fairPackageAtSameBaseWithFullTax,
+    fairPackageAtSameBaseWithActualTax,
+    splitFiftyFiftyTargetPackage,
+    excessPocketedBySeller,
+  };
+}

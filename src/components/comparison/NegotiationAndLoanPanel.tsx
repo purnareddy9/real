@@ -15,6 +15,7 @@ import { getOfferDisplayName } from '@/engine/comparisonEngine';
 import {
   buildNegotiationScenarios,
   calculateAgreementNegotiationPlan,
+  calculateAgreementTaxArbitrage,
   calculateLoanPlan,
 } from '@/engine/loanCalculator';
 import { formatCurrency, formatPercent, roundCurrency } from '@/utils/formatters';
@@ -74,6 +75,12 @@ export function NegotiationAndLoanPanel({
   const [investorOriginalRatePerSft, setInvestorOriginalRatePerSft] = React.useState<number>(0);
   const [investorEarlierTaxPercent, setInvestorEarlierTaxPercent] = React.useState<number>(10);
 
+  // Tax Arbitrage Check (same base price vs lower agreement value)
+  const [refBasePriceForArbitrage, setRefBasePriceForArbitrage] = React.useState<number>(0);
+  const [refExtrasForArbitrage, setRefExtrasForArbitrage] = React.useState<number>(0);
+  const [actualGstOnLowerAgrPct, setActualGstOnLowerAgrPct] = React.useState<number>(0);
+  const [actualRegOnLowerAgrPct, setActualRegOnLowerAgrPct] = React.useState<number>(7.5);
+
   React.useEffect(() => {
     if (items.length === 0) return;
     if (!items.some((i) => i.offer.id === negOfferId)) {
@@ -129,6 +136,67 @@ export function NegotiationAndLoanPanel({
         : breakdown.basicPrice;
     setCustomAgreementValue(roundCurrency(refAgreement));
   }, [selectedNegOfferId]);
+
+  const selectedBenchmarkId = selectedBenchmarkItem?.offer.id;
+  React.useEffect(() => {
+    if (!selectedBenchmarkItem) return;
+    const b = selectedBenchmarkItem.breakdown;
+    const bBase =
+      selectedBenchmarkItem.offer.pricingMode === 'all_inclusive'
+        ? b.impliedPackage?.impliedBasicPrice || b.quotedPackagePrice
+        : b.basicPrice;
+    const bExtras = roundCurrency(
+      b.amenities.totalAdded +
+        b.parking.totalAdded +
+        (b.impliedPackage
+          ? b.impliedPackage.includedAmenities + b.impliedPackage.includedParking
+          : 0)
+    );
+    setRefBasePriceForArbitrage(roundCurrency(bBase));
+    setRefExtrasForArbitrage(bExtras);
+  }, [selectedBenchmarkId]);
+
+  const taxArbitrage = React.useMemo(() => {
+    if (!selectedNegItem || !useCustomAgreementValue || customAgreementValue <= 0) {
+      return null;
+    }
+    const benchOffer = selectedBenchmarkItem?.offer;
+    const fullGstPct =
+      benchOffer?.taxMode === 'detailed' ? benchOffer.gst.percentage : 5;
+    const fullGstInclExtras =
+      benchOffer?.taxMode === 'detailed'
+        ? benchOffer.gst.calculationMethod !== 'percentage_basic'
+        : false;
+    const fullRegPct =
+      benchOffer?.taxMode === 'detailed'
+        ? benchOffer.registration.registrationPercentage +
+          (benchOffer.registration.stampDutyUsePercentage
+            ? benchOffer.registration.stampDutyPercentage
+            : 0)
+        : 7.5;
+
+    return calculateAgreementTaxArbitrage({
+      quotedPackagePrice: basePackageQuote,
+      referenceBasePrice: refBasePriceForArbitrage,
+      referenceIncludedExtras: refExtrasForArbitrage,
+      fullRateGstPercent: fullGstPct,
+      fullRateGstIncludesExtras: fullGstInclExtras,
+      fullRateRegPercent: fullRegPct,
+      lowerAgreementValue: customAgreementValue,
+      actualGstPercentOnAgreement: actualGstOnLowerAgrPct,
+      actualRegPercentOnAgreement: actualRegOnLowerAgrPct,
+    });
+  }, [
+    selectedNegItem,
+    selectedBenchmarkItem,
+    useCustomAgreementValue,
+    customAgreementValue,
+    basePackageQuote,
+    refBasePriceForArbitrage,
+    refExtrasForArbitrage,
+    actualGstOnLowerAgrPct,
+    actualRegOnLowerAgrPct,
+  ]);
 
   const agreementPlan = React.useMemo(() => {
     if (!selectedNegItem) return null;
@@ -699,6 +767,142 @@ export function NegotiationAndLoanPanel({
                     )}
                   </div>
                 </div>
+
+                {/* Lower Agreement Value Tax Arbitrage Audit */}
+                {taxArbitrage && (
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-50/45 dark:bg-amber-950/20 p-4 space-y-3 text-xs">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h5 className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
+                          Lower Agreement Tax Audit: Who Keeps the GST &amp; Registration Savings?
+                        </h5>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          Checks if a seller quoting an all-inclusive price is charging full taxes while actually paying lower GST/Registration on {fmt(customAgreementValue)}.
+                        </p>
+                      </div>
+                      <Badge variant={taxArbitrage.excessPocketedBySeller > 0 ? 'warning' : 'success'}>
+                        {taxArbitrage.excessPocketedBySeller > 0
+                          ? `Seller Pockets ${fmt(taxArbitrage.excessPocketedBySeller)}`
+                          : `Fair / Cheaper by ${fmt(Math.abs(taxArbitrage.excessPocketedBySeller))}`}
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="arb-ref-base" className="text-[11px]">
+                          Same Benchmark Base Price ({currency})
+                        </Label>
+                        <NumericTextInput
+                          id="arb-ref-base"
+                          className="min-h-8 bg-[var(--surface-card)]"
+                          value={refBasePriceForArbitrage}
+                          onValueChange={setRefBasePriceForArbitrage}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="arb-ref-extras" className="text-[11px]">
+                          Included Amenities/Parking ({currency})
+                        </Label>
+                        <NumericTextInput
+                          id="arb-ref-extras"
+                          className="min-h-8 bg-[var(--surface-card)]"
+                          value={refExtrasForArbitrage}
+                          onValueChange={setRefExtrasForArbitrage}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="arb-act-gst" className="text-[11px]">
+                          Actual GST % on Lower Agreement
+                        </Label>
+                        <NumericTextInput
+                          id="arb-act-gst"
+                          max={50}
+                          className="min-h-8 bg-[var(--surface-card)]"
+                          value={actualGstOnLowerAgrPct}
+                          onValueChange={setActualGstOnLowerAgrPct}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="arb-act-reg" className="text-[11px]">
+                          Actual Reg % on Lower Agreement
+                        </Label>
+                        <NumericTextInput
+                          id="arb-act-reg"
+                          max={50}
+                          className="min-h-8 bg-[var(--surface-card)]"
+                          value={actualRegOnLowerAgrPct}
+                          onValueChange={setActualRegOnLowerAgrPct}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5 space-y-1">
+                        <span className="text-[11px] text-[var(--text-secondary)] block">
+                          Tax Savings from Lower Agreement
+                        </span>
+                        <span className="text-sm font-bold text-[var(--status-success)] tabular-nums">
+                          {fmt(taxArbitrage.totalTaxSavedByLowerAgreement)}
+                        </span>
+                        <span className="block text-[11px] text-[var(--text-muted)]">
+                          Full Tax {fmt(taxArbitrage.totalFullRateTaxes)} vs Actual{' '}
+                          {fmt(taxArbitrage.totalActualTaxes)} (GST {fmt(taxArbitrage.gstSaved)} + Reg{' '}
+                          {fmt(taxArbitrage.regSaved)})
+                        </span>
+                      </div>
+
+                      <div className="rounded-lg border border-emerald-500/30 bg-[var(--surface-card)] p-2.5 space-y-1">
+                        <span className="text-[11px] text-[var(--text-secondary)] block">
+                          Fair Price (100% Tax Savings to You)
+                        </span>
+                        <span className="text-sm font-bold text-[var(--status-success)] tabular-nums">
+                          {fmt(taxArbitrage.fairPackageAtSameBaseWithActualTax)}
+                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5">
+                          <span className="text-[11px] text-[var(--text-muted)]">
+                            Base + Extras + Actual Tax
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-[10px]"
+                            onClick={() =>
+                              setCustomTargetPrice(taxArbitrage.fairPackageAtSameBaseWithActualTax)
+                            }
+                          >
+                            Use ↑
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg border border-blue-500/30 bg-[var(--surface-card)] p-2.5 space-y-1">
+                        <span className="text-[11px] text-[var(--text-secondary)] block">
+                          50/50 Split of Tax Savings
+                        </span>
+                        <span className="text-sm font-bold text-[var(--brand-primary)] tabular-nums">
+                          {fmt(taxArbitrage.splitFiftyFiftyTargetPackage)}
+                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5">
+                          <span className="text-[11px] text-[var(--text-muted)]">
+                            Full-Tax Fair Ref: {fmt(taxArbitrage.fairPackageAtSameBaseWithFullTax)}
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-[10px]"
+                            onClick={() =>
+                              setCustomTargetPrice(taxArbitrage.splitFiftyFiftyTargetPackage)
+                            }
+                          >
+                            Use ↑
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </CardContent>

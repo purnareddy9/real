@@ -4,6 +4,7 @@ import { compareProperties, compareTwoOffersHeadToHead } from '@/engine/comparis
 import {
   buildNegotiationScenarios,
   calculateAgreementNegotiationPlan,
+  calculateAgreementTaxArbitrage,
   calculateLoanPlan,
 } from '@/engine/loanCalculator';
 import {
@@ -687,5 +688,29 @@ describe('calculatePropertyCost', () => {
     // Investor earlier cost = 54,00,000 * 1.10 = 59,40,000; Profit at ask = 42,80,000
     expect(plan.investorEstimatedAllInCost).toBe(5940000);
     expect(plan.investorProfitAtRecommendedAsk).toBe(4280000);
+  });
+
+  it('audits lower-agreement GST & registration tax arbitrage vs seller package quote', () => {
+    const arb = calculateAgreementTaxArbitrage({
+      quotedPackagePrice: 11200000,
+      referenceBasePrice: 9180000, // 1350 * ₹6,800
+      referenceIncludedExtras: 600000,
+      fullRateGstPercent: 5,
+      fullRateGstIncludesExtras: true,
+      fullRateRegPercent: 7.5,
+      lowerAgreementValue: 5400000, // ₹4,000/SFT registered agreement
+      actualGstPercentOnAgreement: 0,
+      actualRegPercentOnAgreement: 7.5,
+    });
+
+    expect(arb.fullRateGstAmount).toBe(489000);
+    expect(arb.fullRateRegAmount).toBe(688500);
+    expect(arb.totalFullRateTaxes).toBe(1177500);
+    expect(arb.actualRegOnAgreement).toBe(405000);
+    expect(arb.totalTaxSavedByLowerAgreement).toBe(772500);
+    // 91,80,000 + 6,00,000 + 4,05,000 = 1,01,85,000
+    expect(arb.fairPackageAtSameBaseWithActualTax).toBe(10185000);
+    // Investor quoting 1,12,00,000 pockets 10,15,000 over fair actual-tax price!
+    expect(arb.excessPocketedBySeller).toBe(1015000);
   });
 });
