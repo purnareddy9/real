@@ -196,6 +196,22 @@ export function compareTwoOffersHeadToHead(
       deltaBMinusA: roundCurrency(b.totalEstimatedPurchaseCost - a.totalEstimatedPurchaseCost),
       isSummary: true,
     },
+    {
+      label: 'All-Inclusive Valuation (/ SFT)',
+      offerAValue: a.allInclusivePricePerSft,
+      offerBValue: b.allInclusivePricePerSft,
+      deltaBMinusA: roundCurrency(b.allInclusivePricePerSft - a.allInclusivePricePerSft),
+      displayA: itemA.offer.basicInfo.flatSizeSft > 0 ? `${fmt(a.allInclusivePricePerSft)}/SFT` : '—',
+      displayB: itemB.offer.basicInfo.flatSizeSft > 0 ? `${fmt(b.allInclusivePricePerSft)}/SFT` : '—',
+      noteA: `${itemA.offer.basicInfo.flatSizeSft} SFT`,
+      noteB: `${itemB.offer.basicInfo.flatSizeSft} SFT`,
+      displayDelta:
+        a.allInclusivePricePerSft === b.allInclusivePricePerSft
+          ? 'Equal'
+          : b.allInclusivePricePerSft < a.allInclusivePricePerSft
+          ? `−${fmt(a.allInclusivePricePerSft - b.allInclusivePricePerSft)}/SFT (B better rate)`
+          : `+${fmt(b.allInclusivePricePerSft - a.allInclusivePricePerSft)}/SFT (A better rate)`,
+    },
   ];
 
   if (a.uds.hasUdsData || b.uds.hasUdsData) {
@@ -316,6 +332,30 @@ export function compareTwoOffersHeadToHead(
     );
   }
 
+  // Highlight Valuation (/SFT) vs Total Amount trade-off when flat sizes differ
+  const sizeA = itemA.offer.basicInfo.flatSizeSft;
+  const sizeB = itemB.offer.basicInfo.flatSizeSft;
+  if (sizeA > 0 && sizeB > 0 && a.allInclusivePricePerSft !== b.allInclusivePricePerSft) {
+    const betterRateItem = b.allInclusivePricePerSft < a.allInclusivePricePerSft ? itemB : itemA;
+    const higherRateItem = b.allInclusivePricePerSft < a.allInclusivePricePerSft ? itemA : itemB;
+    const rateGap = roundCurrency(
+      higherRateItem.breakdown.allInclusivePricePerSft -
+        betterRateItem.breakdown.allInclusivePricePerSft
+    );
+    if (sizeA !== sizeB) {
+      const larger = sizeB > sizeA ? itemB : itemA;
+      const smaller = sizeB > sizeA ? itemA : itemB;
+      const extraSft = larger.offer.basicInfo.flatSizeSft - smaller.offer.basicInfo.flatSizeSft;
+      const costDiff = roundCurrency(
+        larger.breakdown.totalEstimatedPurchaseCost - smaller.breakdown.totalEstimatedPurchaseCost
+      );
+      const marginalPerSft = extraSft > 0 ? roundCurrency(costDiff / extraSft) : 0;
+      summaryHighlights.push(
+        `By Valuation (/SFT): ${getOfferDisplayName(betterRateItem.offer)} is ${fmt(rateGap)}/SFT cheaper (${fmt(betterRateItem.breakdown.allInclusivePricePerSft)}/SFT vs ${fmt(higherRateItem.breakdown.allInclusivePricePerSft)}/SFT). Compared to ${smaller.offer.basicInfo.flatSizeSft} SFT, ${larger.offer.basicInfo.flatSizeSft} SFT gives +${extraSft} SFT at an effective marginal cost of ${fmt(marginalPerSft)}/SFT.`
+      );
+    }
+  }
+
   return {
     offerA: itemA,
     offerB: itemB,
@@ -377,13 +417,62 @@ export function compareProperties(
       ? Math.min(...completeItems.map((i) => i.breakdown.totalEstimatedPurchaseCost))
       : 0;
 
+  const completePerSftItems = completeItems.filter(
+    (i) => i.breakdown.allInclusivePricePerSft > 0
+  );
+  const minPerSft =
+    completePerSftItems.length > 0
+      ? Math.min(...completePerSftItems.map((i) => i.breakdown.allInclusivePricePerSft))
+      : 0;
+
+  const getItemEffectiveBasePerSft = (entry: {
+    offer: PropertyOffer;
+    breakdown: ReturnType<typeof calculatePropertyCost>;
+  }) =>
+    entry.offer.pricingMode === 'all_inclusive' && entry.breakdown.impliedPackage
+      ? entry.breakdown.impliedPackage.impliedBasicPricePerSft
+      : entry.breakdown.effectiveBasicPricePerSft;
+
+  const completeBasePerSftItems = completeItems.filter(
+    (i) => getItemEffectiveBasePerSft(i) > 0
+  );
+  const minBasePerSft =
+    completeBasePerSftItems.length > 0
+      ? Math.min(...completeBasePerSftItems.map((i) => getItemEffectiveBasePerSft(i)))
+      : 0;
+
   const items: ComparisonItem[] = evaluated.map((entry) => {
     const total = entry.breakdown.totalEstimatedPurchaseCost;
+    const perSft = entry.breakdown.allInclusivePricePerSft;
+    const basePerSft = getItemEffectiveBasePerSft(entry);
+    const flatSize = entry.offer.basicInfo.flatSizeSft;
+
     const diff =
       completeItems.length > 0 && !entry.breakdown.hasCriticalMissingData && total > 0
         ? roundCurrency(total - minTotal)
         : 0;
     const pct = minTotal > 0 && diff > 0 ? roundCurrency((diff / minTotal) * 100) : 0;
+
+    const perSftDiffFromBest =
+      completePerSftItems.length > 0 &&
+      !entry.breakdown.hasCriticalMissingData &&
+      perSft > 0
+        ? roundCurrency(perSft - minPerSft)
+        : 0;
+    const perSftPercentAboveBest =
+      minPerSft > 0 && perSftDiffFromBest > 0
+        ? roundCurrency((perSftDiffFromBest / minPerSft) * 100)
+        : 0;
+
+    const basePerSftDiffFromBest =
+      completeBasePerSftItems.length > 0 &&
+      !entry.breakdown.hasCriticalMissingData &&
+      basePerSft > 0
+        ? roundCurrency(basePerSft - minBasePerSft)
+        : 0;
+
+    const sizeNormalizedCostDiff =
+      flatSize > 0 && perSftDiffFromBest > 0 ? roundCurrency(perSftDiffFromBest * flatSize) : 0;
 
     const totalRank = sortedByTotal.findIndex((s) => s.offer.id === entry.offer.id) + 1;
     const perSftRankIndex = sortedCompleteByPerSft.findIndex(
@@ -395,6 +484,11 @@ export function compareProperties(
       breakdown: entry.breakdown,
       differenceFromCheapest: diff,
       percentAboveCheapest: pct,
+      perSftDiffFromBest,
+      perSftPercentAboveBest,
+      basePerSft,
+      basePerSftDiffFromBest,
+      sizeNormalizedCostDiff,
       rankByTotalCost: totalRank,
       rankByPerSft: perSftRankIndex >= 0 ? perSftRankIndex + 1 : 0,
     };
@@ -415,11 +509,21 @@ export function compareProperties(
       ? validComparisonItems[validComparisonItems.length - 1]
       : null;
 
-  const cheapestPerSftOption =
-    validComparisonItems.length > 0
-      ? [...validComparisonItems].sort(
-          (a, b) => a.breakdown.allInclusivePricePerSft - b.breakdown.allInclusivePricePerSft
-        )[0]
+  const sortedByPerSftValid = [...validComparisonItems]
+    .filter((i) => i.breakdown.allInclusivePricePerSft > 0)
+    .sort((a, b) => a.breakdown.allInclusivePricePerSft - b.breakdown.allInclusivePricePerSft);
+
+  const cheapestPerSftOption = sortedByPerSftValid[0] ?? null;
+  const mostExpensivePerSftOption =
+    sortedByPerSftValid.length > 0
+      ? sortedByPerSftValid[sortedByPerSftValid.length - 1]
+      : null;
+
+  const cheapestBasePerSftOption =
+    validComparisonItems.filter((i) => i.basePerSft > 0).length > 0
+      ? [...validComparisonItems]
+          .filter((i) => i.basePerSft > 0)
+          .sort((a, b) => a.basePerSft - b.basePerSft)[0]
       : null;
 
   const potentialSavings =
@@ -434,6 +538,24 @@ export function compareProperties(
     mostExpensiveOption && mostExpensiveOption.breakdown.totalEstimatedPurchaseCost > 0
       ? roundCurrency(
           (potentialSavings / mostExpensiveOption.breakdown.totalEstimatedPurchaseCost) * 100
+        )
+      : 0;
+
+  const valuationSpreadPerSft =
+    cheapestPerSftOption && mostExpensivePerSftOption
+      ? roundCurrency(
+          mostExpensivePerSftOption.breakdown.allInclusivePricePerSft -
+            cheapestPerSftOption.breakdown.allInclusivePricePerSft
+        )
+      : 0;
+
+  const valuationSavingsPercent =
+    mostExpensivePerSftOption &&
+    mostExpensivePerSftOption.breakdown.allInclusivePricePerSft > 0
+      ? roundCurrency(
+          (valuationSpreadPerSft /
+            mostExpensivePerSftOption.breakdown.allInclusivePricePerSft) *
+            100
         )
       : 0;
 
@@ -453,6 +575,7 @@ export function compareProperties(
     validComparisonItems.length >= 2;
 
   const insights: string[] = [];
+  const valuationInsights: string[] = [];
   const bestValueReasons: string[] = [];
 
   if (cheapestOption && mostExpensiveOption && validComparisonItems.length >= 2) {
@@ -620,6 +743,102 @@ export function compareProperties(
         );
       }
     }
+
+    // Build Valuation (/SFT & Size-Normalized) Insights
+    if (cheapestPerSftOption && mostExpensivePerSftOption) {
+      const valWinName = getOfferDisplayName(cheapestPerSftOption.offer);
+      const valHighName = getOfferDisplayName(mostExpensivePerSftOption.offer);
+
+      if (valuationSpreadPerSft > 0) {
+        valuationInsights.push(
+          `${valWinName} has the cheapest unit valuation at ${formatCurrency(
+            cheapestPerSftOption.breakdown.allInclusivePricePerSft,
+            currency,
+            numbering
+          )}/SFT — ${formatCurrency(
+            valuationSpreadPerSft,
+            currency,
+            numbering
+          )}/SFT (${formatPercent(valuationSavingsPercent)}) lower than ${valHighName}.`
+        );
+      } else {
+        valuationInsights.push(
+          `All compared offers currently have the same all-inclusive rate per SFT.`
+        );
+      }
+
+      if (
+        cheapestPerSftOption.offer.id !== cheapestOption.offer.id &&
+        cheapestPerSftOption.offer.basicInfo.flatSizeSft >
+          cheapestOption.offer.basicInfo.flatSizeSft
+      ) {
+        const extraSft =
+          cheapestPerSftOption.offer.basicInfo.flatSizeSft -
+          cheapestOption.offer.basicInfo.flatSizeSft;
+        const extraOutlay = roundCurrency(
+          cheapestPerSftOption.breakdown.totalEstimatedPurchaseCost -
+            cheapestOption.breakdown.totalEstimatedPurchaseCost
+        );
+        const marginalRate = extraSft > 0 ? roundCurrency(extraOutlay / extraSft) : 0;
+        const rateAdvantage = roundCurrency(
+          cheapestOption.breakdown.allInclusivePricePerSft -
+            cheapestPerSftOption.breakdown.allInclusivePricePerSft
+        );
+        const equivSavingsOnSmaller = roundCurrency(
+          rateAdvantage * cheapestOption.offer.basicInfo.flatSizeSft
+        );
+        valuationInsights.push(
+          `Bigger Flat Value Winner: ${valWinName} (${cheapestPerSftOption.offer.basicInfo.flatSizeSft} SFT) costs ${formatCurrency(
+            extraOutlay,
+            currency,
+            numbering
+          )} more in total amount than ${cheapName} (${cheapestOption.offer.basicInfo.flatSizeSft} SFT), but is ${formatCurrency(
+            rateAdvantage,
+            currency,
+            numbering
+          )}/SFT cheaper (equiv. to saving ${formatCurrency(
+            equivSavingsOnSmaller,
+            currency,
+            numbering
+          )} at ${cheapestOption.offer.basicInfo.flatSizeSft} SFT, with +${extraSft} SFT extra at ${formatCurrency(
+            marginalRate,
+            currency,
+            numbering
+          )}/SFT).`
+        );
+      }
+
+      if (cheapestBasePerSftOption) {
+        valuationInsights.push(
+          `Lowest Net Base Rate: ${getOfferDisplayName(
+            cheapestBasePerSftOption.offer
+          )} at ${formatCurrency(cheapestBasePerSftOption.basePerSft, currency, numbering)}/SFT${
+            cheapestBasePerSftOption.offer.pricingMode === 'all_inclusive'
+              ? ' (implied inside package)'
+              : ''
+          }.`
+        );
+      }
+
+      const withStructureCost = validComparisonItems.filter(
+        (i) => i.breakdown.uds.structureCostPerFlatSft > 0
+      );
+      if (withStructureCost.length >= 2) {
+        const bestStruct = [...withStructureCost].sort(
+          (a, b) =>
+            a.breakdown.uds.structureCostPerFlatSft - b.breakdown.uds.structureCostPerFlatSft
+        )[0];
+        valuationInsights.push(
+          `Lowest Net Construction Rate (After Deducting UDS Land Value): ${getOfferDisplayName(
+            bestStruct.offer
+          )} at ${formatCurrency(
+            bestStruct.breakdown.uds.structureCostPerFlatSft,
+            currency,
+            numbering
+          )}/SFT.`
+        );
+      }
+    }
   }
 
   return {
@@ -631,10 +850,15 @@ export function compareProperties(
     cheapestOption,
     mostExpensiveOption,
     cheapestPerSftOption,
+    mostExpensivePerSftOption,
+    cheapestBasePerSftOption,
     potentialSavings,
     potentialSavingsPercent,
+    valuationSpreadPerSft,
+    valuationSavingsPercent,
     averageAllInclusivePerSft,
     insights,
+    valuationInsights,
     bestValueReasons,
   };
 }

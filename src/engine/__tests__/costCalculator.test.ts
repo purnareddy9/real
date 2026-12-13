@@ -625,4 +625,33 @@ describe('calculatePropertyCost', () => {
     expect(resSft.uds.landValue).toBe(3780000);
     expect(resSft.uds.landRatePerSqYd).toBe(90000);
   });
+
+  it('identifies best valuation (/SFT) separately from lowest total amount when flat sizes differ', () => {
+    const smallFlat = createEmptyPropertyOffer('Small Flat 1350');
+    smallFlat.basicInfo.builderOrSellerName = 'Builder Small';
+    smallFlat.basicInfo.flatSizeSft = 1350;
+    smallFlat.basicPrice = { pricePerSft: 7200, totalBasicPrice: 0, lastEditedField: 'per_sft' };
+
+    const bigFlat = createEmptyPropertyOffer('Bigger Flat 1650');
+    bigFlat.basicInfo.builderOrSellerName = 'Builder Big';
+    bigFlat.basicInfo.flatSizeSft = 1650;
+    bigFlat.basicPrice = { pricePerSft: 6500, totalBasicPrice: 0, lastEditedField: 'per_sft' };
+
+    const analysis = compareProperties([smallFlat, bigFlat]);
+
+    // Total cost winner is the smaller flat
+    expect(analysis.cheapestOption?.offer.id).toBe(smallFlat.id);
+    // Valuation (/SFT) winner is the bigger flat!
+    expect(analysis.cheapestPerSftOption?.offer.id).toBe(bigFlat.id);
+    expect(analysis.valuationSpreadPerSft).toBeGreaterThan(0);
+
+    const smallItem = analysis.items.find((i) => i.offer.id === smallFlat.id)!;
+    const bigItem = analysis.items.find((i) => i.offer.id === bigFlat.id)!;
+    expect(bigItem.perSftDiffFromBest).toBe(0);
+    expect(smallItem.perSftDiffFromBest).toBeGreaterThan(0);
+    expect(smallItem.sizeNormalizedCostDiff).toBeGreaterThan(0);
+    expect(analysis.valuationInsights.some((msg) => msg.includes('Bigger Flat Value Winner'))).toBe(
+      true
+    );
+  });
 });

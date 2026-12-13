@@ -95,6 +95,12 @@ export function DashboardView({
       additionalCharges: breakdown.totalAdditionalCharges,
       finalCost: breakdown.totalEstimatedPurchaseCost,
       allInPerSft: breakdown.allInclusivePricePerSft,
+      isBestValuation:
+        analysis.cheapestPerSftOption?.offer.id === offer.id && analysis.canRecommendBestValue,
+      isHighestPerSft:
+        analysis.mostExpensivePerSftOption?.offer.id === offer.id &&
+        analysis.valuationSpreadPerSft > 0 &&
+        analysis.canRecommendBestValue,
       udsSqYds: breakdown.uds.udsSqYds,
       landValue: breakdown.uds.landValue,
       structureCost:
@@ -299,50 +305,103 @@ export function DashboardView({
           </CardContent>
         </Card>
       ) : analysis.canRecommendBestValue && analysis.cheapestOption ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <Card className="lg:col-span-7 border-emerald-500/40 bg-[var(--status-success-bg)]/60">
-            <CardHeader className="pb-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-2 text-[var(--status-success)]">
-                  <Award className="h-5 w-5" aria-hidden="true" />
-                  Best Value Recommendation
-                </CardTitle>
-                <Badge variant="success">Lowest Total Purchase Cost</Badge>
-              </div>
-              <CardDescription className="text-base font-semibold text-[var(--text-primary)]">
-                {getOfferDisplayName(analysis.cheapestOption.offer)} —{' '}
-                <span className="tabular-nums">
-                  {fmt(analysis.cheapestOption.breakdown.totalEstimatedPurchaseCost)}
-                </span>
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-1 space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                Why this offer ranks #1 (based on final purchase cost):
-              </p>
-              <ul className="space-y-1.5 text-sm text-[var(--text-primary)]">
-                {analysis.bestValueReasons.map((reason, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <CheckCircle2
-                      className="h-4 w-4 shrink-0 mt-0.5 text-[var(--status-success)]"
-                      aria-hidden="true"
-                    />
-                    <span>{reason}</span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+        <div className="space-y-4">
+          {/* Dual Winner Section: 1. Valuation (/SFT) vs 2. Total Amount */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Section 1: Cheaper in Terms of Valuations (/SFT) */}
+            <Card className="border-blue-500/40 bg-blue-50/50 dark:bg-blue-950/20">
+              <CardHeader className="pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-[var(--brand-primary)]">
+                    <Scale className="h-5 w-5" aria-hidden="true" />
+                    Cheaper by Valuation (/SFT)
+                  </CardTitle>
+                  <Badge variant="primary">Lowest Rate / SFT</Badge>
+                </div>
+                <CardDescription className="text-base font-semibold text-[var(--text-primary)]">
+                  {analysis.cheapestPerSftOption
+                    ? `${getOfferDisplayName(analysis.cheapestPerSftOption.offer)} — ${fmt(
+                        analysis.cheapestPerSftOption.breakdown.allInclusivePricePerSft
+                      )}/SFT`
+                    : '—'}
+                  {analysis.cheapestPerSftOption &&
+                    analysis.cheapestPerSftOption.offer.basicInfo.flatSizeSft > 0 && (
+                      <span className="block text-xs font-normal text-[var(--text-secondary)] mt-0.5">
+                        Size: {analysis.cheapestPerSftOption.offer.basicInfo.flatSizeSft} SFT · Total Outlay:{' '}
+                        {fmt(analysis.cheapestPerSftOption.breakdown.totalEstimatedPurchaseCost)}
+                      </span>
+                    )}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-1 space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Why this wins on unit valuation (independent of flat size):
+                </p>
+                <ul className="space-y-1.5 text-sm text-[var(--text-primary)]">
+                  {analysis.valuationInsights.map((insight, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0 mt-0.5 text-[var(--brand-primary)]"
+                        aria-hidden="true"
+                      />
+                      <span>{insight}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
 
-          <Card className="lg:col-span-5">
+            {/* Section 2: Cheaper in Terms of Total Amount */}
+            <Card className="border-emerald-500/40 bg-[var(--status-success-bg)]/60">
+              <CardHeader className="pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-[var(--status-success)]">
+                    <Award className="h-5 w-5" aria-hidden="true" />
+                    Cheaper by Total Amount
+                  </CardTitle>
+                  <Badge variant="success">Lowest Total Purchase Cost</Badge>
+                </div>
+                <CardDescription className="text-base font-semibold text-[var(--text-primary)]">
+                  {getOfferDisplayName(analysis.cheapestOption.offer)} —{' '}
+                  <span className="tabular-nums">
+                    {fmt(analysis.cheapestOption.breakdown.totalEstimatedPurchaseCost)}
+                  </span>
+                  {analysis.cheapestOption.offer.basicInfo.flatSizeSft > 0 && (
+                    <span className="block text-xs font-normal text-[var(--text-secondary)] mt-0.5">
+                      Size: {analysis.cheapestOption.offer.basicInfo.flatSizeSft} SFT · All-In Rate:{' '}
+                      {fmt(analysis.cheapestOption.breakdown.allInclusivePricePerSft)}/SFT
+                    </span>
+                  )}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-1 space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Why this wins on total cash &amp; loan outlay:
+                </p>
+                <ul className="space-y-1.5 text-sm text-[var(--text-primary)]">
+                  {analysis.bestValueReasons.map((reason, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0 mt-0.5 text-[var(--status-success)]"
+                        aria-hidden="true"
+                      />
+                      <span>{reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">Savings &amp; Price Insights</CardTitle>
               <CardDescription>
-                Highlights hidden charges and true total-cost differences
+                Highlights hidden charges, UDS differences, and total-cost savings
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-1">
-              <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-[var(--text-secondary)]">
                 {analysis.insights.map((insight, idx) => (
                   <li
                     key={idx}
@@ -396,6 +455,47 @@ export function DashboardView({
                             : entry.isMostExpensive
                             ? '#dc2626'
                             : '#1d4ed8'
+                        }
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Chart 1b: All-Inclusive Rate per SFT (Valuation Comparison) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Valuation Comparison (All-Inclusive Rate / SFT)</CardTitle>
+            <CardDescription>
+              True cost per SFT across offers — finds best unit valuation even on bigger flats (blue = best rate/SFT)
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64 sm:h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 11 }} width={56} />
+                  <Tooltip
+                    formatter={(value) => `${fmt(Number(value ?? 0))}/SFT`}
+                    labelFormatter={(_, payload) =>
+                      payload?.[0]?.payload?.fullName ?? ''
+                    }
+                  />
+                  <Bar dataKey="allInPerSft" name="All-Inclusive / SFT" radius={[6, 6, 0, 0]}>
+                    {chartData.map((entry) => (
+                      <Cell
+                        key={entry.id}
+                        fill={
+                          entry.isBestValuation
+                            ? '#0284c7'
+                            : entry.isHighestPerSft
+                            ? '#dc2626'
+                            : '#64748b'
                         }
                       />
                     ))}

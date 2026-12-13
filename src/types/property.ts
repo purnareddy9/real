@@ -340,6 +340,11 @@ export interface ComparisonItem {
   breakdown: PropertyCostBreakdown;
   differenceFromCheapest: number;
   percentAboveCheapest: number;
+  perSftDiffFromBest: number;
+  perSftPercentAboveBest: number;
+  basePerSft: number;
+  basePerSftDiffFromBest: number;
+  sizeNormalizedCostDiff: number;
   rankByTotalCost: number;
   rankByPerSft: number;
 }
@@ -353,10 +358,15 @@ export interface ComparisonAnalysis {
   cheapestOption: ComparisonItem | null;
   mostExpensiveOption: ComparisonItem | null;
   cheapestPerSftOption: ComparisonItem | null;
+  mostExpensivePerSftOption: ComparisonItem | null;
+  cheapestBasePerSftOption: ComparisonItem | null;
   potentialSavings: number;
   potentialSavingsPercent: number;
+  valuationSpreadPerSft: number;
+  valuationSavingsPercent: number;
   averageAllInclusivePerSft: number;
   insights: string[];
+  valuationInsights: string[];
   bestValueReasons: string[];
 }
 

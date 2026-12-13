@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   FileText,
   Plus,
+  Scale,
   Trash2,
   Trophy,
   Upload,
@@ -83,6 +84,7 @@ type SortKey =
   | 'otherExpenses'
   | 'total'
   | 'allInPerSft'
+  | 'perSftDiff'
   | 'uds'
   | 'landValue'
   | 'diff';
@@ -195,6 +197,8 @@ export function ComparisonView({
           return breakdown.totalEstimatedPurchaseCost;
         case 'allInPerSft':
           return breakdown.allInclusivePricePerSft;
+        case 'perSftDiff':
+          return item.perSftDiffFromBest;
         case 'uds':
           return breakdown.uds.udsSqYds;
         case 'landValue':
@@ -263,61 +267,156 @@ export function ComparisonView({
 
   return (
     <div className="space-y-5">
-      {/* Compact Summary Strip */}
+      {/* Dual Winner Cards: 1. By Valuation (/SFT) vs 2. By Total Amount */}
       {analysis.comparedCount > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Card>
-            <CardContent className="p-4">
-              <span className="text-xs text-[var(--text-secondary)]">Offers Compared</span>
-              <p className="mt-1 text-xl font-bold tabular-nums">{analysis.comparedCount}</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {/* Card 1: Cheaper in Terms of Valuations (/SFT & Size-Normalized) */}
+          <Card className="border-blue-500/35 bg-blue-50/45 dark:bg-blue-950/20">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--brand-primary)]">
+                  <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                  Cheaper by Valuation (Rate / SFT)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant="primary">Unit Value</Badge>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSortKey('allInPerSft');
+                      setSortDir('ascending');
+                      setSortAnnouncement('Sorted by All-In / SFT, ascending');
+                    }}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                      sortKey === 'allInPerSft' || sortKey === 'perSftDiff'
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Rank by /SFT
+                  </button>
+                </div>
+              </div>
+
+              {analysis.cheapestPerSftOption ? (
+                <>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-xl font-bold tabular-nums text-[var(--brand-primary)]">
+                      {fmt(analysis.cheapestPerSftOption.breakdown.allInclusivePricePerSft)}
+                      <span className="text-xs font-semibold">/SFT</span>
+                    </p>
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      {analysis.cheapestPerSftOption.offer.basicInfo.flatSizeSft > 0
+                        ? `${formatNumber(
+                            analysis.cheapestPerSftOption.offer.basicInfo.flatSizeSft,
+                            numberingSystem
+                          )} SFT · Total ${fmt(
+                            analysis.cheapestPerSftOption.breakdown.totalEstimatedPurchaseCost
+                          )}`
+                        : ''}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                    {getOfferDisplayName(analysis.cheapestPerSftOption.offer)}
+                  </p>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+                    {analysis.valuationSpreadPerSft > 0 && (
+                      <span className="font-medium text-[var(--brand-primary)]">
+                        Saves {fmt(analysis.valuationSpreadPerSft)}/SFT (
+                        {formatPercent(analysis.valuationSavingsPercent)}) vs highest rate
+                      </span>
+                    )}
+                    {analysis.cheapestBasePerSftOption && (
+                      <span>
+                        Lowest Base Rate: {fmt(analysis.cheapestBasePerSftOption.basePerSft)}/SFT (
+                        {analysis.cheapestBasePerSftOption.offer.label ||
+                          analysis.cheapestBasePerSftOption.offer.basicInfo.builderOrSellerName}
+                        )
+                      </span>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-[var(--text-muted)]">
+                  Enter flat area (SFT) &amp; price to rank valuation per SFT.
+                </p>
+              )}
             </CardContent>
           </Card>
-          <Card className="border-emerald-500/30">
-            <CardContent className="p-4">
-              <span className="text-xs font-medium text-[var(--status-success)]">
-                Lowest Total Cost
-              </span>
-              <p className="mt-1 text-xl font-bold tabular-nums text-[var(--status-success)]">
-                {analysis.cheapestOption
-                  ? fmt(analysis.cheapestOption.breakdown.totalEstimatedPurchaseCost)
-                  : '—'}
-              </p>
-              <span className="block text-[11px] text-[var(--text-muted)] truncate">
-                {analysis.cheapestOption
-                  ? getOfferDisplayName(analysis.cheapestOption.offer)
-                  : ''}
-              </span>
-            </CardContent>
-          </Card>
-          <Card className="bg-[var(--status-success-bg)]/60 border-emerald-500/30">
-            <CardContent className="p-4">
-              <span className="text-xs font-medium text-[var(--status-success)]">
-                Potential Savings
-              </span>
-              <p className="mt-1 text-xl font-bold tabular-nums text-[var(--status-success)]">
-                {fmt(analysis.potentialSavings)}
-              </p>
-              <span className="block text-[11px] text-[var(--status-success)]">
-                {analysis.potentialSavings > 0
-                  ? `${formatPercent(analysis.potentialSavingsPercent)} vs highest`
-                  : 'Compare 2+ offers'}
-              </span>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <span className="text-xs text-[var(--text-secondary)]">Avg All-In / SFT</span>
-              <p className="mt-1 text-xl font-bold tabular-nums">
-                {analysis.averageAllInclusivePerSft > 0
-                  ? fmt(analysis.averageAllInclusivePerSft)
-                  : '—'}
-              </p>
+
+          {/* Card 2: Cheaper in Terms of Total Amount (Out-of-Pocket Cost) */}
+          <Card className="border-emerald-500/35 bg-[var(--status-success-bg)]/50">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--status-success)]">
+                  <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                  Cheaper by Total Amount (Budget)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant="success">Lowest Outlay</Badge>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSortKey('total');
+                      setSortDir('ascending');
+                      setSortAnnouncement('Sorted by Final Cost, ascending');
+                    }}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                      sortKey === 'total' || sortKey === 'diff'
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Rank by Total
+                  </button>
+                </div>
+              </div>
+
+              {analysis.cheapestOption ? (
+                <>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-xl font-bold tabular-nums text-[var(--status-success)]">
+                      {fmt(analysis.cheapestOption.breakdown.totalEstimatedPurchaseCost)}
+                    </p>
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      {analysis.cheapestOption.offer.basicInfo.flatSizeSft > 0
+                        ? `${formatNumber(
+                            analysis.cheapestOption.offer.basicInfo.flatSizeSft,
+                            numberingSystem
+                          )} SFT · ${fmt(
+                            analysis.cheapestOption.breakdown.allInclusivePricePerSft
+                          )}/SFT`
+                        : ''}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                    {getOfferDisplayName(analysis.cheapestOption.offer)}
+                  </p>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+                    {analysis.potentialSavings > 0 ? (
+                      <span className="font-medium text-[var(--status-success)]">
+                        Saves {fmt(analysis.potentialSavings)} (
+                        {formatPercent(analysis.potentialSavingsPercent)}) vs highest total
+                      </span>
+                    ) : (
+                      <span>Compare 2+ offers to see savings</span>
+                    )}
+                    {analysis.averageAllInclusivePerSft > 0 && (
+                      <span>Avg Rate: {fmt(analysis.averageAllInclusivePerSft)}/SFT</span>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-[var(--text-muted)]">
+                  Complete required price &amp; size fields to identify lowest total cost.
+                </p>
+              )}
             </CardContent>
           </Card>
         </div>
       )}
 
-      {/* Best Value or Incomplete Warning */}
+      {/* Bigger-Flat / Split-Winner Alert or Incomplete Warning */}
       {analysis.incompleteProperties.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-[var(--status-warning-bg)] p-3.5 text-xs sm:text-sm">
           <div className="flex items-start gap-2.5">
@@ -337,21 +436,17 @@ export function ComparisonView({
         </div>
       ) : (
         analysis.canRecommendBestValue &&
-        analysis.cheapestOption && (
-          <div className="rounded-xl border border-emerald-500/35 bg-[var(--status-success-bg)]/60 p-4 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--status-success)]">
-              <Award className="h-4 w-4" aria-hidden="true" />
-              <span>
-                Best Value: {getOfferDisplayName(analysis.cheapestOption.offer)} —{' '}
-                {fmt(analysis.cheapestOption.breakdown.totalEstimatedPurchaseCost)}
-              </span>
+        analysis.valuationInsights.length > 0 && (
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 space-y-1.5">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              Valuation (/SFT) vs Total Cost Breakdown
             </div>
-            <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-[var(--text-primary)]">
-              {analysis.bestValueReasons.map((r, i) => (
-                <span key={i} className="inline-flex items-center gap-1">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-success)]" aria-hidden="true" />
-                  {r}
-                </span>
+            <div className="space-y-1 text-xs text-[var(--text-primary)]">
+              {analysis.valuationInsights.map((insight, i) => (
+                <div key={i} className="flex items-start gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[var(--brand-primary)]" aria-hidden="true" />
+                  <span>{insight}</span>
+                </div>
               ))}
             </div>
           </div>
@@ -515,6 +610,9 @@ export function ComparisonView({
             const isCheapest =
               analysis.canRecommendBestValue &&
               analysis.cheapestOption?.offer.id === offer.id;
+            const isBestValuation =
+              analysis.canRecommendBestValue &&
+              analysis.cheapestPerSftOption?.offer.id === offer.id;
             const isHighest =
               analysis.canRecommendBestValue &&
               analysis.mostExpensiveOption?.offer.id === offer.id &&
@@ -526,6 +624,8 @@ export function ComparisonView({
                 className={
                   isCheapest
                     ? 'border-emerald-300 bg-[var(--status-success-bg)]/40'
+                    : isBestValuation
+                    ? 'border-blue-300 bg-blue-50/40'
                     : isHighest
                     ? 'border-rose-200 bg-[var(--status-danger-bg)]/20'
                     : ''
@@ -546,10 +646,16 @@ export function ComparisonView({
                       <Badge variant={offer.pricingMode === 'all_inclusive' ? 'primary' : 'neutral'}>
                         {offer.pricingMode === 'all_inclusive' ? 'All-Inclusive' : 'Itemized'}
                       </Badge>
+                      {isBestValuation && (
+                        <Badge variant="primary">
+                          <Scale className="h-3 w-3" aria-hidden="true" />
+                          Best /SFT
+                        </Badge>
+                      )}
                       {isCheapest && (
                         <Badge variant="success">
                           <Trophy className="h-3 w-3" aria-hidden="true" />
-                          Lowest
+                          Lowest Total
                         </Badge>
                       )}
                     </div>
@@ -575,23 +681,35 @@ export function ComparisonView({
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[var(--text-muted)]">Net Base / SFT</span>
-                      <span className="font-medium text-[var(--text-primary)] tabular-nums">
-                        {fmt(baseInfo.basePerSft)}
-                        {baseInfo.isImplied ? ' (Implied)' : ''}
-                      </span>
+                      <span className="block text-[var(--text-muted)]">vs Best /SFT (Valuation)</span>
+                      {breakdown.hasCriticalMissingData || offer.basicInfo.flatSizeSft <= 0 ? (
+                        <span className="text-[var(--status-warning)]">N/A</span>
+                      ) : item.perSftDiffFromBest === 0 ? (
+                        <span className="font-semibold text-[var(--brand-primary)]">Best Rate /SFT</span>
+                      ) : (
+                        <span className="font-semibold text-blue-700 tabular-nums">
+                          +{fmt(item.perSftDiffFromBest)}/SFT ({formatPercent(item.perSftPercentAboveBest)})
+                        </span>
+                      )}
                     </div>
                     <div>
-                      <span className="block text-[var(--text-muted)]">vs Cheapest</span>
+                      <span className="block text-[var(--text-muted)]">vs Lowest Total</span>
                       {breakdown.hasCriticalMissingData ? (
                         <span className="text-[var(--status-warning)]">N/A</span>
                       ) : item.differenceFromCheapest === 0 ? (
-                        <span className="font-semibold text-[var(--status-success)]">Cheapest</span>
+                        <span className="font-semibold text-[var(--status-success)]">Lowest Total</span>
                       ) : (
                         <span className="font-semibold text-[var(--status-danger)] tabular-nums">
                           +{fmt(item.differenceFromCheapest)} ({formatPercent(item.percentAboveCheapest)})
                         </span>
                       )}
+                    </div>
+                    <div>
+                      <span className="block text-[var(--text-muted)]">Net Base / SFT</span>
+                      <span className="font-medium text-[var(--text-primary)] tabular-nums">
+                        {fmt(baseInfo.basePerSft)}
+                        {baseInfo.isImplied ? ' (Implied)' : ''}
+                      </span>
                     </div>
                     <div>
                       <span className="block text-[var(--text-muted)]">Size &amp; Floor</span>
@@ -710,9 +828,10 @@ export function ComparisonView({
                 {renderSortHeader('otherExpenses', 'Additional Charges', true)}
                 {renderSortHeader('total', 'Final Cost', true)}
                 {renderSortHeader('allInPerSft', 'All-In / SFT', true)}
+                {renderSortHeader('perSftDiff', 'vs Best /SFT', true)}
                 {renderSortHeader('uds', 'UDS', true)}
                 {renderSortHeader('landValue', 'Est. Land Value', true)}
-                {renderSortHeader('diff', 'vs Cheapest', true)}
+                {renderSortHeader('diff', 'vs Lowest Total', true)}
                 <th
                   scope="col"
                   className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] bg-[var(--surface-elevated)] border-b border-[var(--border-subtle)]"
@@ -724,7 +843,7 @@ export function ComparisonView({
             <tbody className="divide-y divide-[var(--border-subtle)]">
               {filteredAndSortedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={18} className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
+                  <td colSpan={19} className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
                     No property offers match. Click &ldquo;Add Offer&rdquo; to add one.
                   </td>
                 </tr>
@@ -735,6 +854,9 @@ export function ComparisonView({
                   const isCheapest =
                     analysis.canRecommendBestValue &&
                     analysis.cheapestOption?.offer.id === offer.id;
+                  const isBestValuation =
+                    analysis.canRecommendBestValue &&
+                    analysis.cheapestPerSftOption?.offer.id === offer.id;
                   const isHighest =
                     analysis.canRecommendBestValue &&
                     analysis.mostExpensiveOption?.offer.id === offer.id &&
@@ -746,6 +868,8 @@ export function ComparisonView({
                       className={
                         isCheapest
                           ? 'bg-[var(--status-success-bg)]/50'
+                          : isBestValuation
+                          ? 'bg-blue-50/45'
                           : isHighest
                           ? 'bg-[var(--status-danger-bg)]/25'
                           : 'hover:bg-[var(--surface-elevated)]'
@@ -766,10 +890,16 @@ export function ComparisonView({
                           <Badge variant={offer.pricingMode === 'all_inclusive' ? 'primary' : 'neutral'}>
                             {offer.pricingMode === 'all_inclusive' ? 'All-Inclusive' : 'Itemized'}
                           </Badge>
+                          {isBestValuation && (
+                            <Badge variant="primary">
+                              <Scale className="h-3 w-3" aria-hidden="true" />
+                              Best /SFT
+                            </Badge>
+                          )}
                           {isCheapest && (
                             <Badge variant="success">
                               <Trophy className="h-3 w-3" aria-hidden="true" />
-                              Lowest
+                              Lowest Total
                             </Badge>
                           )}
                         </div>
@@ -867,6 +997,24 @@ export function ComparisonView({
                         {offer.basicInfo.flatSizeSft > 0
                           ? fmt(breakdown.allInclusivePricePerSft)
                           : '—'}
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
+                        {breakdown.hasCriticalMissingData || offer.basicInfo.flatSizeSft <= 0 ? (
+                          <span className="text-xs text-[var(--status-warning)]">N/A</span>
+                        ) : item.perSftDiffFromBest === 0 ? (
+                          <Badge variant="primary">Best /SFT</Badge>
+                        ) : (
+                          <div>
+                            <span className="text-xs font-semibold text-blue-700">
+                              +{fmt(item.perSftDiffFromBest)}/SFT ({formatPercent(item.perSftPercentAboveBest)})
+                            </span>
+                            {item.sizeNormalizedCostDiff > 0 && (
+                              <span className="block text-[10px] text-[var(--text-muted)]">
+                                +{fmt(item.sizeNormalizedCostDiff)} at {offer.basicInfo.flatSizeSft} SFT
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
                         {breakdown.uds.hasUdsData ? (
