@@ -79,6 +79,8 @@ export function NegotiationAndLoanPanel({
   const [customTotalBasePriceArb, setCustomTotalBasePriceArb] = React.useState<number>(0);
   const [refExtrasForArbitrage, setRefExtrasForArbitrage] = React.useState<number>(0);
   const [arbFullGstPct, setArbFullGstPct] = React.useState<number>(5);
+  const [arbFullGstIncludesAmenities, setArbFullGstIncludesAmenities] =
+    React.useState<boolean>(true);
   const [arbFullRegPct, setArbFullRegPct] = React.useState<number>(7.5);
   const [actualGstOnLowerAgrPct, setActualGstOnLowerAgrPct] = React.useState<number>(5);
   const [actualRegOnLowerAgrPct, setActualRegOnLowerAgrPct] = React.useState<number>(7.5);
@@ -155,6 +157,11 @@ export function NegotiationAndLoanPanel({
     setCustomTotalBasePriceArb(roundCurrency(bBase));
     setRefExtrasForArbitrage(bExtras);
     setArbFullGstPct(benchOffer.taxMode === 'detailed' ? benchOffer.gst.percentage : 5);
+    setArbFullGstIncludesAmenities(
+      benchOffer.taxMode === 'detailed'
+        ? benchOffer.gst.calculationMethod !== 'percentage_basic'
+        : true
+    );
     setArbFullRegPct(
       benchOffer.taxMode === 'detailed'
         ? benchOffer.registration.registrationPercentage +
@@ -204,18 +211,13 @@ export function NegotiationAndLoanPanel({
     if (!selectedNegItem || !useCustomAgreementValue) {
       return null;
     }
-    const benchOffer = selectedBenchmarkItem?.offer;
-    const fullGstInclExtras =
-      benchOffer?.taxMode === 'detailed'
-        ? benchOffer.gst.calculationMethod !== 'percentage_basic'
-        : false;
 
     return calculateAgreementTaxArbitrage({
       quotedPackagePrice: basePackageQuote,
       referenceBasePrice: refBasePriceForArbitrage,
       referenceIncludedExtras: refExtrasForArbitrage,
       fullRateGstPercent: arbFullGstPct,
-      fullRateGstIncludesExtras: fullGstInclExtras,
+      fullRateGstIncludesExtras: arbFullGstIncludesAmenities,
       fullRateRegPercent: arbFullRegPct,
       lowerAgreementValue: customAgreementValue,
       actualGstPercentOnAgreement: actualGstOnLowerAgrPct,
@@ -225,13 +227,13 @@ export function NegotiationAndLoanPanel({
     });
   }, [
     selectedNegItem,
-    selectedBenchmarkItem,
     useCustomAgreementValue,
     customAgreementValue,
     basePackageQuote,
     refBasePriceForArbitrage,
     refExtrasForArbitrage,
     arbFullGstPct,
+    arbFullGstIncludesAmenities,
     arbFullRegPct,
     actualGstOnLowerAgrPct,
     actualRegOnLowerAgrPct,
@@ -713,9 +715,24 @@ export function NegotiationAndLoanPanel({
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
-                            <Label htmlFor="arb-full-gst" className="text-[11px]">
-                              Full GST %
-                            </Label>
+                            <div className="flex items-center justify-between gap-1">
+                              <Label htmlFor="arb-full-gst" className="text-[11px]">
+                                Full GST %
+                              </Label>
+                              <label
+                                title="GST applies on Basic Cost (A) + Amenities (B)"
+                                className="inline-flex items-center gap-1 text-[10px] text-[var(--text-secondary)] cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={arbFullGstIncludesAmenities}
+                                  onChange={(e) =>
+                                    setArbFullGstIncludesAmenities(e.target.checked)
+                                  }
+                                />
+                                A+B
+                              </label>
+                            </div>
                             <NumericTextInput
                               id="arb-full-gst"
                               max={50}
