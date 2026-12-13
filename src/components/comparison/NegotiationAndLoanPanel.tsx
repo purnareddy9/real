@@ -17,6 +17,7 @@ import {
   calculateAgreementNegotiationPlan,
   calculateAgreementTaxArbitrage,
   calculateLoanPlan,
+  type FullTaxBasisMode,
 } from '@/engine/loanCalculator';
 import { formatCurrency, formatPercent, roundCurrency } from '@/utils/formatters';
 import {
@@ -76,6 +77,9 @@ export function NegotiationAndLoanPanel({
   const [investorEarlierTaxPercent, setInvestorEarlierTaxPercent] = React.useState<number>(10);
 
   // Tax Arbitrage Check (same base price vs lower agreement value)
+  const [fullTaxBasisMode, setFullTaxBasisMode] = React.useState<FullTaxBasisMode>('full_quote');
+  const [customClaimedFullTaxAmount, setCustomClaimedFullTaxAmount] =
+    React.useState<number>(1200000);
   const [refBasePriceForArbitrage, setRefBasePriceForArbitrage] = React.useState<number>(0);
   const [refExtrasForArbitrage, setRefExtrasForArbitrage] = React.useState<number>(0);
   const [actualGstOnLowerAgrPct, setActualGstOnLowerAgrPct] = React.useState<number>(5);
@@ -141,10 +145,6 @@ export function NegotiationAndLoanPanel({
   React.useEffect(() => {
     if (!selectedBenchmarkItem) return;
     const b = selectedBenchmarkItem.breakdown;
-    const bBase =
-      selectedBenchmarkItem.offer.pricingMode === 'all_inclusive'
-        ? b.impliedPackage?.impliedBasicPrice || b.quotedPackagePrice
-        : b.basicPrice;
     const bExtras = roundCurrency(
       b.amenities.totalAdded +
         b.parking.totalAdded +
@@ -152,6 +152,16 @@ export function NegotiationAndLoanPanel({
           ? b.impliedPackage.includedAmenities + b.impliedPackage.includedParking
           : 0)
     );
+    let bBase = 0;
+    if (selectedBenchmarkItem.offer.pricingMode === 'all_inclusive') {
+      // Never treat tax-inclusive package price as untaxed base price
+      bBase =
+        b.impliedPackage && b.impliedPackage.impliedBasicPrice > 0
+          ? b.impliedPackage.impliedBasicPrice
+          : roundCurrency(Math.max(0, b.quotedPackagePrice - bExtras) / 1.125);
+    } else {
+      bBase = b.basicPrice;
+    }
     setRefBasePriceForArbitrage(roundCurrency(bBase));
     setRefExtrasForArbitrage(bExtras);
   }, [selectedBenchmarkId]);
@@ -185,6 +195,8 @@ export function NegotiationAndLoanPanel({
       lowerAgreementValue: customAgreementValue,
       actualGstPercentOnAgreement: actualGstOnLowerAgrPct,
       actualRegPercentOnAgreement: actualRegOnLowerAgrPct,
+      fullTaxBasisMode,
+      customClaimedFullTaxAmount,
     });
   }, [
     selectedNegItem,
@@ -196,6 +208,8 @@ export function NegotiationAndLoanPanel({
     refExtrasForArbitrage,
     actualGstOnLowerAgrPct,
     actualRegOnLowerAgrPct,
+    fullTaxBasisMode,
+    customClaimedFullTaxAmount,
   ]);
 
   const agreementPlan = React.useMemo(() => {
@@ -787,29 +801,83 @@ export function NegotiationAndLoanPanel({
                       </Badge>
                     </div>
 
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                        Full Tax Basis:
+                      </span>
+                      {(
+                        [
+                          ['full_quote', `On Full Quote (${fmt(basePackageQuote)})`],
+                          ['benchmark_base', 'On Benchmark Net Base'],
+                          ['custom_tax', 'Custom Claimed Tax (₹)'],
+                        ] as const
+                      ).map(([modeKey, label]) => (
+                        <button
+                          key={modeKey}
+                          type="button"
+                          onClick={() => setFullTaxBasisMode(modeKey)}
+                          className={`rounded-md border px-2 py-1 text-[11px] cursor-pointer ${
+                            fullTaxBasisMode === modeKey
+                              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white font-medium'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                      <div className="space-y-1">
-                        <Label htmlFor="arb-ref-base" className="text-[11px]">
-                          Same Benchmark Base Price ({currency})
-                        </Label>
-                        <NumericTextInput
-                          id="arb-ref-base"
-                          className="min-h-8 bg-[var(--surface-card)]"
-                          value={refBasePriceForArbitrage}
-                          onValueChange={setRefBasePriceForArbitrage}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="arb-ref-extras" className="text-[11px]">
-                          Included Amenities/Parking ({currency})
-                        </Label>
-                        <NumericTextInput
-                          id="arb-ref-extras"
-                          className="min-h-8 bg-[var(--surface-card)]"
-                          value={refExtrasForArbitrage}
-                          onValueChange={setRefExtrasForArbitrage}
-                        />
-                      </div>
+                      {fullTaxBasisMode === 'custom_tax' ? (
+                        <div className="space-y-1 sm:col-span-2">
+                          <Label htmlFor="arb-custom-tax" className="text-[11px]">
+                            Full Tax Seller Claims Is Included ({currency}, e.g. 1200000)
+                          </Label>
+                          <NumericTextInput
+                            id="arb-custom-tax"
+                            className="min-h-8 bg-[var(--surface-card)]"
+                            value={customClaimedFullTaxAmount}
+                            onValueChange={setCustomClaimedFullTaxAmount}
+                          />
+                        </div>
+                      ) : fullTaxBasisMode === 'benchmark_base' ? (
+                        <>
+                          <div className="space-y-1">
+                            <Label htmlFor="arb-ref-base" className="text-[11px]">
+                              Same Benchmark Base Price ({currency})
+                            </Label>
+                            <NumericTextInput
+                              id="arb-ref-base"
+                              className="min-h-8 bg-[var(--surface-card)]"
+                              value={refBasePriceForArbitrage}
+                              onValueChange={setRefBasePriceForArbitrage}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="arb-ref-extras" className="text-[11px]">
+                              Included Amenities/Parking ({currency})
+                            </Label>
+                            <NumericTextInput
+                              id="arb-ref-extras"
+                              className="min-h-8 bg-[var(--surface-card)]"
+                              value={refExtrasForArbitrage}
+                              onValueChange={setRefExtrasForArbitrage}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="space-y-1 sm:col-span-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2">
+                          <span className="text-[11px] text-[var(--text-secondary)] block">
+                            Full Tax on Quoted {fmt(basePackageQuote)}
+                          </span>
+                          <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                            {fmt(taxArbitrage.selectedFullTaxAmount)}
+                          </span>
+                          <span className="text-[10px] text-[var(--text-muted)] block">
+                            Deducting (Full Tax − Lower Agreement Tax) directly from {fmt(basePackageQuote)}
+                          </span>
+                        </div>
+                      )}
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-1">
                           <Label htmlFor="arb-act-gst" className="text-[11px]">
@@ -882,11 +950,19 @@ export function NegotiationAndLoanPanel({
                           Fair Price (100% Tax Savings to You)
                         </span>
                         <span className="text-sm font-bold text-[var(--status-success)] tabular-nums">
-                          {fmt(taxArbitrage.fairPackageAtSameBaseWithActualTax)}
+                          {fmt(
+                            fullTaxBasisMode === 'benchmark_base'
+                              ? taxArbitrage.fairPackageAtSameBaseWithActualTax
+                              : taxArbitrage.fairPackageDeductingTaxSavings
+                          )}
                         </span>
                         <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5">
                           <span className="text-[11px] text-[var(--text-muted)]">
-                            Base + Extras + Actual Tax
+                            {fullTaxBasisMode === 'benchmark_base'
+                              ? 'Base + Extras + Actual Tax'
+                              : `${fmt(basePackageQuote)} − ${fmt(
+                                  Math.max(0, taxArbitrage.totalTaxSavedByLowerAgreement)
+                                )}`}
                           </span>
                           <Button
                             type="button"
@@ -894,7 +970,11 @@ export function NegotiationAndLoanPanel({
                             variant="outline"
                             className="h-6 px-2 text-[10px]"
                             onClick={() =>
-                              setCustomTargetPrice(taxArbitrage.fairPackageAtSameBaseWithActualTax)
+                              setCustomTargetPrice(
+                                fullTaxBasisMode === 'benchmark_base'
+                                  ? taxArbitrage.fairPackageAtSameBaseWithActualTax
+                                  : taxArbitrage.fairPackageDeductingTaxSavings
+                              )
                             }
                           >
                             Use ↑
@@ -911,7 +991,11 @@ export function NegotiationAndLoanPanel({
                         </span>
                         <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5">
                           <span className="text-[11px] text-[var(--text-muted)]">
-                            Full-Tax Fair Ref: {fmt(taxArbitrage.fairPackageAtSameBaseWithFullTax)}
+                            {fullTaxBasisMode === 'benchmark_base'
+                              ? `Full-Tax Fair Ref: ${fmt(taxArbitrage.fairPackageAtSameBaseWithFullTax)}`
+                              : `Seller keeps half (${fmt(
+                                  roundCurrency(Math.max(0, taxArbitrage.totalTaxSavedByLowerAgreement) / 2)
+                                )})`}
                           </span>
                           <Button
                             type="button"
@@ -938,9 +1022,13 @@ export function NegotiationAndLoanPanel({
                           <strong>1. Full-Value Tax Included/Assumed:</strong>{' '}
                           GST <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.fullRateGstAmount)}</strong> + Reg{' '}
                           <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.fullRateRegAmount)}</strong> ={' '}
-                          <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.totalFullRateTaxes)}</strong> on benchmark base (or{' '}
-                          <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.taxOnFullQuotedPackage)}</strong> if full{' '}
-                          {fmt(basePackageQuote)} were taxed at full rates).
+                          <strong className="text-[var(--text-primary)]">{fmt(taxArbitrage.selectedFullTaxAmount)}</strong>
+                          {fullTaxBasisMode === 'full_quote'
+                            ? ` (on full quote ${fmt(basePackageQuote)})`
+                            : fullTaxBasisMode === 'custom_tax'
+                            ? ' (seller claimed tax saving)'
+                            : ` (on net base ${fmt(refBasePriceForArbitrage)})`}
+                          .
                         </li>
                         <li>
                           <strong>2. Actual Tax Paid on Lower Agreement ({fmt(customAgreementValue)}):</strong>{' '}
@@ -950,34 +1038,29 @@ export function NegotiationAndLoanPanel({
                         </li>
                         <li>
                           <strong>3. Unshared GST &amp; Registration Tax Savings (Full Tax − Lower Agreement Tax):</strong>{' '}
-                          GST diff <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.gstSaved)}</strong> + Reg diff{' '}
-                          <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.regSaved)}</strong> ={' '}
-                          <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.totalTaxSavedByLowerAgreement)}</strong> saved vs benchmark taxes (or{' '}
-                          <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.taxSavedVsFullQuotedPackage)}</strong> saved vs taxing the full quote).
+                          {fmt(taxArbitrage.selectedFullTaxAmount)} − {fmt(taxArbitrage.totalActualTaxes)} ={' '}
+                          <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.totalTaxSavedByLowerAgreement)}</strong>{' '}
+                          (GST diff {fmt(taxArbitrage.gstSaved)} + Reg diff {fmt(taxArbitrage.regSaved)}).
                         </li>
                         <li>
-                          <strong>4. How Much More Can You Negotiate on {fmt(basePackageQuote)}?</strong>{' '}
-                          At the same base price ({fmt(refBasePriceForArbitrage)}) + amenities ({fmt(refExtrasForArbitrage)}) + actual lower-agreement tax ({fmt(taxArbitrage.totalActualTaxes)}), the fair package total is{' '}
-                          <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.fairPackageAtSameBaseWithActualTax)}</strong>.{' '}
-                          {taxArbitrage.negotiableReductionTotal > 0 ? (
+                          <strong>4. Fair Negotiated Price Deducting This Benefit from {fmt(basePackageQuote)}:</strong>{' '}
+                          {fullTaxBasisMode === 'benchmark_base' ? (
                             <>
-                              That means you can negotiate up to{' '}
-                              <strong className="text-[var(--status-danger)]">{fmt(taxArbitrage.negotiableReductionTotal)}</strong> off the{' '}
-                              {fmt(basePackageQuote)} quote (<strong>{fmt(taxArbitrage.negotiableReductionFromTaxOnly)}</strong> from the tax gap +{' '}
-                              <strong>
-                                {fmt(
-                                  Math.max(
-                                    0,
-                                    basePackageQuote - taxArbitrage.fairPackageAtSameBaseWithFullTax
-                                  )
-                                )}
-                              </strong>{' '}
-                              above full-tax benchmark, or aim for{' '}
-                              <strong className="text-[var(--brand-primary)]">{fmt(taxArbitrage.splitFiftyFiftyTargetPackage)}</strong> on a 50/50 split).
+                              At benchmark net base ({fmt(refBasePriceForArbitrage)}) + amenities ({fmt(refExtrasForArbitrage)}) + actual tax ({fmt(taxArbitrage.totalActualTaxes)}), fair price is{' '}
+                              <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.fairPackageAtSameBaseWithActualTax)}</strong>.
                             </>
                           ) : (
                             <>
-                              The current quote is already at or below the fair lower-agreement benchmark ({fmt(taxArbitrage.fairPackageAtSameBaseWithActualTax)}).
+                              {fmt(basePackageQuote)} − {fmt(Math.max(0, taxArbitrage.totalTaxSavedByLowerAgreement))} ={' '}
+                              <strong className="text-[var(--status-success)]">{fmt(taxArbitrage.fairPackageDeductingTaxSavings)}</strong> (passing 100% of the lower-agreement tax savings to you).
+                            </>
+                          )}{' '}
+                          {taxArbitrage.negotiableReductionTotal > 0 && (
+                            <>
+                              You can ask for{' '}
+                              <strong className="text-[var(--status-danger)]">{fmt(taxArbitrage.negotiableReductionTotal)}</strong> off{' '}
+                              {fmt(basePackageQuote)}, or aim for{' '}
+                              <strong className="text-[var(--brand-primary)]">{fmt(taxArbitrage.splitFiftyFiftyTargetPackage)}</strong> on a 50/50 split.
                             </>
                           )}
                         </li>

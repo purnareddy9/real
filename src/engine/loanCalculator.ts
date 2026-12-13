@@ -286,6 +286,8 @@ export function calculateAgreementNegotiationPlan(
   };
 }
 
+export type FullTaxBasisMode = 'full_quote' | 'benchmark_base' | 'custom_tax';
+
 export interface AgreementTaxArbitrageInput {
   quotedPackagePrice: number;
   referenceBasePrice: number;
@@ -296,6 +298,8 @@ export interface AgreementTaxArbitrageInput {
   lowerAgreementValue: number;
   actualGstPercentOnAgreement: number;
   actualRegPercentOnAgreement: number;
+  fullTaxBasisMode?: FullTaxBasisMode;
+  customClaimedFullTaxAmount?: number;
 }
 
 export interface AgreementTaxArbitrageResult {
@@ -303,6 +307,7 @@ export interface AgreementTaxArbitrageResult {
   fullRateRegAmount: number;
   totalFullRateTaxes: number;
   taxOnFullQuotedPackage: number;
+  selectedFullTaxAmount: number;
   actualGstOnAgreement: number;
   actualRegOnAgreement: number;
   totalActualTaxes: number;
@@ -310,6 +315,7 @@ export interface AgreementTaxArbitrageResult {
   regSaved: number;
   totalTaxSavedByLowerAgreement: number;
   taxSavedVsFullQuotedPackage: number;
+  fairPackageDeductingTaxSavings: number;
   fairPackageAtSameBaseWithFullTax: number;
   fairPackageAtSameBaseWithActualTax: number;
   splitFiftyFiftyTargetPackage: number;
@@ -329,12 +335,36 @@ export function calculateAgreementTaxArbitrage(
   const agrVal = Math.max(0, input.lowerAgreementValue);
   const actGstPct = Math.max(0, input.actualGstPercentOnAgreement);
   const actRegPct = Math.max(0, input.actualRegPercentOnAgreement);
+  const mode: FullTaxBasisMode = input.fullTaxBasisMode ?? 'benchmark_base';
 
   const gstBase = input.fullRateGstIncludesExtras ? refBase + extras : refBase;
-  const fullRateGstAmount = roundCurrency(gstBase * (fullGstPct / 100));
-  const fullRateRegAmount = roundCurrency(refBase * (fullRegPct / 100));
-  const totalFullRateTaxes = roundCurrency(fullRateGstAmount + fullRateRegAmount);
-  const taxOnFullQuotedPackage = roundCurrency(pkg * ((fullGstPct + fullRegPct) / 100));
+  const benchGstAmount = roundCurrency(gstBase * (fullGstPct / 100));
+  const benchRegAmount = roundCurrency(refBase * (fullRegPct / 100));
+  const totalBenchmarkTaxes = roundCurrency(benchGstAmount + benchRegAmount);
+
+  const fullQuoteGstAmount = roundCurrency(pkg * (fullGstPct / 100));
+  const fullQuoteRegAmount = roundCurrency(pkg * (fullRegPct / 100));
+  const taxOnFullQuotedPackage = roundCurrency(fullQuoteGstAmount + fullQuoteRegAmount);
+
+  let fullRateGstAmount = benchGstAmount;
+  let fullRateRegAmount = benchRegAmount;
+  let selectedFullTaxAmount = totalBenchmarkTaxes;
+
+  if (mode === 'full_quote') {
+    fullRateGstAmount = fullQuoteGstAmount;
+    fullRateRegAmount = fullQuoteRegAmount;
+    selectedFullTaxAmount = taxOnFullQuotedPackage;
+  } else if (mode === 'custom_tax') {
+    selectedFullTaxAmount = Math.max(0, roundCurrency(input.customClaimedFullTaxAmount ?? 0));
+    const totalPct = fullGstPct + fullRegPct;
+    if (totalPct > 0) {
+      fullRateGstAmount = roundCurrency(selectedFullTaxAmount * (fullGstPct / totalPct));
+      fullRateRegAmount = roundCurrency(selectedFullTaxAmount - fullRateGstAmount);
+    } else {
+      fullRateGstAmount = 0;
+      fullRateRegAmount = selectedFullTaxAmount;
+    }
+  }
 
   const actualGstOnAgreement = roundCurrency(agrVal * (actGstPct / 100));
   const actualRegOnAgreement = roundCurrency(agrVal * (actRegPct / 100));
@@ -342,23 +372,37 @@ export function calculateAgreementTaxArbitrage(
 
   const gstSaved = roundCurrency(fullRateGstAmount - actualGstOnAgreement);
   const regSaved = roundCurrency(fullRateRegAmount - actualRegOnAgreement);
-  const totalTaxSavedByLowerAgreement = roundCurrency(totalFullRateTaxes - totalActualTaxes);
+  const totalTaxSavedByLowerAgreement = roundCurrency(selectedFullTaxAmount - totalActualTaxes);
   const taxSavedVsFullQuotedPackage = roundCurrency(taxOnFullQuotedPackage - totalActualTaxes);
 
-  const fairPackageAtSameBaseWithFullTax = roundCurrency(refBase + extras + totalFullRateTaxes);
-  const fairPackageAtSameBaseWithActualTax = roundCurrency(refBase + extras + totalActualTaxes);
-  const splitFiftyFiftyTargetPackage = roundCurrency(
-    fairPackageAtSameBaseWithActualTax + Math.max(0, totalTaxSavedByLowerAgreement) * 0.5
+  // Direct Quote Deduction: Quote - (Full Tax Inside Quote - Actual Lower Agreement Tax)
+  const fairPackageDeductingTaxSavings = Math.max(
+    0,
+    roundCurrency(pkg - Math.max(0, totalTaxSavedByLowerAgreement))
   );
-  const excessPocketedBySeller = roundCurrency(pkg - fairPackageAtSameBaseWithActualTax);
+
+  const fairPackageAtSameBaseWithFullTax = roundCurrency(refBase + extras + totalBenchmarkTaxes);
+  const fairPackageAtSameBaseWithActualTax = roundCurrency(refBase + extras + totalActualTaxes);
+
+  const bestFairAnchor =
+    mode === 'benchmark_base' && refBase > 0
+      ? fairPackageAtSameBaseWithActualTax
+      : fairPackageDeductingTaxSavings;
+
   const negotiableReductionFromTaxOnly = Math.max(0, totalTaxSavedByLowerAgreement);
+  const excessPocketedBySeller = roundCurrency(pkg - bestFairAnchor);
   const negotiableReductionTotal = Math.max(0, excessPocketedBySeller);
+  const splitFiftyFiftyTargetPackage = Math.max(
+    0,
+    roundCurrency(pkg - negotiableReductionTotal * 0.5)
+  );
 
   return {
     fullRateGstAmount,
     fullRateRegAmount,
-    totalFullRateTaxes,
+    totalFullRateTaxes: selectedFullTaxAmount,
     taxOnFullQuotedPackage,
+    selectedFullTaxAmount,
     actualGstOnAgreement,
     actualRegOnAgreement,
     totalActualTaxes,
@@ -366,6 +410,7 @@ export function calculateAgreementTaxArbitrage(
     regSaved,
     totalTaxSavedByLowerAgreement,
     taxSavedVsFullQuotedPackage,
+    fairPackageDeductingTaxSavings,
     fairPackageAtSameBaseWithFullTax,
     fairPackageAtSameBaseWithActualTax,
     splitFiftyFiftyTargetPackage,

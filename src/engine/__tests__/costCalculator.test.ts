@@ -734,5 +734,42 @@ describe('calculatePropertyCost', () => {
     expect(arb5Pct.taxSavedVsFullQuotedPackage).toBe(725000);
     expect(arb5Pct.fairPackageAtSameBaseWithActualTax).toBe(10455000);
     expect(arb5Pct.negotiableReductionTotal).toBe(745000);
+
+    // Scenario C: User's exact ₹1.12 Cr full-quote mode vs ₹45,00,000 lower agreement
+    const arbFullQuote = calculateAgreementTaxArbitrage({
+      quotedPackagePrice: 11200000,
+      referenceBasePrice: 9395556,
+      referenceIncludedExtras: 600000,
+      fullRateGstPercent: 5,
+      fullRateGstIncludesExtras: true,
+      fullRateRegPercent: 7.5,
+      lowerAgreementValue: 4500000,
+      actualGstPercentOnAgreement: 5,
+      actualRegPercentOnAgreement: 7.5,
+      fullTaxBasisMode: 'full_quote',
+    });
+    expect(arbFullQuote.selectedFullTaxAmount).toBe(1400000);
+    expect(arbFullQuote.totalActualTaxes).toBe(562500);
+    expect(arbFullQuote.totalTaxSavedByLowerAgreement).toBe(837500);
+    // Deduct ₹8,37,500 directly from ₹1,12,00,000 -> ₹1,03,62,500 (never ₹1,23,62,500!)
+    expect(arbFullQuote.fairPackageDeductingTaxSavings).toBe(10362500);
+    expect(arbFullQuote.negotiableReductionTotal).toBe(837500);
+
+    // Scenario D: Custom claimed ₹12,00,000 tax minus ₹5,62,500 lower agreement tax -> ₹6,37,500 off ₹1.12 Cr
+    const arbCustom = calculateAgreementTaxArbitrage({
+      quotedPackagePrice: 11200000,
+      referenceBasePrice: 9395556,
+      referenceIncludedExtras: 600000,
+      fullRateGstPercent: 5,
+      fullRateGstIncludesExtras: true,
+      fullRateRegPercent: 7.5,
+      lowerAgreementValue: 4500000,
+      actualGstPercentOnAgreement: 5,
+      actualRegPercentOnAgreement: 7.5,
+      fullTaxBasisMode: 'custom_tax',
+      customClaimedFullTaxAmount: 1200000,
+    });
+    expect(arbCustom.totalTaxSavedByLowerAgreement).toBe(637500);
+    expect(arbCustom.fairPackageDeductingTaxSavings).toBe(10562500);
   });
 });
