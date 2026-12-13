@@ -83,6 +83,7 @@ export function NegotiationAndLoanPanel({
   const [customClaimedFullTaxAmount, setCustomClaimedFullTaxAmount] =
     React.useState<number>(1200000);
   const [builderBaseRatePerSft, setBuilderBaseRatePerSft] = React.useState<number>(0);
+  const [customTotalBasePriceArb, setCustomTotalBasePriceArb] = React.useState<number>(0);
   const [refExtrasForArbitrage, setRefExtrasForArbitrage] = React.useState<number>(0);
   const [arbFullGstPct, setArbFullGstPct] = React.useState<number>(5);
   const [arbFullRegPct, setArbFullRegPct] = React.useState<number>(7.5);
@@ -169,6 +170,7 @@ export function NegotiationAndLoanPanel({
     }
     const rate = sft > 0 ? roundCurrency(bBase / sft) : 0;
     setBuilderBaseRatePerSft(rate);
+    setCustomTotalBasePriceArb(roundCurrency(bBase));
     setRefExtrasForArbitrage(bExtras);
     setArbFullGstPct(benchOffer.taxMode === 'detailed' ? benchOffer.gst.percentage : 5);
     setArbFullRegPct(
@@ -181,10 +183,26 @@ export function NegotiationAndLoanPanel({
     );
   }, [selectedBenchmarkId]);
 
+  const arbFlatSft = selectedNegItem?.offer.basicInfo.flatSizeSft || 0;
+  const handleChangeArbBaseRatePerSft = (rate: number) => {
+    const cleanRate = Math.max(0, rate);
+    setBuilderBaseRatePerSft(cleanRate);
+    if (arbFlatSft > 0) {
+      setCustomTotalBasePriceArb(roundCurrency(arbFlatSft * cleanRate));
+    }
+  };
+  const handleChangeArbTotalBasePrice = (total: number) => {
+    const cleanTotal = Math.max(0, total);
+    setCustomTotalBasePriceArb(cleanTotal);
+    if (arbFlatSft > 0) {
+      setBuilderBaseRatePerSft(roundCurrency(cleanTotal / arbFlatSft));
+    }
+  };
+
   const refBasePriceForArbitrage = React.useMemo(() => {
-    const sft = selectedNegItem?.offer.basicInfo.flatSizeSft || 0;
-    return sft > 0 ? roundCurrency(sft * Math.max(0, builderBaseRatePerSft)) : 0;
-  }, [selectedNegItem, builderBaseRatePerSft]);
+    if (customTotalBasePriceArb > 0) return roundCurrency(customTotalBasePriceArb);
+    return arbFlatSft > 0 ? roundCurrency(arbFlatSft * Math.max(0, builderBaseRatePerSft)) : 0;
+  }, [arbFlatSft, builderBaseRatePerSft, customTotalBasePriceArb]);
 
   const taxArbitrage = React.useMemo(() => {
     if (!selectedNegItem || !useCustomAgreementValue || customAgreementValue <= 0) {
@@ -821,7 +839,7 @@ export function NegotiationAndLoanPanel({
                       {(
                         [
                           ['implied_after_amenities', 'Deduct Amenities & Tax Inside Quote'],
-                          ['benchmark_base', 'Compare vs Builder Base Rate (/SFT)'],
+                          ['benchmark_base', 'Investor / Builder Base + Amenities + Lower Tax'],
                           ['full_quote', `On Full Quote (${fmt(basePackageQuote)})`],
                           ['custom_tax', 'Custom Claimed Tax (₹)'],
                         ] as const
@@ -885,25 +903,26 @@ export function NegotiationAndLoanPanel({
                         <>
                           <div className="space-y-1">
                             <Label htmlFor="arb-builder-rate" className="text-[11px]">
-                              {fullTaxBasisMode === 'benchmark_base'
-                                ? `Builder Base Rate / SFT (Base: ${fmt(refBasePriceForArbitrage)})`
-                                : `Ref Builder Base / SFT (Quote Implies ${
-                                    selectedNegItem.offer.basicInfo.flatSizeSft > 0
-                                      ? fmt(
-                                          roundCurrency(
-                                            taxArbitrage.impliedNetBaseAfterAmenitiesAndTax /
-                                              selectedNegItem.offer.basicInfo.flatSizeSft
-                                          )
-                                        )
-                                      : '—'
-                                  }/SFT)`}
+                              Investor / Builder Base Rate / SFT
                             </Label>
                             <NumericTextInput
                               id="arb-builder-rate"
                               className="min-h-8 bg-[var(--surface-card)]"
                               placeholder="e.g. 6600"
                               value={builderBaseRatePerSft}
-                              onValueChange={setBuilderBaseRatePerSft}
+                              onValueChange={handleChangeArbBaseRatePerSft}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="arb-base-total" className="text-[11px]">
+                              Investor / Builder Base Price ({currency})
+                            </Label>
+                            <NumericTextInput
+                              id="arb-base-total"
+                              className="min-h-8 bg-[var(--surface-card)]"
+                              placeholder="e.g. 8910000"
+                              value={customTotalBasePriceArb}
+                              onValueChange={handleChangeArbTotalBasePrice}
                             />
                           </div>
                           <div className="space-y-1">
@@ -1076,6 +1095,46 @@ export function NegotiationAndLoanPanel({
                         </div>
                       </div>
                     </div>
+
+                    {/* Direct Additive Builder: Base + Amenities + Lower Agreement Tax vs Quoted Price */}
+                    {refBasePriceForArbitrage > 0 && (
+                      <div className="rounded-lg border border-emerald-500/35 bg-[var(--status-success-bg)]/45 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="space-y-0.5">
+                          <div className="font-semibold text-[var(--text-primary)]">
+                            Estimated Package (Investor/Builder Base + Amenities + Lower-Agreement Tax):{' '}
+                            <span className="text-sm font-bold text-[var(--status-success)] tabular-nums">
+                              {fmt(taxArbitrage.fairPackageAtSameBaseWithActualTax)}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[var(--text-secondary)]">
+                            Base {fmt(refBasePriceForArbitrage)} ({fmt(builderBaseRatePerSft)}/SFT) + Amenities{' '}
+                            {fmt(refExtrasForArbitrage)} + Tax on {fmt(customAgreementValue)}{' '}
+                            ({fmt(taxArbitrage.totalActualTaxes)}) vs Full Quoted{' '}
+                            <strong className="text-[var(--text-primary)]">{fmt(basePackageQuote)}</strong> →{' '}
+                            {basePackageQuote > taxArbitrage.fairPackageAtSameBaseWithActualTax ? (
+                              <strong className="text-[var(--status-danger)]">
+                                Ask {fmt(basePackageQuote - taxArbitrage.fairPackageAtSameBaseWithActualTax)} less
+                              </strong>
+                            ) : (
+                              <strong className="text-[var(--status-success)]">
+                                Quoted price is {fmt(taxArbitrage.fairPackageAtSameBaseWithActualTax - basePackageQuote)} lower
+                              </strong>
+                            )}
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-[11px] bg-[var(--surface-card)]"
+                          onClick={() =>
+                            setCustomTargetPrice(taxArbitrage.fairPackageAtSameBaseWithActualTax)
+                          }
+                        >
+                          Use Estimated Price ↑
+                        </Button>
+                      </div>
+                    )}
 
                     {/* Step-by-Step Detailed Explanation Summary */}
                     <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 space-y-1.5 text-[11px] sm:text-xs">
