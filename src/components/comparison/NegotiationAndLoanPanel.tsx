@@ -14,7 +14,6 @@ import type {
 import { getOfferDisplayName } from '@/engine/comparisonEngine';
 import {
   buildNegotiationScenarios,
-  calculateAgreementNegotiationPlan,
   calculateAgreementTaxArbitrage,
   calculateLoanPlan,
   type FullTaxBasisMode,
@@ -65,19 +64,12 @@ export function NegotiationAndLoanPanel({
   const [stepAmount, setStepAmount] = React.useState<number>(100000);
   const [customTargetPrice, setCustomTargetPrice] = React.useState<number>(0);
 
-  // Custom Agreement Value & Registration-Based Negotiation Ask Solver
-  const [useCustomAgreementValue, setUseCustomAgreementValue] = React.useState<boolean>(false);
+  // Lower Agreement Value & Tax Savings Check
+  const [useCustomAgreementValue, setUseCustomAgreementValue] = React.useState<boolean>(true);
   const [customAgreementValue, setCustomAgreementValue] = React.useState<number>(0);
   const [lowerAgreementRatePerSft, setLowerAgreementRatePerSft] = React.useState<number>(0);
-  const [desiredNetSavings, setDesiredNetSavings] = React.useState<number>(300000);
-  const [negRegPercent, setNegRegPercent] = React.useState<number>(7.5);
-  const [negRegIncluded, setNegRegIncluded] = React.useState<boolean>(false);
-  const [negGstPercent, setNegGstPercent] = React.useState<number>(0);
-  const [negGstIncluded, setNegGstIncluded] = React.useState<boolean>(false);
-  const [investorOriginalRatePerSft, setInvestorOriginalRatePerSft] = React.useState<number>(0);
-  const [investorEarlierTaxPercent, setInvestorEarlierTaxPercent] = React.useState<number>(10);
 
-  // Tax Arbitrage Check (same base price vs lower agreement value)
+  // Tax Arbitrage Check (Full Rate/SFT & Tax vs Lower Agreement Rate/SFT & Tax)
   const [fullTaxBasisMode, setFullTaxBasisMode] = React.useState<FullTaxBasisMode>(
     'implied_after_amenities'
   );
@@ -125,21 +117,6 @@ export function NegotiationAndLoanPanel({
   React.useEffect(() => {
     if (!selectedNegItem) return;
     const { offer, breakdown } = selectedNegItem;
-    setNegRegIncluded(breakdown.registration.includedInPackage);
-    setNegGstIncluded(breakdown.gst.includedInPackage);
-    const derivedRegPct =
-      offer.taxMode === 'detailed'
-        ? offer.registration.registrationPercentage +
-          (offer.registration.stampDutyUsePercentage ? offer.registration.stampDutyPercentage : 0)
-        : 7.5;
-    setNegRegPercent(derivedRegPct || 7.5);
-    setNegGstPercent(
-      offer.basicInfo.saleType === 'Resale'
-        ? 0
-        : offer.taxMode === 'detailed'
-        ? offer.gst.percentage
-        : 5
-    );
     const refAgreement =
       offer.pricingMode === 'all_inclusive'
         ? breakdown.impliedPackage?.impliedBasicPrice || breakdown.quotedPackagePrice
@@ -260,53 +237,6 @@ export function NegotiationAndLoanPanel({
     actualRegOnLowerAgrPct,
     fullTaxBasisMode,
     customClaimedFullTaxAmount,
-  ]);
-
-  const agreementPlan = React.useMemo(() => {
-    if (!selectedNegItem) return null;
-    const { offer, breakdown } = selectedNegItem;
-    const benchBd = selectedBenchmarkItem?.breakdown ?? null;
-    const benchTaxes = benchBd
-      ? benchBd.gst.amount + benchBd.registration.totalAdded
-      : 0;
-    const excludedHandover = roundCurrency(
-      breakdown.otherExpenses.totalAdded +
-        (offer.pricingMode === 'itemized'
-          ? breakdown.floorRise.amount +
-            breakdown.facingCharges.amount +
-            breakdown.amenities.totalAdded +
-            breakdown.parking.totalAdded
-          : 0)
-    );
-    return calculateAgreementNegotiationPlan({
-      quotedSellingPrice: basePackageQuote,
-      flatSizeSft: offer.basicInfo.flatSizeSft,
-      benchmarkTotalCost: benchBd?.totalEstimatedPurchaseCost ?? 0,
-      benchmarkTaxAndRegAmount: benchTaxes,
-      desiredNetSavings,
-      useCustomAgreementValue,
-      customAgreementValue,
-      registrationPercent: negRegPercent,
-      registrationIncludedInPrice: negRegIncluded,
-      gstPercent: negGstPercent,
-      gstIncludedInPrice: negGstIncluded,
-      excludedHandoverCharges: excludedHandover,
-      investorOriginalRatePerSft,
-      investorEarlierTaxPercent,
-    });
-  }, [
-    selectedNegItem,
-    selectedBenchmarkItem,
-    basePackageQuote,
-    desiredNetSavings,
-    useCustomAgreementValue,
-    customAgreementValue,
-    negRegPercent,
-    negRegIncluded,
-    negGstPercent,
-    negGstIncluded,
-    investorOriginalRatePerSft,
-    investorEarlierTaxPercent,
   ]);
 
   const targetPrices = React.useMemo(() => {
@@ -571,300 +501,31 @@ export function NegotiationAndLoanPanel({
               </table>
             </div>
 
-            {/* Custom Agreement Value & Savings-Based Ask Calculator */}
-            {agreementPlan && (
-              <div className="border-t border-[var(--border-subtle)] pt-4 space-y-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h4 className="text-sm font-semibold text-[var(--text-primary)]">
-                      Custom Agreement Value, Registration Savings &amp; Target Ask Solver
-                    </h4>
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      Model lower registered agreement value, resale GST/registration savings, or investor earlier cost to calculate how much to ask.
-                    </p>
-                  </div>
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={useCustomAgreementValue}
-                      onChange={(e) => setUseCustomAgreementValue(e.target.checked)}
-                      className="h-4 w-4 rounded border-[var(--border-strong)]"
-                    />
-                    Register at custom / lower agreement value
-                  </label>
+            {/* Simple Lower Agreement Value & Tax Savings Check */}
+            <div className="border-t border-[var(--border-subtle)] pt-4 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Lower Agreement Value &amp; Tax Savings Calculator
+                  </h4>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Compare full-rate taxes vs lower agreement taxes (`Full Tax − Lower Agreement Tax`) and deduct the savings from {fmt(basePackageQuote)}.
+                  </p>
                 </div>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useCustomAgreementValue}
+                    onChange={(e) => setUseCustomAgreementValue(e.target.checked)}
+                    className="h-4 w-4 rounded border-[var(--border-strong)]"
+                  />
+                  Show Lower Agreement Tax Check
+                </label>
+              </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="space-y-1">
-                    <Label htmlFor="neg-desired-savings" className="text-xs">
-                      Desired Net Savings vs Benchmark ({currency})
-                    </Label>
-                    <NumericTextInput
-                      id="neg-desired-savings"
-                      className="min-h-9"
-                      value={desiredNetSavings}
-                      onValueChange={setDesiredNetSavings}
-                    />
-                  </div>
-
-                  {useCustomAgreementValue && (
-                    <>
-                      <div className="space-y-1">
-                        <Label htmlFor="neg-lower-agr-rate" className="text-xs">
-                          Lower Agreement Rate / SFT (e.g. 3500)
-                        </Label>
-                        <NumericTextInput
-                          id="neg-lower-agr-rate"
-                          className="min-h-9"
-                          placeholder="e.g. 3500"
-                          value={lowerAgreementRatePerSft}
-                          onValueChange={handleChangeLowerAgreementRatePerSft}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="neg-custom-agreement" className="text-xs">
-                          Lower Agreement Value ({currency})
-                        </Label>
-                        <NumericTextInput
-                          id="neg-custom-agreement"
-                          className="min-h-9"
-                          value={customAgreementValue}
-                          onValueChange={handleChangeLowerAgreementValue}
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="neg-reg-pct" className="text-xs">
-                        Reg + Stamp (%)
-                      </Label>
-                      <label className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={negRegIncluded}
-                          onChange={(e) => setNegRegIncluded(e.target.checked)}
-                        />
-                        Incl.
-                      </label>
-                    </div>
-                    <NumericTextInput
-                      id="neg-reg-pct"
-                      max={50}
-                      className="min-h-9"
-                      disabled={negRegIncluded}
-                      value={negRegPercent}
-                      onValueChange={setNegRegPercent}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="neg-gst-pct" className="text-xs">
-                        GST (%)
-                      </Label>
-                      <label className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={negGstIncluded}
-                          onChange={(e) => setNegGstIncluded(e.target.checked)}
-                        />
-                        Incl.
-                      </label>
-                    </div>
-                    <NumericTextInput
-                      id="neg-gst-pct"
-                      max={50}
-                      className="min-h-9"
-                      disabled={negGstIncluded}
-                      value={negGstPercent}
-                      onValueChange={setNegGstPercent}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="neg-orig-rate" className="text-xs">
-                      Seller Original Rate / SFT (Optional)
-                    </Label>
-                    <NumericTextInput
-                      id="neg-orig-rate"
-                      className="min-h-9"
-                      placeholder="e.g. 4000"
-                      value={investorOriginalRatePerSft}
-                      onValueChange={setInvestorOriginalRatePerSft}
-                    />
-                  </div>
-
-                  {investorOriginalRatePerSft > 0 && (
-                    <div className="space-y-1">
-                      <Label htmlFor="neg-orig-tax" className="text-xs">
-                        Seller Earlier GST + Reg (%)
-                      </Label>
-                      <NumericTextInput
-                        id="neg-orig-tax"
-                        max={50}
-                        className="min-h-9"
-                        value={investorEarlierTaxPercent}
-                        onValueChange={setInvestorEarlierTaxPercent}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {/* Card A: Recommended Ask Price */}
-                  <div className="rounded-xl border border-emerald-500/35 bg-[var(--status-success-bg)]/50 p-3.5 space-y-1.5 text-xs">
-                    <div className="font-semibold uppercase tracking-wider text-[var(--status-success)]">
-                      Recommended Ask Price
-                    </div>
-                    <div className="text-xl font-bold tabular-nums text-[var(--status-success)]">
-                      {fmt(agreementPlan.recommendedAskSellingPrice)}
-                      {agreementPlan.recommendedAskPerSft > 0 && (
-                        <span className="ml-1.5 text-xs font-semibold">
-                          ({fmt(agreementPlan.recommendedAskPerSft)}/SFT)
-                        </span>
-                      )}
-                    </div>
-                    <div className="space-y-0.5 text-[var(--text-primary)]">
-                      <div>
-                        {agreementPlan.negotiationCutFromQuote > 0
-                          ? `Ask ${fmt(agreementPlan.negotiationCutFromQuote)} reduction from current quote`
-                          : `Quote is already ${fmt(Math.abs(agreementPlan.negotiationCutFromQuote))} below target`}
-                      </div>
-                      <div className="text-[var(--text-secondary)]">
-                        Opening Offer: <strong>{fmt(agreementPlan.aggressiveOpeningAsk)}</strong> · Walk-Away Cap:{' '}
-                        <strong>{fmt(agreementPlan.breakEvenMaxSellingPrice)}</strong>
-                      </div>
-                    </div>
-                    <div className="pt-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-[11px]"
-                        onClick={() =>
-                          setCustomTargetPrice(agreementPlan.recommendedAskSellingPrice)
-                        }
-                      >
-                        Test in Target Table ↑
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Card B: Registration & Tax Effect */}
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 space-y-1.5 text-xs">
-                    <div className="font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                      Tax &amp; Agreement Impact
-                    </div>
-                    <div className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
-                      Taxes &amp; Reg Payable: {fmt(agreementPlan.totalTaxAndRegPayable)}
-                    </div>
-                    <div className="space-y-0.5 text-[var(--text-secondary)]">
-                      <div>
-                        Reg &amp; Stamp: {fmt(agreementPlan.buyerRegistrationOnAgreement)} · GST:{' '}
-                        {fmt(agreementPlan.buyerGstAmount)}
-                      </div>
-                      {agreementPlan.registrationSavedViaCustomAgreement > 0 && (
-                        <div className="font-medium text-[var(--status-success)]">
-                          Saves {fmt(agreementPlan.registrationSavedViaCustomAgreement)} in registration vs full quote
-                        </div>
-                      )}
-                      {agreementPlan.taxAdvantageVsBenchmark !== 0 && (
-                        <div
-                          className={
-                            agreementPlan.taxAdvantageVsBenchmark > 0
-                              ? 'font-medium text-[var(--status-success)]'
-                              : 'text-[var(--status-danger)]'
-                          }
-                        >
-                          {agreementPlan.taxAdvantageVsBenchmark > 0
-                            ? `${fmt(agreementPlan.taxAdvantageVsBenchmark)} lower tax/reg than benchmark`
-                            : `${fmt(Math.abs(agreementPlan.taxAdvantageVsBenchmark))} higher tax/reg than benchmark`}
-                        </div>
-                      )}
-                      {agreementPlan.unregisteredBalanceOverAgreement > 0 && (
-                        <div className="text-[var(--status-warning)] font-medium">
-                          Non-agreement balance: {fmt(agreementPlan.unregisteredBalanceOverAgreement)} (not bank-loan eligible)
-                        </div>
-                      )}
-                    </div>
-                    <div className="pt-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-[11px]"
-                        onClick={() => {
-                          const extras = roundCurrency(
-                            agreementPlan.unregisteredBalanceOverAgreement +
-                              agreementPlan.totalTaxAndRegPayable +
-                              selectedNegItem.breakdown.otherExpenses.totalAdded
-                          );
-                          setEligiblePropertyValue(agreementPlan.effectiveAgreementValue);
-                          setNonFinancedCashExtras(extras);
-                          setLoanOpen(true);
-                        }}
-                      >
-                        Apply Agreement to Loan Planner ↓
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Card C: Investor / Seller Earlier Purchase Margin */}
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/40 dark:border-blue-900 dark:bg-blue-950/20 p-3.5 space-y-1.5 text-xs">
-                    <div className="font-semibold uppercase tracking-wider text-[var(--brand-primary)]">
-                      Seller Negotiation Room
-                    </div>
-                    {investorOriginalRatePerSft > 0 &&
-                    agreementPlan.investorEstimatedAllInCost > 0 ? (
-                      <>
-                        <div className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
-                          Est. Seller Cost: {fmt(agreementPlan.investorEstimatedAllInCost)}
-                        </div>
-                        <div className="space-y-0.5 text-[var(--text-secondary)]">
-                          <div>
-                            Profit at Quote:{' '}
-                            <strong className="text-[var(--text-primary)]">
-                              {fmt(agreementPlan.investorProfitAtCurrentQuote)}
-                            </strong>
-                          </div>
-                          <div>
-                            Profit at Your Ask ({fmt(agreementPlan.recommendedAskSellingPrice)}):{' '}
-                            <strong className="text-[var(--status-success)]">
-                              {fmt(agreementPlan.investorProfitAtRecommendedAsk)} (
-                              {agreementPlan.investorMarginPercentAtAsk}%)
-                            </strong>
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <p className="text-[var(--text-secondary)]">
-                        Enter Seller Original Rate/SFT (e.g. 4000) to estimate how much margin the investor still earns at your negotiated ask price.
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Lower Agreement Value Tax Arbitrage Audit */}
-                {taxArbitrage && (
-                  <div className="rounded-xl border border-amber-500/35 bg-amber-50/45 dark:bg-amber-950/20 p-4 space-y-3 text-xs">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <h5 className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
-                          Lower Agreement Tax Audit: Who Keeps the GST &amp; Registration Savings?
-                        </h5>
-                        <p className="text-[11px] text-[var(--text-secondary)]">
-                          Checks if a seller quoting an all-inclusive price is charging full taxes while actually paying lower GST/Registration on {fmt(customAgreementValue)}.
-                        </p>
-                      </div>
-                      <Badge variant={taxArbitrage.excessPocketedBySeller > 0 ? 'warning' : 'success'}>
-                        {taxArbitrage.excessPocketedBySeller > 0
-                          ? `Seller Pockets ${fmt(taxArbitrage.excessPocketedBySeller)}`
-                          : `Fair / Cheaper by ${fmt(Math.abs(taxArbitrage.excessPocketedBySeller))}`}
-                      </Badge>
-                    </div>
-
+              {useCustomAgreementValue && taxArbitrage && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-50/45 dark:bg-amber-950/20 p-4 space-y-3.5 text-xs">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] font-medium text-[var(--text-secondary)]">
                         Full Tax Basis:
@@ -891,161 +552,194 @@ export function NegotiationAndLoanPanel({
                         </button>
                       ))}
                     </div>
+                    <Badge variant={taxArbitrage.excessPocketedBySeller > 0 ? 'warning' : 'success'}>
+                      {taxArbitrage.excessPocketedBySeller > 0
+                        ? `Negotiable Gap: ${fmt(taxArbitrage.excessPocketedBySeller)}`
+                        : `Fair / Cheaper by ${fmt(Math.abs(taxArbitrage.excessPocketedBySeller))}`}
+                    </Badge>
+                  </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                      {fullTaxBasisMode === 'custom_tax' ? (
-                        <div className="space-y-1 sm:col-span-2">
-                          <Label htmlFor="arb-custom-tax" className="text-[11px]">
-                            Full Tax Seller Claims Is Included ({currency}, e.g. 1200000)
-                          </Label>
-                          <NumericTextInput
-                            id="arb-custom-tax"
-                            className="min-h-8 bg-[var(--surface-card)]"
-                            value={customClaimedFullTaxAmount}
-                            onValueChange={setCustomClaimedFullTaxAmount}
-                          />
+                  {/* Clean Inputs: Lower Agreement Rate/SFT & Value + Full Rate/SFT + GST/Reg % */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="neg-lower-agr-rate" className="text-[11px]">
+                        Lower Agreement Rate / SFT (e.g. 3500)
+                      </Label>
+                      <NumericTextInput
+                        id="neg-lower-agr-rate"
+                        className="min-h-8 bg-[var(--surface-card)]"
+                        placeholder="e.g. 3500"
+                        value={lowerAgreementRatePerSft}
+                        onValueChange={handleChangeLowerAgreementRatePerSft}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="neg-custom-agreement" className="text-[11px]">
+                        Lower Agreement Value ({currency})
+                      </Label>
+                      <NumericTextInput
+                        id="neg-custom-agreement"
+                        className="min-h-8 bg-[var(--surface-card)]"
+                        value={customAgreementValue}
+                        onValueChange={handleChangeLowerAgreementValue}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <Label htmlFor="arb-act-gst" className="text-[11px]">
+                          Lower Agr. GST (%)
+                        </Label>
+                        <div className="flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setActualGstOnLowerAgrPct(0)}
+                            className={`rounded px-1.5 py-0.5 text-[10px] border cursor-pointer ${
+                              actualGstOnLowerAgrPct === 0
+                                ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] font-semibold'
+                                : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
+                            }`}
+                          >
+                            0%
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActualGstOnLowerAgrPct(5)}
+                            className={`rounded px-1.5 py-0.5 text-[10px] border cursor-pointer ${
+                              actualGstOnLowerAgrPct === 5
+                                ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] font-semibold'
+                                : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
+                            }`}
+                          >
+                            5%
+                          </button>
                         </div>
-                      ) : fullTaxBasisMode === 'full_quote' ? (
-                        <>
-                          <div className="space-y-1">
-                            <Label htmlFor="arb-full-gst" className="text-[11px]">
-                              Full Quote GST (%)
-                            </Label>
-                            <NumericTextInput
-                              id="arb-full-gst"
-                              max={50}
-                              className="min-h-8 bg-[var(--surface-card)]"
-                              value={arbFullGstPct}
-                              onValueChange={setArbFullGstPct}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label htmlFor="arb-full-reg" className="text-[11px]">
-                              Full Quote Reg + Stamp (%)
-                            </Label>
-                            <NumericTextInput
-                              id="arb-full-reg"
-                              max={50}
-                              className="min-h-8 bg-[var(--surface-card)]"
-                              value={arbFullRegPct}
-                              onValueChange={setArbFullRegPct}
-                            />
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="space-y-1">
-                            <Label htmlFor="arb-builder-rate" className="text-[11px]">
-                              Investor / Builder Base Rate / SFT
-                            </Label>
-                            <NumericTextInput
-                              id="arb-builder-rate"
-                              className="min-h-8 bg-[var(--surface-card)]"
-                              placeholder="e.g. 6600"
-                              value={builderBaseRatePerSft}
-                              onValueChange={handleChangeArbBaseRatePerSft}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label htmlFor="arb-base-total" className="text-[11px]">
-                              Investor / Builder Base Price ({currency})
-                            </Label>
-                            <NumericTextInput
-                              id="arb-base-total"
-                              className="min-h-8 bg-[var(--surface-card)]"
-                              placeholder="e.g. 8910000"
-                              value={customTotalBasePriceArb}
-                              onValueChange={handleChangeArbTotalBasePrice}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label htmlFor="arb-ref-extras" className="text-[11px]">
-                              Amenities &amp; Parking Included ({currency})
-                            </Label>
-                            <NumericTextInput
-                              id="arb-ref-extras"
-                              className="min-h-8 bg-[var(--surface-card)]"
-                              value={refExtrasForArbitrage}
-                              onValueChange={setRefExtrasForArbitrage}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label htmlFor="arb-full-gst" className="text-[11px]">
-                              Full-Rate GST (%)
-                            </Label>
-                            <NumericTextInput
-                              id="arb-full-gst"
-                              max={50}
-                              className="min-h-8 bg-[var(--surface-card)]"
-                              value={arbFullGstPct}
-                              onValueChange={setArbFullGstPct}
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label htmlFor="arb-full-reg" className="text-[11px]">
-                              Full-Rate Reg + Stamp (%)
-                            </Label>
-                            <NumericTextInput
-                              id="arb-full-reg"
-                              max={50}
-                              className="min-h-8 bg-[var(--surface-card)]"
-                              value={arbFullRegPct}
-                              onValueChange={setArbFullRegPct}
-                            />
-                          </div>
-                        </>
-                      )}
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <Label htmlFor="arb-act-gst" className="text-[11px]">
-                            Actual GST % on Lower Agr.
-                          </Label>
-                          <div className="flex gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setActualGstOnLowerAgrPct(0)}
-                              className={`rounded px-1.5 py-0.5 text-[10px] border cursor-pointer ${
-                                actualGstOnLowerAgrPct === 0
-                                  ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] font-semibold'
-                                  : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
-                              }`}
-                            >
-                              0%
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActualGstOnLowerAgrPct(5)}
-                              className={`rounded px-1.5 py-0.5 text-[10px] border cursor-pointer ${
-                                actualGstOnLowerAgrPct === 5
-                                  ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] font-semibold'
-                                  : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
-                              }`}
-                            >
-                              5%
-                            </button>
-                          </div>
-                        </div>
-                        <NumericTextInput
-                          id="arb-act-gst"
-                          max={50}
-                          className="min-h-8 bg-[var(--surface-card)]"
-                          value={actualGstOnLowerAgrPct}
-                          onValueChange={setActualGstOnLowerAgrPct}
-                        />
                       </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="arb-act-reg" className="text-[11px]">
-                          Actual Reg % on Lower Agreement
+                      <NumericTextInput
+                        id="arb-act-gst"
+                        max={50}
+                        className="min-h-8 bg-[var(--surface-card)]"
+                        value={actualGstOnLowerAgrPct}
+                        onValueChange={setActualGstOnLowerAgrPct}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="arb-act-reg" className="text-[11px]">
+                        Lower Agr. Reg + Stamp (%)
+                      </Label>
+                      <NumericTextInput
+                        id="arb-act-reg"
+                        max={50}
+                        className="min-h-8 bg-[var(--surface-card)]"
+                        value={actualRegOnLowerAgrPct}
+                        onValueChange={setActualRegOnLowerAgrPct}
+                      />
+                    </div>
+
+                    {fullTaxBasisMode === 'custom_tax' ? (
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label htmlFor="arb-custom-tax" className="text-[11px]">
+                          Full Tax Seller Claims Is Included ({currency}, e.g. 1200000)
                         </Label>
                         <NumericTextInput
-                          id="arb-act-reg"
-                          max={50}
+                          id="arb-custom-tax"
                           className="min-h-8 bg-[var(--surface-card)]"
-                          value={actualRegOnLowerAgrPct}
-                          onValueChange={setActualRegOnLowerAgrPct}
+                          value={customClaimedFullTaxAmount}
+                          onValueChange={setCustomClaimedFullTaxAmount}
                         />
                       </div>
-                    </div>
+                    ) : fullTaxBasisMode === 'full_quote' ? (
+                      <>
+                        <div className="space-y-1">
+                          <Label htmlFor="arb-full-gst" className="text-[11px]">
+                            Full Quote GST (%)
+                          </Label>
+                          <NumericTextInput
+                            id="arb-full-gst"
+                            max={50}
+                            className="min-h-8 bg-[var(--surface-card)]"
+                            value={arbFullGstPct}
+                            onValueChange={setArbFullGstPct}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="arb-full-reg" className="text-[11px]">
+                            Full Quote Reg + Stamp (%)
+                          </Label>
+                          <NumericTextInput
+                            id="arb-full-reg"
+                            max={50}
+                            className="min-h-8 bg-[var(--surface-card)]"
+                            value={arbFullRegPct}
+                            onValueChange={setArbFullRegPct}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="space-y-1">
+                          <Label htmlFor="arb-builder-rate" className="text-[11px]">
+                            Full Base Rate / SFT (e.g. 6800)
+                          </Label>
+                          <NumericTextInput
+                            id="arb-builder-rate"
+                            className="min-h-8 bg-[var(--surface-card)]"
+                            placeholder="e.g. 6800"
+                            value={builderBaseRatePerSft}
+                            onValueChange={handleChangeArbBaseRatePerSft}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="arb-base-total" className="text-[11px]">
+                            Full Base Price ({currency})
+                          </Label>
+                          <NumericTextInput
+                            id="arb-base-total"
+                            className="min-h-8 bg-[var(--surface-card)]"
+                            placeholder="e.g. 9180000"
+                            value={customTotalBasePriceArb}
+                            onValueChange={handleChangeArbTotalBasePrice}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="arb-ref-extras" className="text-[11px]">
+                            Amenities &amp; Parking Included ({currency})
+                          </Label>
+                          <NumericTextInput
+                            id="arb-ref-extras"
+                            className="min-h-8 bg-[var(--surface-card)]"
+                            value={refExtrasForArbitrage}
+                            onValueChange={setRefExtrasForArbitrage}
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label htmlFor="arb-full-gst" className="text-[11px]">
+                              Full GST %
+                            </Label>
+                            <NumericTextInput
+                              id="arb-full-gst"
+                              max={50}
+                              className="min-h-8 bg-[var(--surface-card)]"
+                              value={arbFullGstPct}
+                              onValueChange={setArbFullGstPct}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="arb-full-reg" className="text-[11px]">
+                              Full Reg %
+                            </Label>
+                            <NumericTextInput
+                              id="arb-full-reg"
+                              max={50}
+                              className="min-h-8 bg-[var(--surface-card)]"
+                              value={arbFullRegPct}
+                              onValueChange={setArbFullRegPct}
+                            />
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5 space-y-1">
@@ -1310,10 +1004,31 @@ export function NegotiationAndLoanPanel({
                         </li>
                       </ul>
                     </div>
+
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11px] bg-[var(--surface-card)]"
+                        onClick={() => {
+                          const cashDiff = Math.max(0, roundCurrency(basePackageQuote - customAgreementValue));
+                          const extras = roundCurrency(
+                            cashDiff +
+                              taxArbitrage.totalActualTaxes +
+                              selectedNegItem.breakdown.otherExpenses.totalAdded
+                          );
+                          setEligiblePropertyValue(customAgreementValue);
+                          setNonFinancedCashExtras(extras);
+                          setLoanOpen(true);
+                        }}
+                      >
+                        Apply Lower Agreement to Loan Planner ↓
+                      </Button>
+                    </div>
                   </div>
                 )}
-              </div>
-            )}
+            </div>
           </CardContent>
         )}
       </Card>
