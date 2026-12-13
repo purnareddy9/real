@@ -28,6 +28,7 @@ import { PropertyOfferForm } from '@/components/property/PropertyOfferForm';
 import { StandaloneCalculatorView } from '@/components/calculator/StandaloneCalculatorView';
 import { SavedComparisonsView } from '@/components/saved/SavedComparisonsView';
 import { SettingsView } from '@/components/settings/SettingsView';
+import { LoanCalculatorView } from '@/components/loan/LoanCalculatorView';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/primitives';
 
@@ -496,6 +497,13 @@ export default function App() {
             onAddProperty={handleStartAddProperty}
             onOpenComparison={() => handleSelectTab('compare')}
             onEditProperty={handleStartEditProperty}
+          />
+        )}
+
+        {activeTab === 'loan' && (
+          <LoanCalculatorView
+            currency={settings.currency}
+            numberingSystem={settings.numberingSystem}
           />
         )}
 

@@ -4,6 +4,7 @@ import App from '@/App';
 import { createSampleOffers } from '@/data/defaults';
 import { compareProperties } from '@/engine/comparisonEngine';
 import { DashboardView } from '@/components/dashboard/DashboardView';
+import { LoanCalculatorView } from '@/components/loan/LoanCalculatorView';
 
 describe('UI render smoke tests', () => {
   it('renders App root without throwing', () => {
@@ -11,6 +12,7 @@ describe('UI render smoke tests', () => {
     expect(html.length).toBeGreaterThan(100);
     expect(html).toContain('Cheaper by Valuation');
     expect(html).toContain('Cheaper by Total Amount');
+    expect(html).toContain('Home Loan Calculator');
   });
 
   it('renders DashboardView without throwing', () => {
@@ -27,5 +29,14 @@ describe('UI render smoke tests', () => {
     );
     expect(html).toContain('Cheaper by Valuation');
     expect(html).toContain('Cheaper by Total Amount');
+  });
+
+  it('renders LoanCalculatorView without throwing', () => {
+    const html = renderToString(
+      <LoanCalculatorView currency="INR" numberingSystem="indian" />
+    );
+    expect(html).toContain('Home Loan Calculator');
+    expect(html).toContain('Loan Strategy Comparison');
+    expect(html).toContain('Year-wise Summary');
   });
 });
