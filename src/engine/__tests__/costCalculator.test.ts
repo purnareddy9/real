@@ -790,5 +790,29 @@ describe('calculatePropertyCost', () => {
     expect(Math.round(arbImplied.totalTaxSavedByLowerAgreement)).toBe(641944);
     expect(Math.round(arbImplied.fairPackageDeductingTaxSavings)).toBe(10558056);
     expect(Math.round(arbImplied.baseDifferenceVsBenchmark)).toBe(9395556 - 8910000);
+
+    // Scenario F: User's 6,800/SFT full rate vs 3,500/SFT lower agreement & Fair 0 / Fair 1 / Fair 2 / Fair 3 tiers
+    const arbFairTiers = calculateAgreementTaxArbitrage({
+      quotedPackagePrice: 11200000,
+      referenceBasePrice: 1350 * 6800, // ₹91,80,000
+      referenceIncludedExtras: 600000,
+      fullRateGstPercent: 5,
+      fullRateGstIncludesExtras: true,
+      fullRateRegPercent: 7.5,
+      lowerAgreementValue: 1350 * 3500, // ₹47,25,000
+      actualGstPercentOnAgreement: 5,
+      actualRegPercentOnAgreement: 7.5,
+      fullTaxBasisMode: 'benchmark_base',
+    });
+    // Full tax = 11,77,500; Lower tax = 5,90,625; Tax saved = 5,86,875
+    expect(arbFairTiers.selectedFullTaxAmount).toBe(1177500);
+    expect(arbFairTiers.totalActualTaxes).toBe(590625);
+    expect(arbFairTiers.totalTaxSavedByLowerAgreement).toBe(586875);
+    expect(arbFairTiers.fairTiers.map((t) => Math.round(t.targetPackagePrice))).toEqual([
+      11200000, // Fair 0 (0%)
+      11053281, // Fair 1 (25%)
+      10906563, // Fair 2 (50%)
+      10613125, // Fair 3 (100%)
+    ]);
   });
 });

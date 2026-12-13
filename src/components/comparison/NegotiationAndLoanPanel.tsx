@@ -68,6 +68,7 @@ export function NegotiationAndLoanPanel({
   // Custom Agreement Value & Registration-Based Negotiation Ask Solver
   const [useCustomAgreementValue, setUseCustomAgreementValue] = React.useState<boolean>(false);
   const [customAgreementValue, setCustomAgreementValue] = React.useState<number>(0);
+  const [lowerAgreementRatePerSft, setLowerAgreementRatePerSft] = React.useState<number>(0);
   const [desiredNetSavings, setDesiredNetSavings] = React.useState<number>(300000);
   const [negRegPercent, setNegRegPercent] = React.useState<number>(7.5);
   const [negRegIncluded, setNegRegIncluded] = React.useState<boolean>(false);
@@ -143,7 +144,11 @@ export function NegotiationAndLoanPanel({
       offer.pricingMode === 'all_inclusive'
         ? breakdown.impliedPackage?.impliedBasicPrice || breakdown.quotedPackagePrice
         : breakdown.basicPrice;
-    setCustomAgreementValue(roundCurrency(refAgreement));
+    const cleanAgr = roundCurrency(refAgreement);
+    setCustomAgreementValue(cleanAgr);
+    setLowerAgreementRatePerSft(
+      offer.basicInfo.flatSizeSft > 0 ? roundCurrency(cleanAgr / offer.basicInfo.flatSizeSft) : 0
+    );
   }, [selectedNegOfferId]);
 
   const selectedBenchmarkId = selectedBenchmarkItem?.offer.id;
@@ -184,6 +189,20 @@ export function NegotiationAndLoanPanel({
   }, [selectedBenchmarkId]);
 
   const arbFlatSft = selectedNegItem?.offer.basicInfo.flatSizeSft || 0;
+  const handleChangeLowerAgreementValue = (val: number) => {
+    const cleanVal = Math.max(0, val);
+    setCustomAgreementValue(cleanVal);
+    if (arbFlatSft > 0) {
+      setLowerAgreementRatePerSft(roundCurrency(cleanVal / arbFlatSft));
+    }
+  };
+  const handleChangeLowerAgreementRatePerSft = (rate: number) => {
+    const cleanRate = Math.max(0, rate);
+    setLowerAgreementRatePerSft(cleanRate);
+    if (arbFlatSft > 0) {
+      setCustomAgreementValue(roundCurrency(arbFlatSft * cleanRate));
+    }
+  };
   const handleChangeArbBaseRatePerSft = (rate: number) => {
     const cleanRate = Math.max(0, rate);
     setBuilderBaseRatePerSft(cleanRate);
@@ -589,17 +608,31 @@ export function NegotiationAndLoanPanel({
                   </div>
 
                   {useCustomAgreementValue && (
-                    <div className="space-y-1">
-                      <Label htmlFor="neg-custom-agreement" className="text-xs">
-                        Custom Agreement Value ({currency})
-                      </Label>
-                      <NumericTextInput
-                        id="neg-custom-agreement"
-                        className="min-h-9"
-                        value={customAgreementValue}
-                        onValueChange={setCustomAgreementValue}
-                      />
-                    </div>
+                    <>
+                      <div className="space-y-1">
+                        <Label htmlFor="neg-lower-agr-rate" className="text-xs">
+                          Lower Agreement Rate / SFT (e.g. 3500)
+                        </Label>
+                        <NumericTextInput
+                          id="neg-lower-agr-rate"
+                          className="min-h-9"
+                          placeholder="e.g. 3500"
+                          value={lowerAgreementRatePerSft}
+                          onValueChange={handleChangeLowerAgreementRatePerSft}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="neg-custom-agreement" className="text-xs">
+                          Lower Agreement Value ({currency})
+                        </Label>
+                        <NumericTextInput
+                          id="neg-custom-agreement"
+                          className="min-h-9"
+                          value={customAgreementValue}
+                          onValueChange={handleChangeLowerAgreementValue}
+                        />
+                      </div>
+                    </>
                   )}
 
                   <div className="space-y-1">
@@ -1093,6 +1126,68 @@ export function NegotiationAndLoanPanel({
                             Use ↑
                           </Button>
                         </div>
+                      </div>
+                    </div>
+
+                    {/* 4-Tier Tax-Savings Negotiation Ladder: Fair 0 -> Fair 3 */}
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[var(--text-primary)]">
+                          Fair Price Negotiation Tiers (Deducting Tax Savings from {fmt(basePackageQuote)})
+                        </span>
+                        <span className="text-[11px] text-[var(--text-muted)]">
+                          Tax Diff: {fmt(taxArbitrage.selectedFullTaxAmount)} − {fmt(taxArbitrage.totalActualTaxes)} ={' '}
+                          <strong className="text-[var(--status-success)]">
+                            {fmt(taxArbitrage.negotiableReductionFromTaxOnly)}
+                          </strong>
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        {taxArbitrage.fairTiers.map((tier) => (
+                          <div
+                            key={tier.tierCode}
+                            className={`rounded-lg border p-2.5 space-y-1 bg-[var(--surface-card)] ${
+                              tier.tierCode === 'fair_3'
+                                ? 'border-emerald-500/45'
+                                : tier.tierCode === 'fair_2'
+                                ? 'border-blue-500/40'
+                                : 'border-[var(--border-subtle)]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                                {tier.title}
+                              </span>
+                            </div>
+                            <div
+                              className={`text-sm font-bold tabular-nums ${
+                                tier.tierCode === 'fair_3'
+                                  ? 'text-[var(--status-success)]'
+                                  : tier.tierCode === 'fair_2'
+                                  ? 'text-[var(--brand-primary)]'
+                                  : 'text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {fmt(tier.targetPackagePrice)}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-[var(--text-muted)]">
+                              <span>
+                                {tier.taxDiscountApplied > 0
+                                  ? `−${fmt(tier.taxDiscountApplied)} tax share`
+                                  : 'No tax discount'}
+                              </span>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-6 px-2 text-[10px]"
+                                onClick={() => setCustomTargetPrice(tier.targetPackagePrice)}
+                              >
+                                Use ↑
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
 

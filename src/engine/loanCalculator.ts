@@ -306,6 +306,14 @@ export interface AgreementTaxArbitrageInput {
   customClaimedFullTaxAmount?: number;
 }
 
+export interface FairTaxTier {
+  tierCode: 'fair_0' | 'fair_1' | 'fair_2' | 'fair_3';
+  title: string;
+  sharePercentToBuyer: number;
+  taxDiscountApplied: number;
+  targetPackagePrice: number;
+}
+
 export interface AgreementTaxArbitrageResult {
   impliedNetBaseAfterAmenitiesAndTax: number;
   fullRateGstAmount: number;
@@ -328,6 +336,7 @@ export interface AgreementTaxArbitrageResult {
   excessPocketedBySeller: number;
   negotiableReductionFromTaxOnly: number;
   negotiableReductionTotal: number;
+  fairTiers: FairTaxTier[];
 }
 
 export function calculateAgreementTaxArbitrage(
@@ -428,6 +437,26 @@ export function calculateAgreementTaxArbitrage(
     roundCurrency(pkg - negotiableReductionTotal * 0.5)
   );
 
+  const fairTiers: FairTaxTier[] = (
+    [
+      ['fair_0', 'Fair 0 (As Quoted · 0%)', 0],
+      ['fair_1', 'Fair 1 (25% Tax Split)', 25],
+      ['fair_2', 'Fair 2 (50/50 Tax Split)', 50],
+      ['fair_3', 'Fair 3 (100% Tax Benefit)', 100],
+    ] as const
+  ).map(([tierCode, title, sharePercentToBuyer]) => {
+    const taxDiscountApplied = roundCurrency(
+      negotiableReductionFromTaxOnly * (sharePercentToBuyer / 100)
+    );
+    return {
+      tierCode,
+      title,
+      sharePercentToBuyer,
+      taxDiscountApplied,
+      targetPackagePrice: Math.max(0, roundCurrency(pkg - taxDiscountApplied)),
+    };
+  });
+
   return {
     impliedNetBaseAfterAmenitiesAndTax,
     fullRateGstAmount,
@@ -450,5 +479,6 @@ export function calculateAgreementTaxArbitrage(
     excessPocketedBySeller,
     negotiableReductionFromTaxOnly,
     negotiableReductionTotal,
+    fairTiers,
   };
 }
