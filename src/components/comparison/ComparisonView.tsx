@@ -436,13 +436,13 @@ export function ComparisonView({
         </div>
       ) : (
         analysis.canRecommendBestValue &&
-        analysis.valuationInsights.length > 0 && (
+        (analysis.valuationInsights?.length ?? 0) > 0 && (
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 space-y-1.5">
             <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
               Valuation (/SFT) vs Total Cost Breakdown
             </div>
             <div className="space-y-1 text-xs text-[var(--text-primary)]">
-              {analysis.valuationInsights.map((insight, i) => (
+              {(analysis.valuationInsights ?? []).map((insight, i) => (
                 <div key={i} className="flex items-start gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[var(--brand-primary)]" aria-hidden="true" />
                   <span>{insight}</span>
@@ -1116,7 +1116,7 @@ export function ComparisonView({
       />
 
       {/* General Insights */}
-      {analysis.insights.length > 0 && (
+      {(analysis.insights?.length ?? 0) > 0 && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Overall Savings Notes</CardTitle>

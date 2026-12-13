@@ -338,7 +338,7 @@ export function DashboardView({
                   Why this wins on unit valuation (independent of flat size):
                 </p>
                 <ul className="space-y-1.5 text-sm text-[var(--text-primary)]">
-                  {analysis.valuationInsights.map((insight, idx) => (
+                  {(analysis.valuationInsights ?? []).map((insight, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <CheckCircle2
                         className="h-4 w-4 shrink-0 mt-0.5 text-[var(--brand-primary)]"
@@ -379,7 +379,7 @@ export function DashboardView({
                   Why this wins on total cash &amp; loan outlay:
                 </p>
                 <ul className="space-y-1.5 text-sm text-[var(--text-primary)]">
-                  {analysis.bestValueReasons.map((reason, idx) => (
+                  {(analysis.bestValueReasons ?? []).map((reason, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <CheckCircle2
                         className="h-4 w-4 shrink-0 mt-0.5 text-[var(--status-success)]"
@@ -402,7 +402,7 @@ export function DashboardView({
             </CardHeader>
             <CardContent className="pt-1">
               <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-[var(--text-secondary)]">
-                {analysis.insights.map((insight, idx) => (
+                {(analysis.insights ?? []).map((insight, idx) => (
                   <li
                     key={idx}
                     className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2 text-[var(--text-primary)]"
