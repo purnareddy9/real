@@ -1037,12 +1037,14 @@ describe('calculatePropertyCost', () => {
     expect(sheet.totalAfterC).toBe(sheet.totalBeforeHandover + 203000);
     expect(sheet.grandTotalRow.label).toBe('Grand Total (A + B + C + D)');
     expect(sheet.grandTotal).toBe(updatedBd.totalEstimatedPurchaseCost);
-    // Default 20% Down Payment & 80% Remaining on Grand Total
-    expect(sheet.downPaymentAmount).toBe(Math.round(updatedBd.totalEstimatedPurchaseCost * 0.2 * 100) / 100);
+    // Default 20% Down Payment on Basic Cost (A) + Unfinanced Taxes/Reg/C/D -> Total Cash Needed
+    expect(sheet.downPaymentAmount).toBe(Math.round(sheet.subtotalA * 0.2 * 100) / 100);
     expect(sheet.remainingAmount).toBe(
-      Math.round((updatedBd.totalEstimatedPurchaseCost - sheet.downPaymentAmount) * 100) / 100
+      Math.round((sheet.subtotalA - sheet.downPaymentAmount) * 100) / 100
     );
-    expect(sheet.downPaymentRows.length).toBeGreaterThanOrEqual(3);
+    const totalCashRow = sheet.downPaymentRows.find((r) => r.key === 'dp-total-cash');
+    expect(totalCashRow).toBeDefined();
+    expect(sheet.downPaymentRows.length).toBeGreaterThanOrEqual(4);
   });
 
   it('calculates custom SFT base + amenities + floor rise + facing for work-order / lower agreement tax', () => {

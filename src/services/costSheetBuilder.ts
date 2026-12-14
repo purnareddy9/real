@@ -37,7 +37,7 @@ export interface CostSheetRow {
   isGrandTotal?: boolean;
 }
 
-export type DownPaymentBasis = 'grand_total' | 'total_a_b_c' | 'total_a_b' | 'basic_a';
+export type DownPaymentBasis = 'basic_a' | 'basic_a_gst' | 'total_a_b' | 'total_a_b_c' | 'grand_total';
 
 export interface CostSheetOptions {
   includeRegistrationInSheet?: boolean;
@@ -530,10 +530,13 @@ export function buildCostSheetData(
   // Down Payment (default 20%) & Remaining Balance
   const showDownPayment = options.showDownPaymentInSheet ?? true;
   const dpPct = Math.min(100, Math.max(0, options.downPaymentPercent ?? 20));
-  const dpBasis: DownPaymentBasis = options.downPaymentBasis ?? 'grand_total';
+  const dpBasis: DownPaymentBasis = options.downPaymentBasis ?? 'basic_a';
+  const countedGstForLoan = breakdown.gst.includedInPackage ? 0 : breakdown.gst.amount;
   const dpBasisAmount =
     dpBasis === 'basic_a'
       ? subtotalA
+      : dpBasis === 'basic_a_gst'
+      ? roundCurrency(subtotalA + countedGstForLoan)
       : dpBasis === 'total_a_b'
       ? totalBeforeHandover
       : dpBasis === 'total_a_b_c'
@@ -542,6 +545,8 @@ export function buildCostSheetData(
   const dpBasisLabel =
     dpBasis === 'basic_a'
       ? 'Basic Cost (A)'
+      : dpBasis === 'basic_a_gst'
+      ? 'Basic Cost (A) + GST'
       : dpBasis === 'total_a_b'
       ? 'Total (A + B)'
       : dpBasis === 'total_a_b_c'
@@ -549,40 +554,50 @@ export function buildCostSheetData(
       : 'Grand Total';
 
   const downPaymentAmount = roundCurrency(dpBasisAmount * (dpPct / 100));
-  const remainingAmount = roundCurrency(dpBasisAmount - downPaymentAmount);
+  const remainingAmount = roundCurrency(dpBasisAmount - downPaymentAmount); // Loanable / Bank Loan amount
   const remainingPct = roundCurrency(100 - dpPct);
   const extraNonFinancedAmount = roundCurrency(Math.max(0, grandTotal - dpBasisAmount));
+  const totalCashRequiredWithExtras = roundCurrency(downPaymentAmount + extraNonFinancedAmount);
+
+  const nonLoanableDesc =
+    dpBasis === 'basic_a'
+      ? 'Registration, Taxes (B) & Sec C + D (Not Funded by Bank Loan)'
+      : dpBasis === 'basic_a_gst'
+      ? 'Registration, Stamp Duty & Sec C + D (Not Funded by Bank Loan)'
+      : `Charges Outside ${dpBasisLabel}`;
 
   const downPaymentRows: CostSheetRow[] = [];
   if (showDownPayment && dpPct > 0 && grandTotal > 0) {
     downPaymentRows.push({
       key: 'dp-banner',
-      label: `Payment Split (${dpPct}% Down Payment on ${dpBasisLabel})`,
+      label: `Home Loan & Total Buyer Cash Needed (${dpPct}% Down Payment on ${dpBasisLabel})`,
       valueText: '',
       isSectionBanner: true,
     });
     downPaymentRows.push({
       key: 'dp-amount',
-      label: `Down Payment (${dpPct}% of ${dpBasisLabel})`,
+      label: `${dpPct}% Down Payment (on ${dpBasisLabel})`,
       valueText: fmt(downPaymentAmount),
-    });
-    downPaymentRows.push({
-      key: 'dp-remaining',
-      label:
-        dpBasis === 'grand_total'
-          ? `Remaining Amount (${remainingPct}%)`
-          : `Remaining Balance on ${dpBasisLabel} (${remainingPct}%)`,
-      valueText: fmt(remainingAmount),
-      isSubtotal: true,
     });
     if (extraNonFinancedAmount > 0) {
       downPaymentRows.push({
         key: 'dp-extra-cash',
-        label: `Additional Cash Needed Beyond ${dpBasisLabel}`,
+        label: nonLoanableDesc,
         valueText: fmt(extraNonFinancedAmount),
-        isSubtleNote: true,
+      });
+      downPaymentRows.push({
+        key: 'dp-total-cash',
+        label: 'Total Additional / Own Cash Needed (Down Payment + Unfinanced Charges)',
+        valueText: fmt(totalCashRequiredWithExtras),
+        isHighlightTotal: true,
       });
     }
+    downPaymentRows.push({
+      key: 'dp-remaining',
+      label: `Remaining Amount — Est. Bank Loan (${remainingPct}% of ${dpBasisLabel})`,
+      valueText: fmt(remainingAmount),
+      isSubtotal: true,
+    });
   }
 
   const pleaseNoteLines: string[] = ['*1 Square meter = 10.76 sft'];

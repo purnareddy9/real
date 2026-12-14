@@ -415,7 +415,10 @@ export function exportOfferCostSheetToPdf(sheet: CostSheetData, filenameTitle?: 
       didParseCell: (data) => {
         const dpRow = sheet.downPaymentRows[data.row.index];
         if (!dpRow) return;
-        if (dpRow.isSubtotal) {
+        if (dpRow.isHighlightTotal) {
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fillColor = [239, 246, 255];
+        } else if (dpRow.isSubtotal) {
           data.cell.styles.fontStyle = 'bold';
           data.cell.styles.fillColor = [248, 250, 252];
         } else if (dpRow.isSubtleNote) {

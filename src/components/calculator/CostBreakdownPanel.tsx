@@ -28,7 +28,7 @@ export function CostBreakdownPanel({
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
   const imp = breakdown.impliedPackage;
   const [downPaymentPct, setDownPaymentPct] = React.useState<number>(20);
-  const [dpBasis, setDpBasis] = React.useState<'grand_total' | 'basic_a'>('grand_total');
+  const [dpBasis, setDpBasis] = React.useState<'basic_a' | 'basic_a_gst' | 'grand_total'>('basic_a');
 
   const safeDpPct = Math.min(100, Math.max(0, downPaymentPct));
   const basicA = roundCurrency(
@@ -38,10 +38,19 @@ export function CostBreakdownPanel({
       breakdown.amenities.totalAdded +
       breakdown.parking.totalAdded
   );
+  const countedGstForLoan = breakdown.gst.includedInPackage ? 0 : breakdown.gst.amount;
   const dpTargetAmount =
-    dpBasis === 'basic_a' ? basicA : breakdown.totalEstimatedPurchaseCost;
+    dpBasis === 'basic_a'
+      ? basicA
+      : dpBasis === 'basic_a_gst'
+      ? roundCurrency(basicA + countedGstForLoan)
+      : breakdown.totalEstimatedPurchaseCost;
   const downPaymentAmount = roundCurrency(dpTargetAmount * (safeDpPct / 100));
-  const remainingAmount = roundCurrency(dpTargetAmount - downPaymentAmount);
+  const bankLoanAmount = roundCurrency(dpTargetAmount - downPaymentAmount);
+  const nonLoanableExtras = roundCurrency(
+    Math.max(0, breakdown.totalEstimatedPurchaseCost - dpTargetAmount)
+  );
+  const totalCashRequired = roundCurrency(downPaymentAmount + nonLoanableExtras);
 
   const summaryRows = [
     {
@@ -223,13 +232,13 @@ export function CostBreakdownPanel({
         </CardContent>
       </Card>
 
-      {/* Down Payment & Remaining Balance Split */}
+      {/* Down Payment, Bank Loan & Total Cash Needed */}
       {breakdown.totalEstimatedPurchaseCost > 0 && (
         <Card>
           <CardContent className="p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                Down Payment &amp; Remaining Amount
+                Loan &amp; Total Cash Needed ({safeDpPct}% Down)
               </span>
               <div className="flex items-center gap-1.5">
                 <Label htmlFor="bd-dp-pct" className="text-[11px] text-[var(--text-secondary)]">
@@ -243,20 +252,23 @@ export function CostBreakdownPanel({
                   onValueChange={setDownPaymentPct}
                 />
                 <Select
-                  aria-label="Down payment basis"
+                  aria-label="Loanable basis"
                   className="min-h-7 py-0.5 text-xs"
                   value={dpBasis}
-                  onChange={(e) => setDpBasis(e.target.value as 'grand_total' | 'basic_a')}
+                  onChange={(e) =>
+                    setDpBasis(e.target.value as 'basic_a' | 'basic_a_gst' | 'grand_total')
+                  }
                 >
+                  <option value="basic_a">Loan on Basic (A)</option>
+                  <option value="basic_a_gst">Loan on A + GST</option>
                   <option value="grand_total">of Grand Total</option>
-                  <option value="basic_a">of Basic Cost (A)</option>
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3 text-xs pt-1">
+            <div className="grid grid-cols-2 gap-2.5 text-xs pt-1">
               <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-2.5">
                 <span className="block text-[var(--text-secondary)]">
-                  Down Payment ({safeDpPct}%)
+                  {safeDpPct}% Down Payment
                 </span>
                 <span className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
                   {fmt(downPaymentAmount)}
@@ -264,12 +276,32 @@ export function CostBreakdownPanel({
               </div>
               <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-2.5">
                 <span className="block text-[var(--text-secondary)]">
-                  Remaining ({roundCurrency(100 - safeDpPct)}%)
+                  Est. Bank Loan ({roundCurrency(100 - safeDpPct)}%)
                 </span>
                 <span className="text-sm font-bold tabular-nums text-[var(--brand-primary)]">
-                  {fmt(remainingAmount)}
+                  {fmt(bankLoanAmount)}
                 </span>
               </div>
+              {nonLoanableExtras > 0 && (
+                <>
+                  <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-2.5">
+                    <span className="block text-[var(--text-secondary)]">
+                      Unfinanced Reg, Taxes &amp; C+D
+                    </span>
+                    <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                      +{fmt(nonLoanableExtras)}
+                    </span>
+                  </div>
+                  <div className="rounded-lg bg-amber-50/75 dark:bg-amber-950/30 border border-amber-500/35 p-2.5">
+                    <span className="block font-medium text-amber-900 dark:text-amber-200">
+                      Total Cash You Need
+                    </span>
+                    <span className="text-sm font-bold tabular-nums text-amber-950 dark:text-amber-100">
+                      {fmt(totalCashRequired)}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
           </CardContent>
         </Card>
