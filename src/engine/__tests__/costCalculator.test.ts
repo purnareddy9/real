@@ -1034,4 +1034,51 @@ describe('calculatePropertyCost', () => {
     );
     expect(sheet.grandTotal).toBe(updatedBd.totalEstimatedPurchaseCost);
   });
+
+  it('calculates custom SFT base + amenities + floor rise + facing for work-order / lower agreement tax', () => {
+    const offer = createEmptyPropertyOffer('Work Order Split');
+    offer.basicInfo.flatSizeSft = 1350;
+    offer.basicPrice = { pricePerSft: 6700, totalBasicPrice: 9045000, lastEditedField: 'per_sft' };
+    offer.amenitiesAndParking.amenities = { inclusion: 'additional', amount: 600000 };
+    offer.floorRise = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'total_per_sft',
+      startingFloor: 5,
+      selectedFloor: 6,
+      rate: 50, // 67,500
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    offer.facingCharges = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'per_sft',
+      rate: 100, // 1,35,000
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+
+    // Custom agreement rate ₹3,200/SFT -> 43,20,000 + 6,00,000 + 67,500 + 1,35,000 = 51,22,500
+    offer.gst.calculationMethod = 'percentage_custom';
+    offer.gst.customRatePerSft = 3200;
+    offer.gst.customIncludeExtras = true;
+    offer.gst.percentage = 5;
+
+    offer.registration.calculationMethod = 'percentage_custom';
+    offer.registration.customRatePerSft = 3200;
+    offer.registration.customIncludeExtras = true;
+    offer.registration.registrationPercentage = 7.5;
+
+    const bd = calculatePropertyCost(offer);
+    expect(bd.gst.taxableBase).toBe(5122500);
+    expect(bd.gst.amount).toBe(256125); // 5% of 51,22,500
+    expect(bd.registration.taxableBase).toBe(5122500);
+    expect(bd.registration.registrationFee).toBe(384187.5); // 7.5% of 51,22,500
+
+    const sheet = buildCostSheetData(offer, bd, 'INR', 'indian');
+    expect(sheet.subtotalA).toBe(9847500);
+    expect(sheet.subtotalB).toBe(640312.5);
+    expect(sheet.termsLines.some((l) => l.includes('Agreement / Work Order Split'))).toBe(true);
+  });
 });

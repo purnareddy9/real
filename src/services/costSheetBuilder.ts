@@ -459,6 +459,28 @@ export function buildCostSheetData(
     termsLines.push(`*${offer.basicInfo.notes.trim()}`);
   }
 
+  // Work Order / Lower Registered Agreement Value note if taxes use a lower base than subtotal A
+  const lowerAgrBase =
+    (offer.registration.applicable &&
+      breakdown.registration.taxableBase > 0 &&
+      breakdown.registration.taxableBase < subtotalA &&
+      breakdown.registration.taxableBase) ||
+    (offer.gst.applicable &&
+      breakdown.gst.taxableBase > 0 &&
+      breakdown.gst.taxableBase < subtotalA &&
+      breakdown.gst.taxableBase) ||
+    0;
+  if (lowerAgrBase > 0 && offer.pricingMode === 'itemized') {
+    const workOrderDiff = roundCurrency(subtotalA - lowerAgrBase);
+    termsLines.push(
+      `*Agreement / Work Order Split: Registered agreement / taxable value is ${fmt(
+        lowerAgrBase
+      )} vs total consideration ${fmt(subtotalA)} (balance ${fmt(
+        workOrderDiff
+      )} as work order / separate agreement). Home loan LTV generally applies only to the registered value.`
+    );
+  }
+
   // Note excluded inactive handover expenses if user left any as notes
   const inactiveExpenses = offer.additionalExpenses.filter((e) => !e.applicable && e.amount > 0);
   inactiveExpenses.forEach((exp) => {

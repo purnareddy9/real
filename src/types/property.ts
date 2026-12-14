@@ -130,6 +130,8 @@ export interface GstConfig {
   includedInQuotedPrice: boolean;
   calculationMethod: GstCalculationMethod;
   percentage: number;
+  customRatePerSft?: number;
+  customIncludeExtras?: boolean;
   customTaxableAmount: number;
   manualAmount: number;
 }
@@ -139,6 +141,8 @@ export interface RegistrationConfig {
   includedInQuotedPrice: boolean;
   calculationMethod: RegistrationCalculationMethod;
   registrationPercentage: number;
+  customRatePerSft?: number;
+  customIncludeExtras?: boolean;
   customTaxableAmount: number;
   manualRegistrationAmount: number;
   stampDutyUsePercentage: boolean;

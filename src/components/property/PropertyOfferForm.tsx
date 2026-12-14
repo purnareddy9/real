@@ -1632,26 +1632,73 @@ export function PropertyOfferForm({
                                 <option value="percentage_basic_amenities_parking">
                                   Base + Amenities + Parking
                                 </option>
-                                <option value="percentage_custom">Custom Base Amount</option>
+                                <option value="percentage_custom">Custom Base Price (/SFT)</option>
                                 <option value="manual">Manual GST Amount</option>
                               </Select>
                             </div>
                           </div>
                           {gstMethod === 'percentage_custom' && (
                             <div className="space-y-1">
-                              <Label htmlFor="simp-gst-custom" className="text-xs">Custom GST Base ({currency})</Label>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <Label htmlFor="simp-gst-custom-rate" className="text-xs">
+                                  Custom Base Rate / SFT ({currency})
+                                </Label>
+                                {regApplicable && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setValue('registration.calculationMethod', 'percentage_custom', {
+                                        shouldDirty: true,
+                                      });
+                                      setValue(
+                                        'registration.customRatePerSft',
+                                        Number(watchedValues?.gst?.customRatePerSft ?? 0),
+                                        { shouldDirty: true }
+                                      );
+                                      setValue('registration.customIncludeExtras', true, {
+                                        shouldDirty: true,
+                                      });
+                                    }}
+                                    className="text-[11px] font-medium text-[var(--brand-primary)] hover:underline cursor-pointer"
+                                  >
+                                    Apply same /SFT to Reg
+                                  </button>
+                                )}
+                              </div>
                               <Controller
                                 control={control}
-                                name="gst.customTaxableAmount"
+                                name="gst.customRatePerSft"
                                 render={({ field }) => (
                                   <NumericTextInput
-                                    id="simp-gst-custom"
+                                    id="simp-gst-custom-rate"
+                                    placeholder="e.g. 3200"
                                     className="min-h-9"
-                                    value={field.value}
-                                    onValueChange={field.onChange}
+                                    value={field.value ?? 0}
+                                    onValueChange={(val) => {
+                                      field.onChange(val);
+                                      setValue('gst.customIncludeExtras', true, {
+                                        shouldDirty: true,
+                                      });
+                                      if (val > 0) {
+                                        setValue('gst.customTaxableAmount', 0, {
+                                          shouldDirty: true,
+                                        });
+                                      }
+                                    }}
                                   />
                                 )}
                               />
+                              <p className="text-[11px] text-[var(--text-secondary)]">
+                                {(watchedValues?.gst?.customRatePerSft ?? 0) > 0
+                                  ? `(${watchedValues?.gst?.customRatePerSft} × ${
+                                      watchedValues?.basicInfo?.flatSizeSft ?? 0
+                                    } SFT) + Amenities + Floor & Facing`
+                                  : (watchedValues?.gst?.customTaxableAmount ?? 0) > 0
+                                  ? `Using lump-sum ${fmt(
+                                      watchedValues?.gst?.customTaxableAmount ?? 0
+                                    )} (enter /SFT above to switch)`
+                                  : 'Calculates: (Custom /SFT × Flat SFT) + Amenities + Floor Rise + Facing'}
+                              </p>
                             </div>
                           )}
                           <p className="text-[11px] text-[var(--text-secondary)]">
@@ -1718,26 +1765,50 @@ export function PropertyOfferForm({
                                   Base + Amenities + Floor &amp; Facing
                                 </option>
                                 <option value="percentage_agreement">Agreement Value (incl. Parking)</option>
-                                <option value="percentage_custom">Custom Base Amount</option>
+                                <option value="percentage_custom">Custom Base Price (/SFT)</option>
                                 <option value="manual">Manual Reg Amount</option>
                               </Select>
                             </div>
                           </div>
                           {regMethod === 'percentage_custom' && (
                             <div className="space-y-1">
-                              <Label htmlFor="simp-reg-custom" className="text-xs">Custom Reg Base ({currency})</Label>
+                              <Label htmlFor="simp-reg-custom-rate" className="text-xs">
+                                Custom Base Rate / SFT ({currency})
+                              </Label>
                               <Controller
                                 control={control}
-                                name="registration.customTaxableAmount"
+                                name="registration.customRatePerSft"
                                 render={({ field }) => (
                                   <NumericTextInput
-                                    id="simp-reg-custom"
+                                    id="simp-reg-custom-rate"
+                                    placeholder="e.g. 3200"
                                     className="min-h-9"
-                                    value={field.value}
-                                    onValueChange={field.onChange}
+                                    value={field.value ?? 0}
+                                    onValueChange={(val) => {
+                                      field.onChange(val);
+                                      setValue('registration.customIncludeExtras', true, {
+                                        shouldDirty: true,
+                                      });
+                                      if (val > 0) {
+                                        setValue('registration.customTaxableAmount', 0, {
+                                          shouldDirty: true,
+                                        });
+                                      }
+                                    }}
                                   />
                                 )}
                               />
+                              <p className="text-[11px] text-[var(--text-secondary)]">
+                                {(watchedValues?.registration?.customRatePerSft ?? 0) > 0
+                                  ? `(${watchedValues?.registration?.customRatePerSft} × ${
+                                      watchedValues?.basicInfo?.flatSizeSft ?? 0
+                                    } SFT) + Amenities + Floor & Facing`
+                                  : (watchedValues?.registration?.customTaxableAmount ?? 0) > 0
+                                  ? `Using lump-sum ${fmt(
+                                      watchedValues?.registration?.customTaxableAmount ?? 0
+                                    )} (enter /SFT above to switch)`
+                                  : 'Calculates: (Custom /SFT × Flat SFT) + Amenities + Floor Rise + Facing'}
+                              </p>
                             </div>
                           )}
                           <p className="text-[11px] text-[var(--text-secondary)]">
@@ -1820,7 +1891,7 @@ export function PropertyOfferForm({
                               Base Price + Amenities + Floor Rise &amp; Facing
                             </option>
                             <option value="percentage_basic_amenities_parking">Base + Amenities + Parking</option>
-                            <option value="percentage_custom">Custom Base</option>
+                            <option value="percentage_custom">Custom Base Price (/SFT)</option>
                             <option value="manual">Manual Amount</option>
                           </Select>
                         </div>
@@ -1843,18 +1914,32 @@ export function PropertyOfferForm({
                             </div>
                             {gstMethod === 'percentage_custom' ? (
                               <div className="space-y-1">
-                                <Label htmlFor="gst-custom-base">Custom Base</Label>
+                                <Label htmlFor="gst-custom-rate">Custom Base Rate / SFT</Label>
                                 <Controller
                                   control={control}
-                                  name="gst.customTaxableAmount"
+                                  name="gst.customRatePerSft"
                                   render={({ field }) => (
                                     <NumericTextInput
-                                      id="gst-custom-base"
-                                      value={field.value}
-                                      onValueChange={field.onChange}
+                                      id="gst-custom-rate"
+                                      placeholder="e.g. 3200"
+                                      value={field.value ?? 0}
+                                      onValueChange={(val) => {
+                                        field.onChange(val);
+                                        setValue('gst.customIncludeExtras', true, {
+                                          shouldDirty: true,
+                                        });
+                                        if (val > 0) {
+                                          setValue('gst.customTaxableAmount', 0, {
+                                            shouldDirty: true,
+                                          });
+                                        }
+                                      }}
                                     />
                                   )}
                                 />
+                                <p className="text-[11px] text-[var(--text-secondary)]">
+                                  Base: {fmt(liveBreakdown.gst.taxableBase)}
+                                </p>
                               </div>
                             ) : (
                               <div className="space-y-1">
@@ -1922,7 +2007,7 @@ export function PropertyOfferForm({
                                 Base Price + Amenities + Floor Rise &amp; Facing
                               </option>
                               <option value="percentage_agreement">Agreement Value</option>
-                              <option value="percentage_custom">Custom Base</option>
+                              <option value="percentage_custom">Custom Base Price (/SFT)</option>
                               <option value="manual">Manual Amount</option>
                             </Select>
                           </div>
@@ -1945,18 +2030,32 @@ export function PropertyOfferForm({
                               </div>
                               {regMethod === 'percentage_custom' ? (
                                 <div className="space-y-1">
-                                  <Label htmlFor="reg-custom-base">Custom Base</Label>
+                                  <Label htmlFor="reg-custom-rate">Custom Base Rate / SFT</Label>
                                   <Controller
                                     control={control}
-                                    name="registration.customTaxableAmount"
+                                    name="registration.customRatePerSft"
                                     render={({ field }) => (
                                       <NumericTextInput
-                                        id="reg-custom-base"
-                                        value={field.value}
-                                        onValueChange={field.onChange}
+                                        id="reg-custom-rate"
+                                        placeholder="e.g. 3200"
+                                        value={field.value ?? 0}
+                                        onValueChange={(val) => {
+                                          field.onChange(val);
+                                          setValue('registration.customIncludeExtras', true, {
+                                            shouldDirty: true,
+                                          });
+                                          if (val > 0) {
+                                            setValue('registration.customTaxableAmount', 0, {
+                                              shouldDirty: true,
+                                            });
+                                          }
+                                        }}
                                       />
                                     )}
                                   />
+                                  <p className="text-[11px] text-[var(--text-secondary)]">
+                                    Base: {fmt(liveBreakdown.registration.taxableBase)}
+                                  </p>
                                 </div>
                               ) : (
                                 <div className="space-y-1">

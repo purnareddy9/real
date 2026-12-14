@@ -473,6 +473,8 @@ export function exportAddedOffersToCsv(offers: PropertyOffer[]): string {
       incl: offer.gst.includedInQuotedPrice ? 1 : 0,
       method: offer.gst.calculationMethod,
       pct: offer.gst.percentage,
+      crate: offer.gst.customRatePerSft ?? 0,
+      cextras: offer.gst.customIncludeExtras === false ? 0 : 1,
       custom: offer.gst.customTaxableAmount,
       manual: offer.gst.manualAmount,
     });
@@ -482,6 +484,8 @@ export function exportAddedOffersToCsv(offers: PropertyOffer[]): string {
       incl: offer.registration.includedInQuotedPrice ? 1 : 0,
       method: offer.registration.calculationMethod,
       pct: offer.registration.registrationPercentage,
+      crate: offer.registration.customRatePerSft ?? 0,
+      cextras: offer.registration.customIncludeExtras === false ? 0 : 1,
       custom: offer.registration.customTaxableAmount,
       manual: offer.registration.manualRegistrationAmount,
     });
@@ -1206,6 +1210,8 @@ export function importPropertyOffersFromCsv(csvText: string): CsvImportResult {
           offer.gst.calculationMethod = g.method as GstCalculationMethod;
         }
         offer.gst.percentage = Number(g.pct) || 0;
+        offer.gst.customRatePerSft = Number(g.crate) || 0;
+        offer.gst.customIncludeExtras = g.cextras !== '0';
         offer.gst.customTaxableAmount = Number(g.custom) || 0;
         offer.gst.manualAmount = Number(g.manual) || 0;
       }
@@ -1226,6 +1232,8 @@ export function importPropertyOffersFromCsv(csvText: string): CsvImportResult {
           offer.registration.calculationMethod = r.method as RegistrationCalculationMethod;
         }
         offer.registration.registrationPercentage = Number(r.pct) || 0;
+        offer.registration.customRatePerSft = Number(r.crate) || 0;
+        offer.registration.customIncludeExtras = r.cextras !== '0';
         offer.registration.customTaxableAmount = Number(r.custom) || 0;
         offer.registration.manualRegistrationAmount = Number(r.manual) || 0;
       }

@@ -587,7 +587,9 @@ export function calculatePropertyCost(
 
   const resolveForwardTaxBase = (
     method: GstCalculationMethod | RegistrationCalculationMethod,
-    customAmount: number
+    customAmount: number,
+    customRatePerSft?: number,
+    customIncludeExtras?: boolean
   ): { taxableBase: number; label: string } => {
     switch (method) {
       case 'percentage_basic':
@@ -611,11 +613,28 @@ export function calculatePropertyCost(
         };
       case 'percentage_agreement':
         return { taxableBase: agreementValue, label: 'Agreement Value' };
-      case 'percentage_custom':
+      case 'percentage_custom': {
+        const customRate = Math.max(0, sanitizeNumber(customRatePerSft));
+        if (customRate > 0) {
+          const customBaseFromRate = roundCurrency(customRate * Math.max(0, flatSizeSft));
+          const extrasAdded =
+            customIncludeExtras === false
+              ? 0
+              : roundCurrency(amenitiesTotalAdded + floorRiseAmount + facingAmount);
+          const totalCustom = roundCurrency(customBaseFromRate + extrasAdded);
+          return {
+            taxableBase: totalCustom,
+            label:
+              extrasAdded > 0
+                ? `Custom ${customRate}/SFT + Amenities + Floor & Facing`
+                : `Custom ${customRate}/SFT × ${flatSizeSft} SFT`,
+          };
+        }
         return {
           taxableBase: Math.max(0, roundCurrency(sanitizeNumber(customAmount))),
           label: 'Custom Base',
         };
+      }
       case 'manual':
         return {
           taxableBase: Math.max(0, roundCurrency(sanitizeNumber(customAmount))) || agreementValue,
@@ -635,8 +654,18 @@ export function calculatePropertyCost(
 
     const effectiveGstMethod = gst.calculationMethod ?? 'percentage_basic_amenities';
     const effectiveRegMethod = reg.calculationMethod ?? 'percentage_basic_amenities';
-    const resolvedGst = resolveForwardTaxBase(effectiveGstMethod, gst.customTaxableAmount);
-    const resolvedReg = resolveForwardTaxBase(effectiveRegMethod, reg.customTaxableAmount);
+    const resolvedGst = resolveForwardTaxBase(
+      effectiveGstMethod,
+      gst.customTaxableAmount,
+      gst.customRatePerSft,
+      gst.customIncludeExtras
+    );
+    const resolvedReg = resolveForwardTaxBase(
+      effectiveRegMethod,
+      reg.customTaxableAmount,
+      reg.customRatePerSft,
+      reg.customIncludeExtras
+    );
 
     gstTaxableBase = effectiveGstMethod === 'manual' ? 0 : resolvedGst.taxableBase;
     regTaxableBase = resolvedReg.taxableBase;
@@ -789,7 +818,12 @@ export function calculatePropertyCost(
         gstAmount = Math.max(0, roundCurrency(sanitizeNumber(gst.manualAmount)));
         gstExplanation = 'Manual GST amount';
       } else {
-        const resolvedGst = resolveForwardTaxBase(gst.calculationMethod, gst.customTaxableAmount);
+        const resolvedGst = resolveForwardTaxBase(
+          gst.calculationMethod,
+          gst.customTaxableAmount,
+          gst.customRatePerSft,
+          gst.customIncludeExtras
+        );
         gstTaxableBase = resolvedGst.taxableBase;
         gstIsEstimated = true;
         gstExplanation = `${pct}% of (${resolvedGst.label} = ${gstTaxableBase})`;
@@ -851,7 +885,12 @@ export function calculatePropertyCost(
 
     if (reg.applicable) {
       const regPct = Math.max(0, sanitizeNumber(reg.registrationPercentage));
-      const resolvedReg = resolveForwardTaxBase(reg.calculationMethod, reg.customTaxableAmount);
+      const resolvedReg = resolveForwardTaxBase(
+        reg.calculationMethod,
+        reg.customTaxableAmount,
+        reg.customRatePerSft,
+        reg.customIncludeExtras
+      );
       regTaxableBase = resolvedReg.taxableBase;
 
       if (reg.calculationMethod === 'manual') {
@@ -1203,9 +1242,18 @@ export function calculatePropertyCost(
           gstFixedInPkg =
             pct * (frFixedInPkg + facFixedInPkg + includedAmenitiesRefValue + includedParkingRefValue);
           break;
-        case 'percentage_custom':
-          gstFixedInPkg = pct * Math.max(0, sanitizeNumber(gst.customTaxableAmount));
+        case 'percentage_custom': {
+          const customGstRate = Math.max(0, sanitizeNumber(gst.customRatePerSft));
+          const customGstBase =
+            customGstRate > 0
+              ? roundCurrency(customGstRate * Math.max(0, flatSizeSft)) +
+                (gst.customIncludeExtras === false
+                  ? 0
+                  : frFixedInPkg + facFixedInPkg + includedAmenitiesRefValue)
+              : Math.max(0, sanitizeNumber(gst.customTaxableAmount));
+          gstFixedInPkg = pct * customGstBase;
           break;
+        }
         case 'manual':
           gstFixedInPkg = Math.max(0, sanitizeNumber(gst.manualAmount));
           break;
@@ -1244,10 +1292,18 @@ export function calculatePropertyCost(
           regBaseA = 1 + frPctOnB + facPctOnB;
           regBaseC = frFixedInPkg + facFixedInPkg + includedAmenitiesRefValue + includedParkingRefValue;
           break;
-        case 'percentage_custom':
+        case 'percentage_custom': {
+          const customRegRate = Math.max(0, sanitizeNumber(reg.customRatePerSft));
           regBaseA = 0;
-          regBaseC = Math.max(0, sanitizeNumber(reg.customTaxableAmount));
+          regBaseC =
+            customRegRate > 0
+              ? roundCurrency(customRegRate * Math.max(0, flatSizeSft)) +
+                (reg.customIncludeExtras === false
+                  ? 0
+                  : frFixedInPkg + facFixedInPkg + includedAmenitiesRefValue)
+              : Math.max(0, sanitizeNumber(reg.customTaxableAmount));
           break;
+        }
         case 'manual':
           if (sanitizeNumber(reg.customTaxableAmount) > 0) {
             regBaseA = 0;
