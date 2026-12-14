@@ -39,6 +39,7 @@ export type GstCalculationMethod =
 
 export type RegistrationCalculationMethod =
   | 'percentage_basic'
+  | 'percentage_basic_amenities'
   | 'percentage_agreement'
   | 'percentage_custom'
   | 'manual';

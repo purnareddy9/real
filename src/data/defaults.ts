@@ -224,7 +224,7 @@ export function createEmptyPropertyOffer(label = ''): PropertyOffer {
     registration: {
       applicable: true,
       includedInQuotedPrice: false,
-      calculationMethod: 'percentage_basic',
+      calculationMethod: 'percentage_basic_amenities',
       registrationPercentage: 7.5,
       customTaxableAmount: 0,
       manualRegistrationAmount: 0,

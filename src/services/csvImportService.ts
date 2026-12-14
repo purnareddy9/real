@@ -1200,6 +1200,7 @@ export function importPropertyOffersFromCsv(csvText: string): CsvImportResult {
         const r = parseKeyValueRule(regRuleRaw);
         const validMethods: RegistrationCalculationMethod[] = [
           'percentage_basic',
+          'percentage_basic_amenities',
           'percentage_agreement',
           'percentage_custom',
           'manual',

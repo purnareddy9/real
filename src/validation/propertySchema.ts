@@ -105,6 +105,7 @@ export const propertyOfferSchema = z.object({
     includedInQuotedPrice: z.boolean(),
     calculationMethod: z.enum([
       'percentage_basic',
+      'percentage_basic_amenities',
       'percentage_agreement',
       'percentage_custom',
       'manual',

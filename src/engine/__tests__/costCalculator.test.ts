@@ -36,8 +36,8 @@ describe('calculatePropertyCost', () => {
     expect(result.hasCriticalMissingData).toBe(false);
   });
 
-  it('applies 5% GST on Basic + Additional Amenities and 7.5% Registration on Basic only in simplified mode', () => {
-    const offer = createEmptyPropertyOffer('Test GST Amenities');
+  it('applies 5% GST and 7.5% Registration on Basic + Additional Amenities in simplified mode', () => {
+    const offer = createEmptyPropertyOffer('Test GST & Reg Amenities');
     offer.basicInfo.flatSizeSft = 1350;
     offer.basicPrice = {
       pricePerSft: 6800,
@@ -54,12 +54,12 @@ describe('calculatePropertyCost', () => {
     expect(result.amenities.totalAdded).toBe(600000);
     expect(result.gst.taxableBase).toBe(9780000);
     expect(result.gst.amount).toBe(489000); // 5% of (91,80,000 + 6,00,000)
-    expect(result.registration.taxableBase).toBe(9180000);
-    expect(result.registration.registrationFee).toBe(688500); // 7.5% of 91,80,000
-    expect(result.totalEstimatedPurchaseCost).toBe(9180000 + 600000 + 489000 + 688500);
+    expect(result.registration.taxableBase).toBe(9780000);
+    expect(result.registration.registrationFee).toBe(733500); // 7.5% of (91,80,000 + 6,00,000)
+    expect(result.totalEstimatedPurchaseCost).toBe(9180000 + 600000 + 489000 + 733500);
 
     // All-Inclusive package with included amenities (₹6,00,000), GST (5%), Reg (7.5%)
-    const pkgOffer = createEmptyPropertyOffer('Pkg GST Amenities');
+    const pkgOffer = createEmptyPropertyOffer('Pkg GST & Reg Amenities');
     pkgOffer.basicInfo.flatSizeSft = 1350;
     pkgOffer.pricingMode = 'all_inclusive';
     pkgOffer.allInclusivePackage = {
@@ -80,11 +80,11 @@ describe('calculatePropertyCost', () => {
     };
 
     const pkgResult = calculatePropertyCost(pkgOffer);
-    // Fixed included = 6,00,000 + 5% * 6,00,000 (30,000) = 6,30,000
-    // Implied base = (1,12,00,000 - 6,30,000) / 1.125 = 93,95,556
-    expect(Math.round(pkgResult.impliedPackage?.impliedBasicPrice ?? 0)).toBe(9395556);
-    expect(Math.round(pkgResult.impliedPackage?.includedGst ?? 0)).toBe(499778);
-    expect(Math.round(pkgResult.impliedPackage?.includedRegistration ?? 0)).toBe(704667);
+    // Fixed included = 6,00,000 + 12.5% * 6,00,000 (75,000) = 6,75,000
+    // Implied base = (1,12,00,000 - 6,75,000) / 1.125 = 93,55,556
+    expect(Math.round(pkgResult.impliedPackage?.impliedBasicPrice ?? 0)).toBe(9355556);
+    expect(Math.round(pkgResult.impliedPackage?.includedGst ?? 0)).toBe(497778);
+    expect(Math.round(pkgResult.impliedPackage?.includedRegistration ?? 0)).toBe(746667);
   });
 
   it('computes price per SFT from entered total basic price', () => {
@@ -534,6 +534,7 @@ describe('calculatePropertyCost', () => {
     // Notice gst.applicable / registration.applicable left false as on a fresh offer
     offer.gst.percentage = 5;
     offer.gst.calculationMethod = 'percentage_basic_amenities';
+    offer.registration.calculationMethod = 'percentage_basic';
     offer.registration.registrationPercentage = 1.5;
     offer.registration.stampDutyUsePercentage = true;
     offer.registration.stampDutyPercentage = 5.5;
@@ -604,7 +605,7 @@ describe('calculatePropertyCost', () => {
     expect(res.totalEstimatedPurchaseCost).toBe(5000000 + 375000 + 50000 + 100000);
   });
 
-  it('subtracts floor rise (₹50/SFT) and east facing (₹100/SFT) cleanly from ₹93,95,556 (₹6,960/SFT) to ₹91,93,056 (₹6,810/SFT)', () => {
+  it('subtracts floor rise (₹50/SFT) and east facing (₹100/SFT) cleanly from ₹93,55,556 (₹6,930/SFT) to ₹91,53,056 (₹6,780/SFT)', () => {
     const offer = createEmptyPropertyOffer('Investor Floor & Facing');
     offer.pricingMode = 'all_inclusive';
     offer.basicInfo.flatSizeSft = 1350;
@@ -644,12 +645,12 @@ describe('calculatePropertyCost', () => {
     const imp = res.impliedPackage!;
     expect(imp.includedFloorRise).toBe(67500);
     expect(imp.includedFacingCharges).toBe(135000);
-    // 5% GST applies on Basic + Amenities (6,00,000), while 7.5% Reg applies on Basic only
-    expect(Math.round(imp.impliedBasicPrice)).toBe(9193056);
-    expect(Math.round(imp.impliedBasicPricePerSft)).toBe(6810);
+    // 12.5% (5% GST + 7.5% Reg) applies on Basic + Amenities (6,00,000) in simplified mode
+    expect(Math.round(imp.impliedBasicPrice)).toBe(9153056);
+    expect(Math.round(imp.impliedBasicPricePerSft)).toBe(6780);
     const inclFloorFacing = imp.impliedBasicPrice + imp.includedFloorRise + imp.includedFacingCharges;
-    expect(Math.round(inclFloorFacing)).toBe(9395556);
-    expect(Math.round(inclFloorFacing / 1350)).toBe(6960);
+    expect(Math.round(inclFloorFacing)).toBe(9355556);
+    expect(Math.round(inclFloorFacing / 1350)).toBe(6930);
   });
 
   it('computes UDS area conversions, estimated land value, and net structure cost accurately', () => {

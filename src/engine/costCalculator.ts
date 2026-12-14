@@ -593,7 +593,7 @@ export function calculatePropertyCost(
     const combinedPct = roundCurrency(gstPct + regPct + stampPct);
 
     gstTaxableBase = roundCurrency(baseRef + amenitiesTotalAdded);
-    regTaxableBase = baseRef;
+    regTaxableBase = roundCurrency(baseRef + amenitiesTotalAdded);
 
     if (simplifiedTax.manualOverrideEnabled && !gstIncluded && !regIncluded) {
       const overrideAmt = Math.max(0, roundCurrency(sanitizeNumber(simplifiedTax.manualOverrideAmount)));
@@ -683,6 +683,8 @@ export function calculatePropertyCost(
         regIsEstimated = (!regIncluded || !stampIncluded) && !simplifiedTax.isConfirmed;
         regExplanation = regIncluded
           ? `Included in quoted price (${regPct}% ref)`
+          : amenitiesTotalAdded > 0
+          ? `${regPct}% of (Basic Price + Additional Amenities = ${regTaxableBase})`
           : `${regPct}% of Basic Price (${regTaxableBase})`;
 
         auditTrail.push({
@@ -702,7 +704,11 @@ export function calculatePropertyCost(
             key: 'stamp-duty',
             category: 'Stamp Duty',
             label: 'Stamp Duty',
-            formula: stampIncluded ? 'Included in quoted price' : `${stampPct}% of Basic Price`,
+            formula: stampIncluded
+              ? 'Included in quoted price'
+              : amenitiesTotalAdded > 0
+              ? `${stampPct}% of (Basic Price + Additional Amenities = ${regTaxableBase})`
+              : `${stampPct}% of Basic Price`,
             status: stampIncluded ? 'included_in_quote' : 'counted',
             rawAmount: rawStamp,
             countedAmount: stampDuty,
@@ -829,6 +835,12 @@ export function calculatePropertyCost(
           regIsEstimated = true;
           registrationFee = roundCurrency(regTaxableBase * (regPct / 100));
           regExplanation = `Reg ${regPct}% of Basic Price (${regTaxableBase})`;
+          break;
+        case 'percentage_basic_amenities':
+          regTaxableBase = roundCurrency(baseRef + amenitiesTotalAdded);
+          regIsEstimated = true;
+          registrationFee = roundCurrency(regTaxableBase * (regPct / 100));
+          regExplanation = `Reg ${regPct}% of (Basic Price + Additional Amenities = ${regTaxableBase})`;
           break;
         case 'percentage_agreement':
           regTaxableBase = agreementValue;
@@ -1195,12 +1207,16 @@ export function calculatePropertyCost(
     let regBaseA = 0;
     let regBaseC = 0;
     const effectiveRegMethod =
-      taxMode === 'simplified' ? 'percentage_basic' : reg.calculationMethod;
+      taxMode === 'simplified' ? 'percentage_basic_amenities' : reg.calculationMethod;
     if (regActiveForPkg) {
       switch (effectiveRegMethod) {
         case 'percentage_basic':
           regBaseA = 1 + frPctOnB + facPctOnB;
           regBaseC = frFixedInPkg + facFixedInPkg;
+          break;
+        case 'percentage_basic_amenities':
+          regBaseA = 1 + frPctOnB + facPctOnB;
+          regBaseC = frFixedInPkg + facFixedInPkg + includedAmenitiesRefValue;
           break;
         case 'percentage_agreement':
           regBaseA = 1 + frPctOnB + facPctOnB;
