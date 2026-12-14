@@ -23,17 +23,29 @@ interface CostSheetPrintModalProps {
 }
 
 function CostSheetRowTr({ row }: { row: CostSheetRow }) {
+  if (row.isSectionBanner) {
+    return (
+      <tr className="bg-slate-100 text-slate-900 font-semibold">
+        <td colSpan={2} className="border border-slate-800 px-3 py-1.5 text-xs uppercase tracking-wide">
+          {row.label}
+        </td>
+      </tr>
+    );
+  }
+
   const rowClass = row.isGrandTotal
-    ? 'bg-slate-50 font-bold text-slate-950'
+    ? 'bg-slate-100 font-bold text-slate-950'
+    : row.isHighlightTotal
+    ? 'bg-blue-50/75 font-bold text-slate-950'
     : row.isSubtotal
-    ? 'bg-slate-50/70 font-bold text-slate-900'
+    ? 'bg-slate-50/80 font-bold text-slate-900'
     : row.isSubtleNote
     ? 'text-slate-600'
     : 'text-slate-900';
 
   const labelSize = row.isGrandTotal
     ? 'text-base sm:text-lg'
-    : row.isSubtotal
+    : row.isHighlightTotal || row.isSubtotal
     ? 'text-sm font-bold'
     : row.isSubtleNote
     ? 'text-xs'
@@ -41,7 +53,7 @@ function CostSheetRowTr({ row }: { row: CostSheetRow }) {
 
   const valueSize = row.isGrandTotal
     ? 'text-base sm:text-lg'
-    : row.isSubtotal
+    : row.isHighlightTotal || row.isSubtotal
     ? 'text-sm font-bold'
     : row.isSubtleNote
     ? 'text-xs'
@@ -99,7 +111,12 @@ function CostSheetPaper({ sheet }: { sheet: CostSheetData }) {
           {sheet.sectionBRows.map((row) => (
             <CostSheetRowTr key={row.key} row={row} />
           ))}
-          <CostSheetRowTr row={sheet.subtotalBRow} />
+          {sheet.subtotalBRow && <CostSheetRowTr row={sheet.subtotalBRow} />}
+          {sheet.totalBeforeHandoverRow && <CostSheetRowTr row={sheet.totalBeforeHandoverRow} />}
+          {sheet.sectionCRows.map((row) => (
+            <CostSheetRowTr key={row.key} row={row} />
+          ))}
+          {sheet.subtotalCRow && <CostSheetRowTr row={sheet.subtotalCRow} />}
           <CostSheetRowTr row={sheet.grandTotalRow} />
         </tbody>
       </table>

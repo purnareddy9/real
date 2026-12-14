@@ -313,14 +313,26 @@ export function exportOfferCostSheetToPdf(sheet: CostSheetData, filenameTitle?: 
   }
 
   const allRows = [
-    ...sheet.sectionARows.map((r) => ({ row: r, bold: false })),
-    { row: sheet.subtotalARow, bold: true },
-    ...sheet.sectionBRows.map((r) => ({ row: r, bold: false })),
-    { row: sheet.subtotalBRow, bold: true },
-    { row: sheet.grandTotalRow, bold: true },
+    ...sheet.sectionARows.map((r) => ({ row: r })),
+    { row: sheet.subtotalARow },
+    ...sheet.sectionBRows.map((r) => ({ row: r })),
+    ...(sheet.subtotalBRow ? [{ row: sheet.subtotalBRow }] : []),
+    ...(sheet.totalBeforeHandoverRow ? [{ row: sheet.totalBeforeHandoverRow }] : []),
+    ...sheet.sectionCRows.map((r) => ({ row: r })),
+    ...(sheet.subtotalCRow ? [{ row: sheet.subtotalCRow }] : []),
+    { row: sheet.grandTotalRow },
   ];
 
   const body = allRows.map(({ row }) => {
+    if (row.isSectionBanner) {
+      return [
+        {
+          content: pdfSafeText(row.label),
+          colSpan: 2,
+          styles: { fontStyle: 'bold' as const, fillColor: [241, 245, 249] as [number, number, number] },
+        },
+      ];
+    }
     const valStr = row.strikeValueText
       ? `${row.valueText}\n(was ${row.strikeValueText})`
       : row.valueText;
@@ -349,7 +361,10 @@ export function exportOfferCostSheetToPdf(sheet: CostSheetData, filenameTitle?: 
       if (entry.row.isGrandTotal) {
         data.cell.styles.fontStyle = 'bold';
         data.cell.styles.fontSize = 11.5;
-        data.cell.styles.fillColor = [248, 250, 252];
+        data.cell.styles.fillColor = [241, 245, 249];
+      } else if (entry.row.isHighlightTotal) {
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.fillColor = [239, 246, 255];
       } else if (entry.row.isSubtotal) {
         data.cell.styles.fontStyle = 'bold';
         data.cell.styles.fillColor = [248, 250, 252];

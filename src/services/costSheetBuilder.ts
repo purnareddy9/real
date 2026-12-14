@@ -13,6 +13,8 @@ export interface CostSheetRow {
   valueText: string;
   strikeValueText?: string;
   isSubtleNote?: boolean;
+  isSectionBanner?: boolean;
+  isHighlightTotal?: boolean;
   isSubtotal?: boolean;
   isGrandTotal?: boolean;
 }
@@ -33,7 +35,10 @@ export interface CostSheetData {
   sectionARows: CostSheetRow[];
   subtotalARow: CostSheetRow;
   sectionBRows: CostSheetRow[];
-  subtotalBRow: CostSheetRow;
+  subtotalBRow: CostSheetRow | null;
+  totalBeforeHandoverRow: CostSheetRow | null;
+  sectionCRows: CostSheetRow[];
+  subtotalCRow: CostSheetRow | null;
   grandTotalRow: CostSheetRow;
   allInclusivePerSftText: string;
   pleaseNoteLines: string[];
@@ -42,6 +47,8 @@ export interface CostSheetData {
   termsLines: string[];
   subtotalA: number;
   subtotalB: number;
+  totalBeforeHandover: number;
+  subtotalC: number;
   grandTotal: number;
   excludedRegistrationEstimate: number;
 }
@@ -278,14 +285,21 @@ export function buildCostSheetData(
     isSubtotal: true,
   };
 
-  // Section B Rows (Taxes, Registration & Other Handover Expenses)
+  // Section B Rows (Taxes & Registration)
   const sectionBRows: CostSheetRow[] = [];
   let subtotalB = 0;
 
   if (offer.gst.applicable || breakdown.gst.includedInPackage) {
+    const gstBaseFmt =
+      breakdown.gst.taxableBase > 0 ? ` on ${fmt(breakdown.gst.taxableBase)}` : '';
+    const gstLabel = breakdown.gst.includedInPackage
+      ? `GST (${offer.gst.percentage}% ref)`
+      : offer.taxMode === 'detailed' && offer.gst.calculationMethod === 'manual'
+      ? 'GST (Manual Amount)'
+      : `GST (${offer.gst.percentage}%${gstBaseFmt})`;
     sectionBRows.push({
       key: 'gst',
-      label: `GST (${breakdown.gst.explanation})`,
+      label: gstLabel,
       valueText: breakdown.gst.includedInPackage ? 'Included' : fmt(breakdown.gst.amount),
     });
     subtotalB += breakdown.gst.amount;
@@ -302,11 +316,17 @@ export function buildCostSheetData(
       (offer.registration.registrationPercentage || 0) +
         (offer.registration.stampDutyUsePercentage ? offer.registration.stampDutyPercentage || 0 : 0)
     );
+    const regBaseFmt =
+      breakdown.registration.taxableBase > 0
+        ? ` on ${fmt(breakdown.registration.taxableBase)}`
+        : '';
     sectionBRows.push({
       key: 'registration',
       label: breakdown.registration.includedInPackage
         ? `Registration & Stamp Duty (${regPctSum}% ref)`
-        : `Registration & Stamp Duty (${breakdown.registration.explanation})`,
+        : offer.taxMode === 'detailed' && offer.registration.calculationMethod === 'manual'
+        ? 'Registration & Stamp Duty (Manual)'
+        : `Registration & Stamp Duty (${regPctSum}%${regBaseFmt})`,
       valueText: breakdown.registration.includedInPackage ? 'Included' : fmt(countedRegOnly),
     });
     subtotalB += countedRegOnly;
@@ -322,73 +342,96 @@ export function buildCostSheetData(
     subtotalB += tax.countedAmount;
   });
 
+  subtotalB = roundCurrency(subtotalB);
+  const subtotalBRow: CostSheetRow | null =
+    sectionBRows.length > 0
+      ? {
+          key: 'subtotal-b',
+          label: 'Total Taxes & Registration (B)',
+          valueText: fmt(subtotalB),
+          isSubtotal: true,
+        }
+      : null;
+
+  const totalBeforeHandover = roundCurrency(subtotalA + subtotalB);
+
+  // Section C Rows (Additional / Handover Charges paid at possession / handover)
   const activeExpenses = breakdown.otherExpenses.items.filter(
     (exp) => exp.applicable && (includeOptional || exp.requirement === 'mandatory')
   );
 
-  const additionalChargesTotal = roundCurrency(
+  const subtotalC = roundCurrency(
     activeExpenses.reduce(
       (sum, exp) => sum + (exp.countedInTotal && !exp.includedInQuotedPrice ? exp.amount : 0),
       0
     )
   );
 
+  const sectionCRows: CostSheetRow[] = [];
   if (activeExpenses.length > 0) {
     if (options.groupAdditionalCharges) {
-      sectionBRows.push({
+      sectionCRows.push({
         key: 'additional-charges-grouped',
-        label: 'Additional Charges',
-        valueText: fmt(additionalChargesTotal),
+        label: 'Additional / Handover Charges (Payable at Handover)',
+        valueText: fmt(subtotalC),
       });
     } else {
-      if (activeExpenses.length > 1) {
-        sectionBRows.push({
-          key: 'additional-charges-header',
-          label: 'Additional Charges (Breakdown)',
-          valueText: fmt(additionalChargesTotal),
-          isSubtleNote: true,
-        });
-      }
+      sectionCRows.push({
+        key: 'additional-charges-banner',
+        label: 'Additional / Handover Charges (C) — Payable at Handover',
+        valueText: '',
+        isSectionBanner: true,
+      });
       activeExpenses.forEach((exp) => {
         const calcType = exp.calculationType ?? 'fixed';
         let rateFormula = '';
         if (calcType === 'per_sft') {
-          rateFormula = `${fmt(exp.ratePerSft ?? 0)} per sq.ft. × ${formatNumber(
+          rateFormula = `${fmt(exp.ratePerSft ?? 0)}/SFT × ${formatNumber(
             sft,
             numberingSystem
           )} SFT`;
         } else if (calcType === 'per_sft_months') {
-          rateFormula = `${fmt(exp.ratePerSft ?? 0)}/SFT × ${exp.months ?? 0} months × ${formatNumber(
+          rateFormula = `${fmt(exp.ratePerSft ?? 0)}/SFT × ${exp.months ?? 0} mo × ${formatNumber(
             sft,
             numberingSystem
           )} SFT`;
         }
         const descParts = [rateFormula, exp.notes?.trim()].filter(Boolean);
-        const prefix = activeExpenses.length > 1 ? '• ' : '';
-        sectionBRows.push({
+        sectionCRows.push({
           key: `expense-${exp.id}`,
-          label: `${prefix}${exp.name}${descParts.length > 0 ? ` (${descParts.join(' • ')})` : ''}`,
+          label: `${exp.name}${descParts.length > 0 ? ` (${descParts.join(' • ')})` : ''}`,
           valueText: exp.includedInQuotedPrice ? 'Included' : fmt(exp.amount),
         });
       });
     }
-    subtotalB += additionalChargesTotal;
   }
 
-  subtotalB = roundCurrency(subtotalB);
-  const subtotalBRow: CostSheetRow = {
-    key: 'subtotal-b',
-    label: 'Total (B)',
-    valueText: fmt(subtotalB),
-    isSubtotal: true,
-  };
+  const totalBeforeHandoverRow: CostSheetRow | null =
+    sectionCRows.length > 0
+      ? {
+          key: 'total-before-handover',
+          label: 'Total Before Handover Charges (A + B)',
+          valueText: fmt(totalBeforeHandover),
+          isHighlightTotal: true,
+        }
+      : null;
 
-  const grandTotal = roundCurrency(subtotalA + subtotalB);
+  const subtotalCRow: CostSheetRow | null =
+    activeExpenses.length > 0 && !options.groupAdditionalCharges
+      ? {
+          key: 'subtotal-c',
+          label: 'Total Additional / Handover Charges (C)',
+          valueText: fmt(subtotalC),
+          isSubtotal: true,
+        }
+      : null;
+
+  const grandTotal = roundCurrency(totalBeforeHandover + subtotalC);
   const grandTotalPerSft = sft > 0 ? roundCurrency(grandTotal / sft) : 0;
 
   const grandTotalRow: CostSheetRow = {
     key: 'grand-total',
-    label: 'Grand Total (A+B)',
+    label: sectionCRows.length > 0 ? 'Grand Total (A + B + C)' : 'Grand Total (A + B)',
     valueText: fmt(grandTotal),
     strikeValueText: strikeGrandTotalText,
     isGrandTotal: true,
@@ -446,6 +489,9 @@ export function buildCostSheetData(
     subtotalARow,
     sectionBRows,
     subtotalBRow,
+    totalBeforeHandoverRow,
+    sectionCRows,
+    subtotalCRow,
     grandTotalRow,
     allInclusivePerSftText:
       sft > 0 ? `All-Inclusive Effective Rate: ${fmt(grandTotalPerSft)} / SFT` : '',
@@ -457,6 +503,8 @@ export function buildCostSheetData(
     termsLines,
     subtotalA,
     subtotalB,
+    totalBeforeHandover,
+    subtotalC,
     grandTotal,
     excludedRegistrationEstimate: includeReg ? 0 : countedRegOnly,
   };

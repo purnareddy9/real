@@ -155,6 +155,19 @@ export function CostBreakdownPanel({
                   : `+${fmt(breakdown.totalAdditionalCharges)}`}
               </span>
             </div>
+            {breakdown.otherExpenses.totalAdded > 0 && (
+              <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+                <span className="text-[var(--text-secondary)]">
+                  Before Handover / Additional Charges
+                </span>
+                <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                  {fmt(breakdown.totalEstimatedPurchaseCost - breakdown.otherExpenses.totalAdded)}
+                  <span className="ml-1.5 text-[11px] font-normal text-[var(--text-secondary)]">
+                    (Handover: +{fmt(breakdown.otherExpenses.totalAdded)})
+                  </span>
+                </span>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

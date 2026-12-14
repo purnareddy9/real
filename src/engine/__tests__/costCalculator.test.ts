@@ -972,7 +972,9 @@ describe('calculatePropertyCost', () => {
     expect(sheet.unitDetails).toContain('6th Floor');
     expect(sheet.unitDetails).toContain('East Facing');
     expect(sheet.subtotalA).toBe(10252500); // 94,50,000 + 67,500 + 1,35,000 + 6,00,000
-    expect(sheet.subtotalB).toBe(697325); // 5,12,625 GST + 67,500 + 97,200 + 20,000
+    expect(sheet.subtotalB).toBe(512625); // Taxes & Reg: 5,12,625 GST
+    expect(sheet.totalBeforeHandover).toBe(10765125); // A + B before handover charges
+    expect(sheet.subtotalC).toBe(184700); // Handover: 67,500 + 97,200 + 20,000
     expect(sheet.grandTotal).toBe(10949825);
     expect(sheet.grandTotalRow.strikeValueText).toBe('₹1,18,00,325');
     expect(sheet.termsLines.some((l) => l.includes('Registration charges and stamp duty'))).toBe(true);
@@ -1025,7 +1027,11 @@ describe('calculatePropertyCost', () => {
     expect(updatedBd.otherExpenses.totalAdded).toBe(273000);
 
     const sheet = buildCostSheetData(offer, updatedBd, 'INR', 'indian');
-    const groupedHeader = sheet.sectionBRows.find((r) => r.key === 'additional-charges-header');
-    expect(groupedHeader?.valueText).toBe('₹2,73,000');
+    expect(sheet.subtotalC).toBe(273000);
+    expect(sheet.subtotalCRow?.valueText).toBe('₹2,73,000');
+    expect(sheet.totalBeforeHandover).toBe(
+      updatedBd.totalEstimatedPurchaseCost - updatedBd.otherExpenses.totalAdded
+    );
+    expect(sheet.grandTotal).toBe(updatedBd.totalEstimatedPurchaseCost);
   });
 });
