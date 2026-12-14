@@ -6,6 +6,7 @@ import type {
   CurrencyCode,
   NumberingSystem,
 } from '@/types/property';
+import type { CostSheetData } from '@/services/costSheetBuilder';
 import { getOfferDisplayName } from '@/engine/comparisonEngine';
 import { formatCurrency, formatPercent } from '@/utils/formatters';
 
@@ -277,6 +278,141 @@ export function exportComparisonToPdf(
   }
 
   doc.save(`${slugify(meta.title)}.pdf`);
+}
+
+function pdfSafeText(text: string): string {
+  return text.replace(/₹/g, 'Rs. ');
+}
+
+export function exportOfferCostSheetToPdf(sheet: CostSheetData, filenameTitle?: string): void {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(15, 23, 42);
+  doc.text(pdfSafeText(sheet.projectHeader), 44, 46);
+
+  let y = 62;
+  if (sheet.sellerHeader) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(pdfSafeText(sheet.sellerHeader), 44, y);
+    y += 16;
+  }
+
+  if (sheet.unitDetails.length > 0) {
+    y += 4;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    sheet.unitDetails.forEach((line) => {
+      doc.text(pdfSafeText(line), 44, y);
+      y += 15;
+    });
+  }
+
+  const allRows = [
+    ...sheet.sectionARows.map((r) => ({ row: r, bold: false })),
+    { row: sheet.subtotalARow, bold: true },
+    ...sheet.sectionBRows.map((r) => ({ row: r, bold: false })),
+    { row: sheet.subtotalBRow, bold: true },
+    { row: sheet.grandTotalRow, bold: true },
+  ];
+
+  const body = allRows.map(({ row }) => {
+    const valStr = row.strikeValueText
+      ? `${row.valueText}\n(was ${row.strikeValueText})`
+      : row.valueText;
+    return [pdfSafeText(row.label), pdfSafeText(valStr)];
+  });
+
+  autoTable(doc, {
+    startY: y + 8,
+    margin: { left: 44, right: 44 },
+    theme: 'grid',
+    body,
+    styles: {
+      fontSize: 9.5,
+      cellPadding: 6,
+      lineColor: [30, 41, 59],
+      lineWidth: 0.6,
+      textColor: [15, 23, 42],
+    },
+    columnStyles: {
+      0: { cellWidth: 'auto', halign: 'left' },
+      1: { cellWidth: 165, halign: 'right' },
+    },
+    didParseCell: (data) => {
+      const entry = allRows[data.row.index];
+      if (!entry) return;
+      if (entry.row.isGrandTotal) {
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.fontSize = 11.5;
+        data.cell.styles.fillColor = [248, 250, 252];
+      } else if (entry.row.isSubtotal) {
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.fillColor = [248, 250, 252];
+      } else if (entry.row.isSubtleNote) {
+        data.cell.styles.fontSize = 8.5;
+        data.cell.styles.textColor = [71, 85, 105];
+      }
+    },
+  });
+
+  let footerY =
+    ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 200) +
+    18;
+
+  if (sheet.allInclusivePerSftText) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(51, 65, 85);
+    doc.text(pdfSafeText(sheet.allInclusivePerSftText), 44, footerY);
+    footerY += 18;
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Please Note:-', 44, footerY);
+  footerY += 14;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  sheet.pleaseNoteLines.forEach((line) => {
+    doc.text(pdfSafeText(line), 44, footerY, { maxWidth: 505 });
+    footerY += 13;
+  });
+
+  if (sheet.validUntilText) {
+    footerY += 4;
+    doc.setFont('helvetica', 'bold');
+    doc.text(pdfSafeText(sheet.validUntilText), 44, footerY);
+    footerY += 14;
+  }
+
+  if (sheet.termsLines.length > 0) {
+    footerY += 6;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text('Terms & Conditions:', 44, footerY);
+    footerY += 14;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    sheet.termsLines.forEach((line) => {
+      const split = doc.splitTextToSize(pdfSafeText(line), 505);
+      doc.text(split, 44, footerY);
+      footerY += split.length * 12;
+    });
+  }
+
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(pdfSafeText(sheet.generatedDateText), 44, footerY + 8);
+
+  doc.save(`${slugify(filenameTitle || sheet.projectHeader || 'cost-sheet')}.pdf`);
 }
 
 function slugify(text: string): string {

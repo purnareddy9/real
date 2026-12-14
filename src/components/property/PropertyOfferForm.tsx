@@ -10,6 +10,7 @@ import {
   IndianRupee,
   Layers,
   Plus,
+  Printer,
   Receipt,
   Save,
   Sparkles,
@@ -36,6 +37,7 @@ import {
 import { calculatePropertyCost } from '@/engine/costCalculator';
 import { formatCurrency, roundCurrency } from '@/utils/formatters';
 import { CostBreakdownPanel } from '@/components/calculator/CostBreakdownPanel';
+import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
 import {
   Badge,
   Button,
@@ -252,6 +254,8 @@ export function PropertyOfferForm({
     setValue('floorRise.selectedFloor', floor, { shouldDirty: true });
   };
 
+  const [showPrintSheet, setShowPrintSheet] = React.useState(false);
+
   const pricingMode = watchedValues?.pricingMode ?? 'itemized';
   const floorRiseApplicable = watchedValues?.floorRise?.applicable ?? false;
   const floorRiseType = watchedValues?.floorRise?.calculationType ?? 'per_sft';
@@ -416,7 +420,11 @@ export function PropertyOfferForm({
             Enter builder itemized charges or an investor all-inclusive quote. Total &amp; implied base price update live.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setShowPrintSheet(true)}>
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            Print Cost Sheet
+          </Button>
           <Button type="button" variant="outline" onClick={onCancel}>
             <X className="h-4 w-4" aria-hidden="true" />
             Cancel
@@ -2288,6 +2296,15 @@ export function PropertyOfferForm({
           {initialOffer ? 'Update Offer' : 'Save Offer'}
         </Button>
       </div>
+      <CostSheetPrintModal
+        open={showPrintSheet}
+        offer={watchedValues as PropertyOffer}
+        breakdown={liveBreakdown}
+        currency={currency}
+        numberingSystem={numberingSystem}
+        includeOptionalExpenses={includeOptionalExpensesInTotal}
+        onClose={() => setShowPrintSheet(false)}
+      />
     </form>
   );
 }

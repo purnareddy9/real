@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Calculator, Copy, Edit3, Plus } from 'lucide-react';
+import { Calculator, Copy, Edit3, Plus, Printer } from 'lucide-react';
 import type {
   CurrencyCode,
   NumberingSystem,
@@ -8,6 +8,7 @@ import type {
 import { calculatePropertyCost } from '@/engine/costCalculator';
 import { getOfferDisplayName } from '@/engine/comparisonEngine';
 import { CostBreakdownPanel } from '@/components/calculator/CostBreakdownPanel';
+import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
 import {
   Badge,
   Button,
@@ -42,6 +43,8 @@ export function StandaloneCalculatorView({
   onDuplicateOffer,
   onAddOffer,
 }: StandaloneCalculatorViewProps) {
+  const [showPrintSheet, setShowPrintSheet] = React.useState(false);
+
   const activeOffer = React.useMemo(
     () => offers.find((o) => o.id === selectedOfferId) ?? offers[0] ?? null,
     [offers, selectedOfferId]
@@ -84,6 +87,10 @@ export function StandaloneCalculatorView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowPrintSheet(true)}>
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            Print Cost Sheet
+          </Button>
           <Button variant="outline" size="sm" onClick={() => onDuplicateOffer(activeOffer.id)}>
             <Copy className="h-4 w-4" aria-hidden="true" />
             Duplicate
@@ -140,6 +147,16 @@ export function StandaloneCalculatorView({
           />
         </CardContent>
       </Card>
+
+      <CostSheetPrintModal
+        open={showPrintSheet}
+        offer={activeOffer}
+        breakdown={breakdown}
+        currency={currency}
+        numberingSystem={numberingSystem}
+        includeOptionalExpenses={includeOptionalExpensesInTotal}
+        onClose={() => setShowPrintSheet(false)}
+      />
     </div>
   );
 }

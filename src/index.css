@@ -130,6 +130,18 @@ dialog::backdrop {
   .no-print {
     display: none !important;
   }
+  body:has(#cost-sheet-print-root) > *:not(#cost-sheet-print-root) {
+    display: none !important;
+  }
+  #cost-sheet-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: white !important;
+    color: black !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
   body {
     background: white;
     color: black;

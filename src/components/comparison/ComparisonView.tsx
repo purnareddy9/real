@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   FileText,
   Plus,
+  Printer,
   Scale,
   Trash2,
   Trophy,
@@ -40,6 +41,7 @@ import { formatCurrency, formatNumber, formatPercent } from '@/utils/formatters'
 import { HeadToHeadCard } from '@/components/comparison/HeadToHeadCard';
 import { ImportCsvModal } from '@/components/comparison/ImportCsvModal';
 import { NegotiationAndLoanPanel } from '@/components/comparison/NegotiationAndLoanPanel';
+import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
 import {
   Badge,
   Button,
@@ -111,7 +113,13 @@ export function ComparisonView({
   const [saveName, setSaveName] = React.useState('');
   const [showSaveBar, setShowSaveBar] = React.useState(false);
   const [showImportModal, setShowImportModal] = React.useState(false);
+  const [printingOfferId, setPrintingOfferId] = React.useState<string | null>(null);
   const [copiedCsv, setCopiedCsv] = React.useState(false);
+
+  const printingItem = React.useMemo(
+    () => analysis.items.find((item) => item.offer.id === printingOfferId) ?? null,
+    [analysis.items, printingOfferId]
+  );
   const [sortAnnouncement, setSortAnnouncement] = React.useState('');
 
   const handleCopyAddedData = async () => {
@@ -747,15 +755,28 @@ export function ComparisonView({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="min-h-9"
-                      onClick={() => onInspectBreakdown(offer.id)}
-                    >
-                      Breakdown
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-9"
+                        onClick={() => onInspectBreakdown(offer.id)}
+                      >
+                        Breakdown
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-9"
+                        onClick={() => setPrintingOfferId(offer.id)}
+                        aria-label={`Print cost sheet for ${getOfferDisplayName(offer)}`}
+                      >
+                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                        Print Sheet
+                      </Button>
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <Button
                         type="button"
@@ -1063,6 +1084,16 @@ export function ComparisonView({
                           <Button
                             variant="ghost"
                             size="icon"
+                            className="h-8 w-8 text-[var(--brand-primary)]"
+                            onClick={() => setPrintingOfferId(offer.id)}
+                            aria-label={`Print cost sheet for ${getOfferDisplayName(offer)}`}
+                            title="Print / Download Cost Sheet"
+                          >
+                            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
                             className="h-8 w-8"
                             onClick={() => onEditProperty(offer.id)}
                             aria-label={`Edit ${getOfferDisplayName(offer)}`}
@@ -1143,6 +1174,15 @@ export function ComparisonView({
         numberingSystem={numberingSystem}
         onClose={() => setShowImportModal(false)}
         onImportResult={onImportResult}
+      />
+
+      <CostSheetPrintModal
+        open={Boolean(printingItem)}
+        offer={printingItem?.offer ?? null}
+        breakdown={printingItem?.breakdown ?? null}
+        currency={currency}
+        numberingSystem={numberingSystem}
+        onClose={() => setPrintingOfferId(null)}
       />
     </div>
   );

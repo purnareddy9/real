@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePropertyCost } from '@/engine/costCalculator';
 import { compareProperties, compareTwoOffersHeadToHead } from '@/engine/comparisonEngine';
+import { buildCostSheetData } from '@/services/costSheetBuilder';
 import {
   buildNegotiationScenarios,
   calculateAgreementNegotiationPlan,
@@ -916,5 +917,64 @@ describe('calculatePropertyCost', () => {
       10906563, // Fair 2 (50%)
       10613125, // Fair 3 (100%)
     ]);
+  });
+
+  it('builds structured Basic Cost (A), Total (B), Grand Total (A+B), and strike-through cost sheet matching builder sheet', () => {
+    const offer = createEmptyPropertyOffer('2BHK Builder Sheet');
+    offer.basicInfo = {
+      ...offer.basicInfo,
+      builderOrSellerName: 'Sample Builder',
+      projectName: 'Sample Project',
+      propertyType: 'Apartment',
+      configuration: '2BHK',
+      flatSizeSft: 1350,
+      floorNumber: 6,
+      facing: 'East',
+    };
+    offer.basicPrice = { pricePerSft: 7000, totalBasicPrice: 9450000, lastEditedField: 'per_sft' };
+    offer.floorRise = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'total_per_sft',
+      startingFloor: 5,
+      selectedFloor: 6,
+      rate: 50,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    offer.facingCharges = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'per_sft',
+      rate: 100,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    offer.amenitiesAndParking.amenities = { inclusion: 'additional', amount: 600000 };
+    offer.amenitiesAndParking.coveredCarParking = { inclusion: 'included', amount: 0 };
+    offer.gst.calculationMethod = 'percentage_basic_amenities_floor_facing';
+    offer.gst.percentage = 5;
+    offer.registration.applicable = false;
+    offer.additionalExpenses = [
+      createEmptyExpense({ id: 'c', name: 'Corpus Fund', amount: 67500 }),
+      createEmptyExpense({ id: 'm', name: 'Maintenance Charges', amount: 97200 }),
+      createEmptyExpense({ id: 'd', name: 'Documentation Fee', amount: 20000 }),
+    ];
+
+    const breakdown = calculatePropertyCost(offer);
+    const sheet = buildCostSheetData(offer, breakdown, 'INR', 'indian', {
+      includeRegistrationInSheet: false,
+      originalRackRatePerSft: 7600,
+      validUntil: '17 December, 2026',
+    });
+
+    expect(sheet.unitDetails).toContain('2BHK');
+    expect(sheet.unitDetails).toContain('6th Floor');
+    expect(sheet.unitDetails).toContain('East Facing');
+    expect(sheet.subtotalA).toBe(10252500); // 94,50,000 + 67,500 + 1,35,000 + 6,00,000
+    expect(sheet.subtotalB).toBe(697325); // 5,12,625 GST + 67,500 + 97,200 + 20,000
+    expect(sheet.grandTotal).toBe(10949825);
+    expect(sheet.grandTotalRow.strikeValueText).toBe('₹1,18,00,325');
+    expect(sheet.termsLines.some((l) => l.includes('Registration charges and stamp duty'))).toBe(true);
   });
 });
