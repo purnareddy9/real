@@ -33,6 +33,7 @@ export type FacingCalculationType =
 export type GstCalculationMethod =
   | 'percentage_basic'
   | 'percentage_basic_amenities'
+  | 'percentage_basic_amenities_floor_facing'
   | 'percentage_basic_amenities_parking'
   | 'percentage_custom'
   | 'manual';
@@ -40,6 +41,7 @@ export type GstCalculationMethod =
 export type RegistrationCalculationMethod =
   | 'percentage_basic'
   | 'percentage_basic_amenities'
+  | 'percentage_basic_amenities_floor_facing'
   | 'percentage_agreement'
   | 'percentage_custom'
   | 'manual';

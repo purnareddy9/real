@@ -1182,6 +1182,7 @@ export function importPropertyOffersFromCsv(csvText: string): CsvImportResult {
         const validMethods: GstCalculationMethod[] = [
           'percentage_basic',
           'percentage_basic_amenities',
+          'percentage_basic_amenities_floor_facing',
           'percentage_basic_amenities_parking',
           'percentage_custom',
           'manual',
@@ -1201,6 +1202,7 @@ export function importPropertyOffersFromCsv(csvText: string): CsvImportResult {
         const validMethods: RegistrationCalculationMethod[] = [
           'percentage_basic',
           'percentage_basic_amenities',
+          'percentage_basic_amenities_floor_facing',
           'percentage_agreement',
           'percentage_custom',
           'manual',

@@ -262,9 +262,9 @@ export function PropertyOfferForm({
   const facingOverride = watchedValues?.facingCharges?.manualOverrideEnabled ?? false;
 
   const gstApplicable = watchedValues?.gst?.applicable ?? false;
-  const gstMethod = watchedValues?.gst?.calculationMethod ?? 'percentage_basic';
+  const gstMethod = watchedValues?.gst?.calculationMethod ?? 'percentage_basic_amenities';
   const regApplicable = watchedValues?.registration?.applicable ?? false;
-  const regMethod = watchedValues?.registration?.calculationMethod ?? 'percentage_basic';
+  const regMethod = watchedValues?.registration?.calculationMethod ?? 'percentage_basic_amenities';
   const stampUsePct = watchedValues?.registration?.stampDutyUsePercentage ?? true;
   const taxMode = watchedValues?.taxMode ?? 'simplified';
   const simplifiedOverride = watchedValues?.simplifiedTax?.manualOverrideEnabled ?? false;
@@ -969,22 +969,26 @@ export function PropertyOfferForm({
                         <Select
                           id="pkg-nom-gst-basis"
                           className="min-h-9 py-1 text-xs"
-                          value={watchedValues?.gst?.calculationMethod ?? 'percentage_basic'}
+                          value={watchedValues?.gst?.calculationMethod ?? 'percentage_basic_amenities'}
                           onChange={(e) => {
-                            setValue('taxMode', 'detailed', { shouldDirty: true });
+                            const nextMethod = e.target.value as PropertyOffer['gst']['calculationMethod'];
+                            if (nextMethod === 'percentage_custom' || nextMethod === 'manual') {
+                              setValue('taxMode', 'detailed', { shouldDirty: true });
+                            }
                             setValue('gst.applicable', true, { shouldDirty: true });
                             setValue('gst.includedInQuotedPrice', true, { shouldDirty: true });
-                            setValue(
-                              'gst.calculationMethod',
-                              e.target.value as PropertyOffer['gst']['calculationMethod'],
-                              { shouldDirty: true }
-                            );
+                            setValue('gst.calculationMethod', nextMethod, { shouldDirty: true });
                           }}
                         >
-                          <option value="percentage_basic">% of Basic Price only</option>
-                          <option value="percentage_basic_amenities">% of Basic + Amenities</option>
-                          <option value="percentage_basic_amenities_parking">% of Basic + Amenities + Parking</option>
-                          <option value="percentage_custom">% of Custom Base</option>
+                          <option value="percentage_basic">Base Price only</option>
+                          <option value="percentage_basic_amenities">Base Price + Amenities</option>
+                          <option value="percentage_basic_amenities_floor_facing">
+                            Base Price + Amenities + Floor Rise &amp; Facing
+                          </option>
+                          <option value="percentage_basic_amenities_parking">
+                            Base + Amenities + Parking
+                          </option>
+                          <option value="percentage_custom">Custom Base</option>
                           <option value="manual">Manual Amount</option>
                         </Select>
                       </div>
@@ -1048,24 +1052,32 @@ export function PropertyOfferForm({
                         <Select
                           id="pkg-nom-reg-basis"
                           className="min-h-9 py-1 text-xs"
-                          value={watchedValues?.registration?.calculationMethod ?? 'percentage_basic'}
+                          value={
+                            watchedValues?.registration?.calculationMethod ??
+                            'percentage_basic_amenities'
+                          }
                           onChange={(e) => {
-                            setValue('taxMode', 'detailed', { shouldDirty: true });
+                            const nextMethod =
+                              e.target.value as PropertyOffer['registration']['calculationMethod'];
+                            if (nextMethod === 'percentage_custom' || nextMethod === 'manual') {
+                              setValue('taxMode', 'detailed', { shouldDirty: true });
+                            }
                             setValue('registration.applicable', true, { shouldDirty: true });
                             setValue('registration.includedInQuotedPrice', true, {
                               shouldDirty: true,
                             });
-                            setValue(
-                              'registration.calculationMethod',
-                              e.target.value as PropertyOffer['registration']['calculationMethod'],
-                              { shouldDirty: true }
-                            );
+                            setValue('registration.calculationMethod', nextMethod, {
+                              shouldDirty: true,
+                            });
                           }}
                         >
-                          <option value="percentage_basic">% of Basic Price only</option>
-                          <option value="percentage_basic_amenities">% of Basic + Amenities</option>
-                          <option value="percentage_agreement">% of Agreement Value</option>
-                          <option value="percentage_custom">% of Custom Base</option>
+                          <option value="percentage_basic">Base Price only</option>
+                          <option value="percentage_basic_amenities">Base Price + Amenities</option>
+                          <option value="percentage_basic_amenities_floor_facing">
+                            Base Price + Amenities + Floor Rise &amp; Facing
+                          </option>
+                          <option value="percentage_agreement">Agreement Value</option>
+                          <option value="percentage_custom">Custom Base</option>
                           <option value="manual">Manual Amount</option>
                         </Select>
                       </div>
@@ -1463,7 +1475,7 @@ export function PropertyOfferForm({
             title="E. Taxes, Registration & Government Charges"
             subtitle={
               taxMode === 'simplified'
-                ? 'Simplified Mode (Default): 5% GST + 7.5% Registration = 12.5% combined on Basic + Additional Amenities'
+                ? 'Simplified Mode (Default): 5% GST + 7.5% Registration with selectable taxable base'
                 : 'Detailed Mode: Calculate GST, registration, stamp duty & custom taxes on configurable bases'
             }
             icon={Receipt}
@@ -1490,7 +1502,7 @@ export function PropertyOfferForm({
                         Simplified (12.5% Combined Default)
                       </span>
                       <span className="text-[var(--text-secondary)]">
-                        Applies GST (5%) + Registration (7.5%) to Basic Price + Additional Amenities.
+                        Choose base per tax: Base only, Base + Amenities, or Base + Amenities + Floor Rise &amp; Facing.
                       </span>
                     </div>
                   </label>
@@ -1523,13 +1535,15 @@ export function PropertyOfferForm({
                         Combined Estimated Tax ({roundCurrency((gstApplicable ? Number(watchedValues?.gst?.percentage ?? 0) : 0) + (regApplicable ? Number(watchedValues?.registration?.registrationPercentage ?? 0) : 0))}%)
                       </span>
                       <span className="ml-2 text-xs text-[var(--text-secondary)]">
-                        {liveBreakdown.amenities.totalAdded > 0
-                          ? `Applied to Basic + Additional Amenities (${fmt(
-                              liveBreakdown.gst.taxableBase || liveBreakdown.registration.taxableBase
-                            )})`
-                          : `Applied to Basic Price (${fmt(
-                              liveBreakdown.basicPrice || liveBreakdown.quotedPackagePrice
-                            )})`}
+                        {liveBreakdown.gst.taxableBase === liveBreakdown.registration.taxableBase
+                          ? `Applied to ${fmt(
+                              liveBreakdown.gst.taxableBase ||
+                                liveBreakdown.basicPrice ||
+                                liveBreakdown.quotedPackagePrice
+                            )}`
+                          : `GST Base: ${fmt(liveBreakdown.gst.taxableBase)} · Reg Base: ${fmt(
+                              liveBreakdown.registration.taxableBase
+                            )}`}
                       </span>
                     </div>
                     <Badge
@@ -1550,52 +1564,176 @@ export function PropertyOfferForm({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="rounded-lg border border-[var(--border-subtle)] p-3 space-y-2">
+                    <div className="rounded-lg border border-[var(--border-subtle)] p-3 space-y-2.5">
                       <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
                         <input type="checkbox" {...register('gst.applicable')} />
                         <span>Enable GST</span>
                       </label>
                       {gstApplicable && (
-                        <div className="space-y-1">
-                          <Label htmlFor="simp-gst-pct" className="text-xs">GST (%)</Label>
-                          <Controller
-                            control={control}
-                            name="gst.percentage"
-                            render={({ field }) => (
-                              <NumericTextInput
-                                id="simp-gst-pct"
-                                max={100}
-                                className="min-h-9"
-                                value={field.value}
-                                onValueChange={field.onChange}
-                              />
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {gstMethod !== 'manual' ? (
+                              <div className="space-y-1">
+                                <Label htmlFor="simp-gst-pct" className="text-xs">GST (%)</Label>
+                                <Controller
+                                  control={control}
+                                  name="gst.percentage"
+                                  render={({ field }) => (
+                                    <NumericTextInput
+                                      id="simp-gst-pct"
+                                      max={100}
+                                      className="min-h-9"
+                                      value={field.value}
+                                      onValueChange={field.onChange}
+                                    />
+                                  )}
+                                />
+                              </div>
+                            ) : (
+                              <div className="space-y-1">
+                                <Label htmlFor="simp-gst-manual" className="text-xs">Manual GST ({currency})</Label>
+                                <Controller
+                                  control={control}
+                                  name="gst.manualAmount"
+                                  render={({ field }) => (
+                                    <NumericTextInput
+                                      id="simp-gst-manual"
+                                      className="min-h-9"
+                                      value={field.value}
+                                      onValueChange={field.onChange}
+                                    />
+                                  )}
+                                />
+                              </div>
                             )}
-                          />
+                            <div className="space-y-1">
+                              <Label htmlFor="simp-gst-method" className="text-xs">GST Calculation Base</Label>
+                              <Select
+                                id="simp-gst-method"
+                                className="min-h-9 py-1 text-xs"
+                                {...register('gst.calculationMethod')}
+                              >
+                                <option value="percentage_basic">Base Price only</option>
+                                <option value="percentage_basic_amenities">Base Price + Amenities</option>
+                                <option value="percentage_basic_amenities_floor_facing">
+                                  Base + Amenities + Floor &amp; Facing
+                                </option>
+                                <option value="percentage_basic_amenities_parking">
+                                  Base + Amenities + Parking
+                                </option>
+                                <option value="percentage_custom">Custom Base Amount</option>
+                                <option value="manual">Manual GST Amount</option>
+                              </Select>
+                            </div>
+                          </div>
+                          {gstMethod === 'percentage_custom' && (
+                            <div className="space-y-1">
+                              <Label htmlFor="simp-gst-custom" className="text-xs">Custom GST Base ({currency})</Label>
+                              <Controller
+                                control={control}
+                                name="gst.customTaxableAmount"
+                                render={({ field }) => (
+                                  <NumericTextInput
+                                    id="simp-gst-custom"
+                                    className="min-h-9"
+                                    value={field.value}
+                                    onValueChange={field.onChange}
+                                  />
+                                )}
+                              />
+                            </div>
+                          )}
+                          <p className="text-[11px] text-[var(--text-secondary)]">
+                            {gstMethod === 'manual'
+                              ? `Manual GST: ${fmt(liveBreakdown.gst.amount)}`
+                              : `Base: ${fmt(liveBreakdown.gst.taxableBase)} → GST: ${fmt(liveBreakdown.gst.amount)}`}
+                          </p>
                         </div>
                       )}
                     </div>
 
-                    <div className="rounded-lg border border-[var(--border-subtle)] p-3 space-y-2">
+                    <div className="rounded-lg border border-[var(--border-subtle)] p-3 space-y-2.5">
                       <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
                         <input type="checkbox" {...register('registration.applicable')} />
                         <span>Enable Registration</span>
                       </label>
                       {regApplicable && (
-                        <div className="space-y-1">
-                          <Label htmlFor="simp-reg-pct" className="text-xs">Registration (%)</Label>
-                          <Controller
-                            control={control}
-                            name="registration.registrationPercentage"
-                            render={({ field }) => (
-                              <NumericTextInput
-                                id="simp-reg-pct"
-                                max={100}
-                                className="min-h-9"
-                                value={field.value}
-                                onValueChange={field.onChange}
-                              />
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {regMethod !== 'manual' ? (
+                              <div className="space-y-1">
+                                <Label htmlFor="simp-reg-pct" className="text-xs">Registration (%)</Label>
+                                <Controller
+                                  control={control}
+                                  name="registration.registrationPercentage"
+                                  render={({ field }) => (
+                                    <NumericTextInput
+                                      id="simp-reg-pct"
+                                      max={100}
+                                      className="min-h-9"
+                                      value={field.value}
+                                      onValueChange={field.onChange}
+                                    />
+                                  )}
+                                />
+                              </div>
+                            ) : (
+                              <div className="space-y-1">
+                                <Label htmlFor="simp-reg-manual" className="text-xs">Manual Reg ({currency})</Label>
+                                <Controller
+                                  control={control}
+                                  name="registration.manualRegistrationAmount"
+                                  render={({ field }) => (
+                                    <NumericTextInput
+                                      id="simp-reg-manual"
+                                      className="min-h-9"
+                                      value={field.value}
+                                      onValueChange={field.onChange}
+                                    />
+                                  )}
+                                />
+                              </div>
                             )}
-                          />
+                            <div className="space-y-1">
+                              <Label htmlFor="simp-reg-method" className="text-xs">Registration Base</Label>
+                              <Select
+                                id="simp-reg-method"
+                                className="min-h-9 py-1 text-xs"
+                                {...register('registration.calculationMethod')}
+                              >
+                                <option value="percentage_basic">Base Price only</option>
+                                <option value="percentage_basic_amenities">Base Price + Amenities</option>
+                                <option value="percentage_basic_amenities_floor_facing">
+                                  Base + Amenities + Floor &amp; Facing
+                                </option>
+                                <option value="percentage_agreement">Agreement Value (incl. Parking)</option>
+                                <option value="percentage_custom">Custom Base Amount</option>
+                                <option value="manual">Manual Reg Amount</option>
+                              </Select>
+                            </div>
+                          </div>
+                          {regMethod === 'percentage_custom' && (
+                            <div className="space-y-1">
+                              <Label htmlFor="simp-reg-custom" className="text-xs">Custom Reg Base ({currency})</Label>
+                              <Controller
+                                control={control}
+                                name="registration.customTaxableAmount"
+                                render={({ field }) => (
+                                  <NumericTextInput
+                                    id="simp-reg-custom"
+                                    className="min-h-9"
+                                    value={field.value}
+                                    onValueChange={field.onChange}
+                                  />
+                                )}
+                              />
+                            </div>
+                          )}
+                          <p className="text-[11px] text-[var(--text-secondary)]">
+                            {regMethod === 'manual'
+                              ? `Manual Reg: ${fmt(liveBreakdown.registration.registrationFee)}`
+                              : `Base: ${fmt(liveBreakdown.registration.taxableBase)} → Reg: ${fmt(liveBreakdown.registration.registrationFee)}`}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -1665,10 +1803,13 @@ export function PropertyOfferForm({
                         <div className="space-y-1">
                           <Label htmlFor="gst-method">Method</Label>
                           <Select id="gst-method" {...register('gst.calculationMethod')}>
-                            <option value="percentage_basic">% of Basic Price</option>
-                            <option value="percentage_basic_amenities">% of Basic + Amenities</option>
-                            <option value="percentage_basic_amenities_parking">% of Basic + Amenities + Parking</option>
-                            <option value="percentage_custom">% of Custom Base</option>
+                            <option value="percentage_basic">Base Price only</option>
+                            <option value="percentage_basic_amenities">Base Price + Amenities</option>
+                            <option value="percentage_basic_amenities_floor_facing">
+                              Base Price + Amenities + Floor Rise &amp; Facing
+                            </option>
+                            <option value="percentage_basic_amenities_parking">Base + Amenities + Parking</option>
+                            <option value="percentage_custom">Custom Base</option>
                             <option value="manual">Manual Amount</option>
                           </Select>
                         </div>
@@ -1764,10 +1905,13 @@ export function PropertyOfferForm({
                           <div className="space-y-1">
                             <Label htmlFor="reg-method">Registration Basis</Label>
                             <Select id="reg-method" {...register('registration.calculationMethod')}>
-                              <option value="percentage_basic">% of Basic Price</option>
-                              <option value="percentage_basic_amenities">% of Basic + Amenities</option>
-                              <option value="percentage_agreement">% of Agreement Value</option>
-                              <option value="percentage_custom">% of Custom Base</option>
+                              <option value="percentage_basic">Base Price only</option>
+                              <option value="percentage_basic_amenities">Base Price + Amenities</option>
+                              <option value="percentage_basic_amenities_floor_facing">
+                                Base Price + Amenities + Floor Rise &amp; Facing
+                              </option>
+                              <option value="percentage_agreement">Agreement Value</option>
+                              <option value="percentage_custom">Custom Base</option>
                               <option value="manual">Manual Amount</option>
                             </Select>
                           </div>

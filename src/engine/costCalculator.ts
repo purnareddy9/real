@@ -2,9 +2,11 @@ import type {
   AdditionalExpense,
   AuditTrailLine,
   CustomTaxItem,
+  GstCalculationMethod,
   ImpliedPackageBreakdown,
   PropertyCostBreakdown,
   PropertyOffer,
+  RegistrationCalculationMethod,
   ValidationWarning,
 } from '@/types/property';
 import { roundCurrency } from '@/utils/formatters';
@@ -583,6 +585,45 @@ export function calculatePropertyCost(
     });
   }
 
+  const resolveForwardTaxBase = (
+    method: GstCalculationMethod | RegistrationCalculationMethod,
+    customAmount: number
+  ): { taxableBase: number; label: string } => {
+    switch (method) {
+      case 'percentage_basic':
+        return { taxableBase: baseRef, label: 'Basic Price' };
+      case 'percentage_basic_amenities':
+        return {
+          taxableBase: roundCurrency(baseRef + amenitiesTotalAdded),
+          label: amenitiesTotalAdded > 0 ? 'Basic + Amenities' : 'Basic Price',
+        };
+      case 'percentage_basic_amenities_floor_facing': {
+        const addedExtras = roundCurrency(amenitiesTotalAdded + floorRiseAmount + facingAmount);
+        return {
+          taxableBase: roundCurrency(baseRef + addedExtras),
+          label: addedExtras > 0 ? 'Basic + Amenities + Floor Rise + Facing' : 'Basic Price',
+        };
+      }
+      case 'percentage_basic_amenities_parking':
+        return {
+          taxableBase: roundCurrency(baseRef + amenitiesTotalAdded + parkingTotalAdded),
+          label: 'Basic + Amenities + Parking',
+        };
+      case 'percentage_agreement':
+        return { taxableBase: agreementValue, label: 'Agreement Value' };
+      case 'percentage_custom':
+        return {
+          taxableBase: Math.max(0, roundCurrency(sanitizeNumber(customAmount))),
+          label: 'Custom Base',
+        };
+      case 'manual':
+        return {
+          taxableBase: Math.max(0, roundCurrency(sanitizeNumber(customAmount))) || agreementValue,
+          label: 'Manual',
+        };
+    }
+  };
+
   if (taxMode === 'simplified') {
     const gstPct = gst.applicable ? Math.max(0, sanitizeNumber(gst.percentage)) : 0;
     const regPct = reg.applicable ? Math.max(0, sanitizeNumber(reg.registrationPercentage)) : 0;
@@ -592,8 +633,13 @@ export function calculatePropertyCost(
         : 0;
     const combinedPct = roundCurrency(gstPct + regPct + stampPct);
 
-    gstTaxableBase = roundCurrency(baseRef + amenitiesTotalAdded);
-    regTaxableBase = roundCurrency(baseRef + amenitiesTotalAdded);
+    const effectiveGstMethod = gst.calculationMethod ?? 'percentage_basic_amenities';
+    const effectiveRegMethod = reg.calculationMethod ?? 'percentage_basic_amenities';
+    const resolvedGst = resolveForwardTaxBase(effectiveGstMethod, gst.customTaxableAmount);
+    const resolvedReg = resolveForwardTaxBase(effectiveRegMethod, reg.customTaxableAmount);
+
+    gstTaxableBase = effectiveGstMethod === 'manual' ? 0 : resolvedGst.taxableBase;
+    regTaxableBase = resolvedReg.taxableBase;
 
     if (simplifiedTax.manualOverrideEnabled && !gstIncluded && !regIncluded) {
       const overrideAmt = Math.max(0, roundCurrency(sanitizeNumber(simplifiedTax.manualOverrideAmount)));
@@ -618,7 +664,10 @@ export function calculatePropertyCost(
       });
     } else {
       if (gst.applicable) {
-        const rawGst = roundCurrency(gstTaxableBase * (gstPct / 100));
+        const isManualGst = effectiveGstMethod === 'manual';
+        const rawGst = isManualGst
+          ? Math.max(0, roundCurrency(sanitizeNumber(gst.manualAmount)))
+          : roundCurrency(gstTaxableBase * (gstPct / 100));
         if (gstIncluded) {
           gstAmount = 0;
           gstIsEstimated = false;
@@ -632,15 +681,14 @@ export function calculatePropertyCost(
             rawAmount: rawGst,
             countedAmount: 0,
             isEstimated: false,
-            isManualOverride: false,
+            isManualOverride: isManualGst,
           });
         } else {
           gstAmount = rawGst;
-          gstIsEstimated = !simplifiedTax.isConfirmed;
-          gstExplanation =
-            amenitiesTotalAdded > 0
-              ? `${gstPct}% of (Basic Price + Additional Amenities = ${gstTaxableBase})`
-              : `${gstPct}% of Basic Price (${gstTaxableBase})`;
+          gstIsEstimated = !isManualGst && !simplifiedTax.isConfirmed;
+          gstExplanation = isManualGst
+            ? 'Manual GST amount'
+            : `${gstPct}% of (${resolvedGst.label} = ${gstTaxableBase})`;
           auditTrail.push({
             key: 'gst',
             category: 'GST',
@@ -650,7 +698,7 @@ export function calculatePropertyCost(
             rawAmount: gstAmount,
             countedAmount: gstAmount,
             isEstimated: gstIsEstimated,
-            isManualOverride: false,
+            isManualOverride: isManualGst,
           });
         }
       } else {
@@ -668,7 +716,10 @@ export function calculatePropertyCost(
       }
 
       if (reg.applicable) {
-        const rawReg = roundCurrency(regTaxableBase * (regPct / 100));
+        const isManualReg = effectiveRegMethod === 'manual';
+        const rawReg = isManualReg
+          ? Math.max(0, roundCurrency(sanitizeNumber(reg.manualRegistrationAmount)))
+          : roundCurrency(regTaxableBase * (regPct / 100));
         const rawStamp = reg.stampDutyUsePercentage
           ? roundCurrency(regTaxableBase * (stampPct / 100))
           : Math.max(0, roundCurrency(sanitizeNumber(reg.stampDutyManualAmount)));
@@ -680,12 +731,12 @@ export function calculatePropertyCost(
         registrationFee = regIncluded ? 0 : rawReg;
         stampDuty = stampIncluded ? 0 : rawStamp;
         transferCharges = regIncluded ? 0 : rawTransfer;
-        regIsEstimated = (!regIncluded || !stampIncluded) && !simplifiedTax.isConfirmed;
+        regIsEstimated = ((!regIncluded && !isManualReg) || !stampIncluded) && !simplifiedTax.isConfirmed;
         regExplanation = regIncluded
           ? `Included in quoted price (${regPct}% ref)`
-          : amenitiesTotalAdded > 0
-          ? `${regPct}% of (Basic Price + Additional Amenities = ${regTaxableBase})`
-          : `${regPct}% of Basic Price (${regTaxableBase})`;
+          : isManualReg
+          ? 'Manual registration fee'
+          : `${regPct}% of (${resolvedReg.label} = ${regTaxableBase})`;
 
         auditTrail.push({
           key: 'registration-fee',
@@ -695,8 +746,8 @@ export function calculatePropertyCost(
           status: regIncluded ? 'included_in_quote' : 'counted',
           rawAmount: rawReg,
           countedAmount: registrationFee,
-          isEstimated: !regIncluded && !simplifiedTax.isConfirmed,
-          isManualOverride: false,
+          isEstimated: !regIncluded && !isManualReg && !simplifiedTax.isConfirmed,
+          isManualOverride: isManualReg,
         });
 
         if (rawStamp > 0) {
@@ -706,9 +757,7 @@ export function calculatePropertyCost(
             label: 'Stamp Duty',
             formula: stampIncluded
               ? 'Included in quoted price'
-              : amenitiesTotalAdded > 0
-              ? `${stampPct}% of (Basic Price + Additional Amenities = ${regTaxableBase})`
-              : `${stampPct}% of Basic Price`,
+              : `${stampPct}% of (${resolvedReg.label} = ${regTaxableBase})`,
             status: stampIncluded ? 'included_in_quote' : 'counted',
             rawAmount: rawStamp,
             countedAmount: stampDuty,
@@ -734,43 +783,17 @@ export function calculatePropertyCost(
     // Detailed Tax Mode
     if (gst.applicable) {
       const pct = Math.max(0, sanitizeNumber(gst.percentage));
-      switch (gst.calculationMethod) {
-        case 'percentage_basic':
-          gstTaxableBase = basicPrice > 0 ? basicPrice : quotedPackagePrice;
-          gstIsEstimated = true;
-          gstExplanation = `${pct}% of Basic Price (${gstTaxableBase})`;
-          gstAmount = roundCurrency(gstTaxableBase * (pct / 100));
-          break;
-        case 'percentage_basic_amenities':
-          gstTaxableBase = roundCurrency(
-            (basicPrice > 0 ? basicPrice : quotedPackagePrice) + amenitiesTotalAdded
-          );
-          gstIsEstimated = true;
-          gstExplanation = `${pct}% of (Basic Price + Additional Amenities = ${gstTaxableBase})`;
-          gstAmount = roundCurrency(gstTaxableBase * (pct / 100));
-          break;
-        case 'percentage_basic_amenities_parking':
-          gstTaxableBase = roundCurrency(
-            (basicPrice > 0 ? basicPrice : quotedPackagePrice) +
-              amenitiesTotalAdded +
-              parkingTotalAdded
-          );
-          gstIsEstimated = true;
-          gstExplanation = `${pct}% of (Basic Price + Amenities + Parking = ${gstTaxableBase})`;
-          gstAmount = roundCurrency(gstTaxableBase * (pct / 100));
-          break;
-        case 'percentage_custom':
-          gstTaxableBase = Math.max(0, roundCurrency(sanitizeNumber(gst.customTaxableAmount)));
-          gstIsEstimated = true;
-          gstExplanation = `${pct}% of Custom Taxable Base (${gstTaxableBase})`;
-          gstAmount = roundCurrency(gstTaxableBase * (pct / 100));
-          break;
-        case 'manual':
-          gstTaxableBase = 0;
-          gstIsEstimated = false;
-          gstAmount = Math.max(0, roundCurrency(sanitizeNumber(gst.manualAmount)));
-          gstExplanation = 'Manual GST amount';
-          break;
+      if (gst.calculationMethod === 'manual') {
+        gstTaxableBase = 0;
+        gstIsEstimated = false;
+        gstAmount = Math.max(0, roundCurrency(sanitizeNumber(gst.manualAmount)));
+        gstExplanation = 'Manual GST amount';
+      } else {
+        const resolvedGst = resolveForwardTaxBase(gst.calculationMethod, gst.customTaxableAmount);
+        gstTaxableBase = resolvedGst.taxableBase;
+        gstIsEstimated = true;
+        gstExplanation = `${pct}% of (${resolvedGst.label} = ${gstTaxableBase})`;
+        gstAmount = roundCurrency(gstTaxableBase * (pct / 100));
       }
 
       if (gstIncluded) {
@@ -828,41 +851,19 @@ export function calculatePropertyCost(
 
     if (reg.applicable) {
       const regPct = Math.max(0, sanitizeNumber(reg.registrationPercentage));
+      const resolvedReg = resolveForwardTaxBase(reg.calculationMethod, reg.customTaxableAmount);
+      regTaxableBase = resolvedReg.taxableBase;
 
-      switch (reg.calculationMethod) {
-        case 'percentage_basic':
-          regTaxableBase = baseRef;
-          regIsEstimated = true;
-          registrationFee = roundCurrency(regTaxableBase * (regPct / 100));
-          regExplanation = `Reg ${regPct}% of Basic Price (${regTaxableBase})`;
-          break;
-        case 'percentage_basic_amenities':
-          regTaxableBase = roundCurrency(baseRef + amenitiesTotalAdded);
-          regIsEstimated = true;
-          registrationFee = roundCurrency(regTaxableBase * (regPct / 100));
-          regExplanation = `Reg ${regPct}% of (Basic Price + Additional Amenities = ${regTaxableBase})`;
-          break;
-        case 'percentage_agreement':
-          regTaxableBase = agreementValue;
-          regIsEstimated = true;
-          registrationFee = roundCurrency(regTaxableBase * (regPct / 100));
-          regExplanation = `Reg ${regPct}% of Agreement Value (${regTaxableBase})`;
-          break;
-        case 'percentage_custom':
-          regTaxableBase = Math.max(0, roundCurrency(sanitizeNumber(reg.customTaxableAmount)));
-          regIsEstimated = true;
-          registrationFee = roundCurrency(regTaxableBase * (regPct / 100));
-          regExplanation = `Reg ${regPct}% of Custom Base (${regTaxableBase})`;
-          break;
-        case 'manual':
-          regTaxableBase =
-            Math.max(0, roundCurrency(sanitizeNumber(reg.customTaxableAmount))) || agreementValue;
-          registrationFee = Math.max(
-            0,
-            roundCurrency(sanitizeNumber(reg.manualRegistrationAmount))
-          );
-          regExplanation = 'Manual registration fee';
-          break;
+      if (reg.calculationMethod === 'manual') {
+        registrationFee = Math.max(
+          0,
+          roundCurrency(sanitizeNumber(reg.manualRegistrationAmount))
+        );
+        regExplanation = 'Manual registration fee';
+      } else {
+        regIsEstimated = true;
+        registrationFee = roundCurrency(regTaxableBase * (regPct / 100));
+        regExplanation = `Reg ${regPct}% of (${resolvedReg.label} = ${regTaxableBase})`;
       }
 
       const stampPct = Math.max(0, sanitizeNumber(reg.stampDutyPercentage));
@@ -1166,13 +1167,14 @@ export function calculatePropertyCost(
       taxMode === 'simplified' ? gst.applicable && gstIncluded : (gst.applicable || incPkg.gst) && gstIncluded;
     if (gstActiveForPkg) {
       const pct = Math.max(0, sanitizeNumber(gst.percentage)) / 100;
-      const effectiveGstMethod = taxMode === 'simplified' ? 'percentage_basic_amenities' : gst.calculationMethod;
+      const effectiveGstMethod = gst.calculationMethod ?? 'percentage_basic_amenities';
       switch (effectiveGstMethod) {
         case 'percentage_basic':
           gstPctOnB = pct * (1 + frPctOnB + facPctOnB);
           gstFixedInPkg = pct * (frFixedInPkg + facFixedInPkg);
           break;
         case 'percentage_basic_amenities':
+        case 'percentage_basic_amenities_floor_facing':
           gstPctOnB = pct * (1 + frPctOnB + facPctOnB);
           gstFixedInPkg = pct * (frFixedInPkg + facFixedInPkg + includedAmenitiesRefValue);
           break;
@@ -1206,8 +1208,7 @@ export function calculatePropertyCost(
 
     let regBaseA = 0;
     let regBaseC = 0;
-    const effectiveRegMethod =
-      taxMode === 'simplified' ? 'percentage_basic_amenities' : reg.calculationMethod;
+    const effectiveRegMethod = reg.calculationMethod ?? 'percentage_basic_amenities';
     if (regActiveForPkg) {
       switch (effectiveRegMethod) {
         case 'percentage_basic':
@@ -1215,6 +1216,7 @@ export function calculatePropertyCost(
           regBaseC = frFixedInPkg + facFixedInPkg;
           break;
         case 'percentage_basic_amenities':
+        case 'percentage_basic_amenities_floor_facing':
           regBaseA = 1 + frPctOnB + facPctOnB;
           regBaseC = frFixedInPkg + facFixedInPkg + includedAmenitiesRefValue;
           break;

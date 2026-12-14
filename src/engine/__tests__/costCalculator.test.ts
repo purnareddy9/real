@@ -87,6 +87,55 @@ describe('calculatePropertyCost', () => {
     expect(Math.round(pkgResult.impliedPackage?.includedRegistration ?? 0)).toBe(746667);
   });
 
+  it('supports base price only, base + amenities, and base + amenities + floor rise + facing dropdown options for both GST and registration', () => {
+    const offer = createEmptyPropertyOffer('Basis Switcher');
+    offer.basicInfo.flatSizeSft = 1350;
+    offer.basicPrice = { pricePerSft: 6800, totalBasicPrice: 9180000, lastEditedField: 'per_sft' };
+    offer.amenitiesAndParking.amenities = { inclusion: 'additional', amount: 600000 };
+    offer.floorRise = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'total_per_sft',
+      startingFloor: 5,
+      selectedFloor: 6,
+      rate: 50, // 67,500
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    offer.facingCharges = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'per_sft',
+      rate: 100, // 1,35,000
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+
+    // 1. Base Price only for both
+    offer.gst.calculationMethod = 'percentage_basic';
+    offer.registration.calculationMethod = 'percentage_basic';
+    let res = calculatePropertyCost(offer);
+    expect(res.gst.taxableBase).toBe(9180000);
+    expect(res.gst.amount).toBe(459000);
+    expect(res.registration.taxableBase).toBe(9180000);
+    expect(res.registration.registrationFee).toBe(688500);
+
+    // 2. Base + Amenities for GST, Base + Amenities + Floor Rise & Facing for Registration
+    offer.gst.calculationMethod = 'percentage_basic_amenities';
+    offer.registration.calculationMethod = 'percentage_basic_amenities_floor_facing';
+    res = calculatePropertyCost(offer);
+    expect(res.gst.taxableBase).toBe(9780000);
+    expect(res.gst.amount).toBe(489000);
+    expect(res.registration.taxableBase).toBe(9982500); // 91,80,000 + 6,00,000 + 67,500 + 1,35,000
+    expect(res.registration.registrationFee).toBe(748687.5);
+
+    // 3. Base + Amenities + Floor Rise & Facing for GST too
+    offer.gst.calculationMethod = 'percentage_basic_amenities_floor_facing';
+    res = calculatePropertyCost(offer);
+    expect(res.gst.taxableBase).toBe(9982500);
+    expect(res.gst.amount).toBe(499125);
+  });
+
   it('computes price per SFT from entered total basic price', () => {
     const offer = createEmptyPropertyOffer('Test B');
     offer.basicInfo.flatSizeSft = 1600;
