@@ -135,6 +135,9 @@ export const propertyOfferSchema = z.object({
     z.object({
       id: z.string(),
       name: z.string().trim().min(1, 'Expense name is required'),
+      calculationType: z.enum(['fixed', 'per_sft', 'per_sft_months']).optional(),
+      ratePerSft: nonNegativeNumber.optional(),
+      months: nonNegativeNumber.optional(),
       amount: nonNegativeNumber,
       applicable: z.boolean().default(true),
       includedInQuotedPrice: z.boolean(),

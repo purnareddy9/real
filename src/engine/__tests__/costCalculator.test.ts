@@ -977,4 +977,55 @@ describe('calculatePropertyCost', () => {
     expect(sheet.grandTotalRow.strikeValueText).toBe('₹1,18,00,325');
     expect(sheet.termsLines.some((l) => l.includes('Registration charges and stamp duty'))).toBe(true);
   });
+
+  it('auto-calculates per-SFT and per-SFT-per-month additional charges under Additional Charges', () => {
+    const offer = createEmptyPropertyOffer('Auto Additional Charges');
+    offer.basicInfo.flatSizeSft = 1350;
+    offer.basicPrice = { pricePerSft: 6800, totalBasicPrice: 9180000, lastEditedField: 'per_sft' };
+    offer.additionalExpenses = [
+      createEmptyExpense({
+        id: 'corpus',
+        name: 'Corpus Fund',
+        calculationType: 'per_sft',
+        ratePerSft: 50,
+        category: 'Corpus & Maintenance',
+      }),
+      createEmptyExpense({
+        id: 'maint',
+        name: 'Maintenance Advance',
+        calculationType: 'per_sft_months',
+        ratePerSft: 3,
+        months: 24,
+        category: 'Corpus & Maintenance',
+      }),
+      createEmptyExpense({
+        id: 'doc',
+        name: 'Documentation',
+        calculationType: 'fixed',
+        amount: 20000,
+      }),
+      createEmptyExpense({
+        id: 'water',
+        name: 'Water Charges',
+        calculationType: 'fixed',
+        amount: 70000,
+      }),
+    ];
+
+    const breakdown = calculatePropertyCost(offer);
+    expect(breakdown.otherExpenses.items[0].amount).toBe(67500); // 50 * 1350
+    expect(breakdown.otherExpenses.items[1].amount).toBe(97200); // 3 * 24 * 1350
+    expect(breakdown.otherExpenses.totalAdded).toBe(254700); // 67500 + 97200 + 20000 + 70000
+
+    // Updating flat size recalculates Additional Charges automatically
+    offer.basicInfo.flatSizeSft = 1500;
+    const updatedBd = calculatePropertyCost(offer);
+    expect(updatedBd.otherExpenses.items[0].amount).toBe(75000); // 50 * 1500
+    expect(updatedBd.otherExpenses.items[1].amount).toBe(108000); // 3 * 24 * 1500
+    expect(updatedBd.otherExpenses.totalAdded).toBe(273000);
+
+    const sheet = buildCostSheetData(offer, updatedBd, 'INR', 'indian');
+    const groupedHeader = sheet.sectionBRows.find((r) => r.key === 'additional-charges-header');
+    expect(groupedHeader?.valueText).toBe('₹2,73,000');
+  });
 });

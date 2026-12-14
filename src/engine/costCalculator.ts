@@ -1043,13 +1043,33 @@ export function calculatePropertyCost(
 
   const evaluatedExpenses: Array<AdditionalExpense & { countedInTotal: boolean }> =
     offer.additionalExpenses.map((exp) => {
-      const amt = Math.max(0, roundCurrency(sanitizeNumber(exp.amount)));
-      if (exp.amount < 0) {
+      const calcType = exp.calculationType ?? 'fixed';
+      const safeRate = sanitizeNumber(exp.ratePerSft);
+      const safeMonths = sanitizeNumber(exp.months);
+      const safeSft = Math.max(0, flatSizeSft);
+
+      let amt = Math.max(0, roundCurrency(sanitizeNumber(exp.amount)));
+      let formulaDetail = '';
+      if (calcType === 'per_sft') {
+        amt = Math.max(0, roundCurrency(Math.max(0, safeRate) * safeSft));
+        formulaDetail = ` • ${Math.max(0, safeRate)}/SFT × ${safeSft} SFT`;
+      } else if (calcType === 'per_sft_months') {
+        amt = Math.max(
+          0,
+          roundCurrency(Math.max(0, safeRate) * Math.max(0, safeMonths) * safeSft)
+        );
+        formulaDetail = ` • ${Math.max(0, safeRate)}/SFT × ${Math.max(0, safeMonths)} mo × ${safeSft} SFT`;
+      }
+
+      if (
+        (calcType === 'fixed' && exp.amount < 0) ||
+        (calcType !== 'fixed' && (safeRate < 0 || safeMonths < 0))
+      ) {
         warnings.push({
           code: `NEGATIVE_EXPENSE_${exp.id}`,
           severity: 'error',
           field: 'additionalExpenses',
-          message: `Expense "${exp.name || 'Unnamed'}" cannot have a negative amount.`,
+          message: `Expense "${exp.name || 'Unnamed'}" cannot have negative amounts or rates.`,
         });
       }
 
@@ -1058,7 +1078,7 @@ export function calculatePropertyCost(
           key: `exp-${exp.id}`,
           category: 'Handover & Other',
           label: exp.name || 'Unnamed Expense',
-          formula: `${exp.category} • Marked not applicable`,
+          formula: `${exp.category}${formulaDetail} • Marked not applicable`,
           status: 'not_applicable',
           rawAmount: 0,
           countedAmount: 0,
@@ -1074,7 +1094,7 @@ export function calculatePropertyCost(
           key: `exp-${exp.id}`,
           category: 'Handover & Other',
           label: exp.name || 'Unnamed Expense',
-          formula: `${exp.category} • Included in quoted price (not double-counted)`,
+          formula: `${exp.category}${formulaDetail} • Included in quoted price (not double-counted)`,
           status: 'included_in_quote',
           rawAmount: amt,
           countedAmount: 0,
@@ -1105,7 +1125,7 @@ export function calculatePropertyCost(
         key: `exp-${exp.id}`,
         category: 'Handover & Other',
         label: exp.name || 'Unnamed Expense',
-        formula: `${exp.category} • ${exp.requirement === 'mandatory' ? 'Mandatory' : 'Optional'}${
+        formula: `${exp.category}${formulaDetail} • ${exp.requirement === 'mandatory' ? 'Mandatory' : 'Optional'}${
           !shouldCount ? ' (excluded by global setting)' : ''
         }`,
         status: shouldCount ? 'counted' : 'excluded',

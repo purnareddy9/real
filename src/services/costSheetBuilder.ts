@@ -20,6 +20,7 @@ export interface CostSheetRow {
 export interface CostSheetOptions {
   includeRegistrationInSheet?: boolean;
   includeOptionalExpenses?: boolean;
+  groupAdditionalCharges?: boolean;
   originalRackRatePerSft?: number;
   validUntil?: string;
   customTerms?: string;
@@ -321,17 +322,58 @@ export function buildCostSheetData(
     subtotalB += tax.countedAmount;
   });
 
-  breakdown.otherExpenses.items.forEach((exp) => {
-    if (!exp.applicable) return;
-    if (!includeOptional && exp.requirement === 'optional') return;
-    const counted = exp.countedInTotal && !exp.includedInQuotedPrice ? exp.amount : 0;
-    sectionBRows.push({
-      key: `expense-${exp.id}`,
-      label: exp.notes ? `${exp.name} (${exp.notes})` : exp.name,
-      valueText: exp.includedInQuotedPrice ? 'Included' : fmt(exp.amount),
-    });
-    subtotalB += counted;
-  });
+  const activeExpenses = breakdown.otherExpenses.items.filter(
+    (exp) => exp.applicable && (includeOptional || exp.requirement === 'mandatory')
+  );
+
+  const additionalChargesTotal = roundCurrency(
+    activeExpenses.reduce(
+      (sum, exp) => sum + (exp.countedInTotal && !exp.includedInQuotedPrice ? exp.amount : 0),
+      0
+    )
+  );
+
+  if (activeExpenses.length > 0) {
+    if (options.groupAdditionalCharges) {
+      sectionBRows.push({
+        key: 'additional-charges-grouped',
+        label: 'Additional Charges',
+        valueText: fmt(additionalChargesTotal),
+      });
+    } else {
+      if (activeExpenses.length > 1) {
+        sectionBRows.push({
+          key: 'additional-charges-header',
+          label: 'Additional Charges (Breakdown)',
+          valueText: fmt(additionalChargesTotal),
+          isSubtleNote: true,
+        });
+      }
+      activeExpenses.forEach((exp) => {
+        const calcType = exp.calculationType ?? 'fixed';
+        let rateFormula = '';
+        if (calcType === 'per_sft') {
+          rateFormula = `${fmt(exp.ratePerSft ?? 0)} per sq.ft. × ${formatNumber(
+            sft,
+            numberingSystem
+          )} SFT`;
+        } else if (calcType === 'per_sft_months') {
+          rateFormula = `${fmt(exp.ratePerSft ?? 0)}/SFT × ${exp.months ?? 0} months × ${formatNumber(
+            sft,
+            numberingSystem
+          )} SFT`;
+        }
+        const descParts = [rateFormula, exp.notes?.trim()].filter(Boolean);
+        const prefix = activeExpenses.length > 1 ? '• ' : '';
+        sectionBRows.push({
+          key: `expense-${exp.id}`,
+          label: `${prefix}${exp.name}${descParts.length > 0 ? ` (${descParts.join(' • ')})` : ''}`,
+          valueText: exp.includedInQuotedPrice ? 'Included' : fmt(exp.amount),
+        });
+      });
+    }
+    subtotalB += additionalChargesTotal;
+  }
 
   subtotalB = roundCurrency(subtotalB);
   const subtotalBRow: CostSheetRow = {

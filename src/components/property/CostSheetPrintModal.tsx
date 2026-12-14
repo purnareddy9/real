@@ -152,6 +152,7 @@ export function CostSheetPrintModal({
   onClose,
 }: CostSheetPrintModalProps) {
   const [includeRegInSheet, setIncludeRegInSheet] = React.useState(true);
+  const [groupAdditionalCharges, setGroupAdditionalCharges] = React.useState(false);
   const [rackRatePerSft, setRackRatePerSft] = React.useState<number>(0);
   const [validUntil, setValidUntil] = React.useState<string>('');
   const [customTerms, setCustomTerms] = React.useState<string>('');
@@ -176,6 +177,7 @@ export function CostSheetPrintModal({
     return buildCostSheetData(offer, breakdown, currency, numberingSystem, {
       includeRegistrationInSheet: includeRegInSheet,
       includeOptionalExpenses,
+      groupAdditionalCharges,
       originalRackRatePerSft: rackRatePerSft,
       validUntil,
       customTerms,
@@ -187,6 +189,7 @@ export function CostSheetPrintModal({
     numberingSystem,
     includeRegInSheet,
     includeOptionalExpenses,
+    groupAdditionalCharges,
     rackRatePerSft,
     validUntil,
     customTerms,
@@ -288,7 +291,7 @@ export function CostSheetPrintModal({
                 onChange={(e) => setCustomTerms(e.target.value)}
               />
             </div>
-            <div className="flex items-end pb-1">
+            <div className="flex flex-col justify-end gap-1.5 pb-0.5">
               <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--text-primary)]">
                 <input
                   type="checkbox"
@@ -296,6 +299,14 @@ export function CostSheetPrintModal({
                   onChange={(e) => setIncludeRegInSheet(e.target.checked)}
                 />
                 <span>Include Registration in Total (B)</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  checked={groupAdditionalCharges}
+                  onChange={(e) => setGroupAdditionalCharges(e.target.checked)}
+                />
+                <span>Combine Additional Charges on 1 line</span>
               </label>
             </div>
           </div>

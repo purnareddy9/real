@@ -2,6 +2,7 @@ import type {
   AdditionalExpense,
   AppSettings,
   CustomTaxItem,
+  ExpenseCalculationType,
   ExpenseCategory,
   PropertyOffer,
   SavedComparisonGroup,
@@ -11,6 +12,7 @@ export interface ExpenseTemplate {
   name: string;
   category: ExpenseCategory;
   requirement: 'mandatory' | 'optional';
+  calculationType?: ExpenseCalculationType;
   notes: string;
 }
 
@@ -31,12 +33,14 @@ export const EXPENSE_TEMPLATES: ExpenseTemplate[] = [
     name: 'Corpus Fund',
     category: 'Corpus & Maintenance',
     requirement: 'mandatory',
+    calculationType: 'per_sft',
     notes: 'One-time society reserve fund contribution',
   },
   {
     name: 'Maintenance',
     category: 'Corpus & Maintenance',
     requirement: 'mandatory',
+    calculationType: 'per_sft_months',
     notes: 'Prepaid society maintenance / advance',
   },
   {
@@ -116,6 +120,9 @@ export function createEmptyExpense(
   return {
     id: createId('exp'),
     name: '',
+    calculationType: 'fixed',
+    ratePerSft: 0,
+    months: 0,
     amount: 0,
     applicable: true,
     includedInQuotedPrice: false,

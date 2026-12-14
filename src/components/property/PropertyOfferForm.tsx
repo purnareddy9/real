@@ -375,6 +375,9 @@ export function PropertyOfferForm({
         name: tpl.name,
         category: tpl.category,
         requirement: tpl.requirement,
+        calculationType: tpl.calculationType ?? 'fixed',
+        ratePerSft: 0,
+        months: tpl.calculationType === 'per_sft_months' ? 24 : 0,
         notes: tpl.notes,
         amount: 0,
         includedInQuotedPrice: false,
@@ -2143,10 +2146,10 @@ export function PropertyOfferForm({
             </div>
           </CollapsibleSection>
 
-          {/* F. Additional Expenses */}
+          {/* F. Additional Charges & Handover Expenses */}
           <CollapsibleSection
-            title="F. Additional & Handover Expenses"
-            subtitle="Amenities, parking, corpus fund, maintenance, floor rise, facing, water, electricity & handover"
+            title="F. Additional Charges & Handover Expenses"
+            subtitle="Corpus fund (per SFT), maintenance (per SFT × months), documentation, water & handover charges"
             icon={Sparkles}
             defaultOpen={true}
             badge={fmt(liveBreakdown.otherExpenses.totalAdded)}
@@ -2175,92 +2178,186 @@ export function PropertyOfferForm({
                 </Button>
               </div>
 
-              {expenseFields.map((field, index) => (
-                <div
-                  key={field.id}
-                  className="rounded-lg border border-[var(--border-subtle)] p-3 space-y-2.5"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                    <div className="sm:col-span-4">
-                      <Input
-                        placeholder="Expense Name"
-                        aria-label="Expense Name"
-                        {...register(`additionalExpenses.${index}.name`)}
-                      />
-                    </div>
-                    <div className="sm:col-span-3">
-                      <Controller
-                        control={control}
-                        name={`additionalExpenses.${index}.amount`}
-                        render={({ field }) => (
-                          <NumericTextInput
-                            placeholder="Amount"
-                            aria-label="Expense Amount"
-                            value={field.value}
-                            onValueChange={field.onChange}
+              {expenseFields.map((field, index) => {
+                const rowExp = watchedValues?.additionalExpenses?.[index];
+                const calcType = rowExp?.calculationType ?? 'fixed';
+                const flatSft = Math.max(0, Number(watchedValues?.basicInfo?.flatSizeSft ?? 0));
+                const rateVal = Math.max(0, Number(rowExp?.ratePerSft ?? 0));
+                const monthsVal = Math.max(0, Number(rowExp?.months ?? 0));
+                const computedRowAmount =
+                  calcType === 'per_sft'
+                    ? roundCurrency(rateVal * flatSft)
+                    : calcType === 'per_sft_months'
+                    ? roundCurrency(rateVal * monthsVal * flatSft)
+                    : Math.max(0, Number(rowExp?.amount ?? 0));
+
+                return (
+                  <div
+                    key={field.id}
+                    className="rounded-lg border border-[var(--border-subtle)] p-3 space-y-2.5"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                      <div className="sm:col-span-4 space-y-1">
+                        <Label className="text-[11px] text-[var(--text-secondary)]">Charge Name</Label>
+                        <Input
+                          placeholder="e.g. Corpus Fund, Maintenance"
+                          aria-label="Expense Name"
+                          {...register(`additionalExpenses.${index}.name`)}
+                        />
+                      </div>
+                      <div className="sm:col-span-3 space-y-1">
+                        <Label className="text-[11px] text-[var(--text-secondary)]">Calculation Basis</Label>
+                        <Select
+                          aria-label="Calculation Basis"
+                          {...register(`additionalExpenses.${index}.calculationType`)}
+                        >
+                          <option value="fixed">Fixed Amount</option>
+                          <option value="per_sft">Rate / SFT (× {flatSft || 'SFT'})</option>
+                          <option value="per_sft_months">Rate / SFT × Months</option>
+                        </Select>
+                      </div>
+                      {calcType === 'fixed' ? (
+                        <div className="sm:col-span-3 space-y-1">
+                          <Label className="text-[11px] text-[var(--text-secondary)]">Amount ({currency})</Label>
+                          <Controller
+                            control={control}
+                            name={`additionalExpenses.${index}.amount`}
+                            render={({ field }) => (
+                              <NumericTextInput
+                                placeholder="Amount"
+                                aria-label="Expense Amount"
+                                value={field.value}
+                                onValueChange={field.onChange}
+                              />
+                            )}
                           />
-                        )}
-                      />
+                        </div>
+                      ) : calcType === 'per_sft' ? (
+                        <div className="sm:col-span-3 space-y-1">
+                          <Label className="text-[11px] text-[var(--text-secondary)]">Rate / SFT ({currency})</Label>
+                          <Controller
+                            control={control}
+                            name={`additionalExpenses.${index}.ratePerSft`}
+                            render={({ field }) => (
+                              <NumericTextInput
+                                placeholder="e.g. 50"
+                                aria-label="Rate per SFT"
+                                value={field.value ?? 0}
+                                onValueChange={field.onChange}
+                              />
+                            )}
+                          />
+                        </div>
+                      ) : (
+                        <>
+                          <div className="sm:col-span-2 space-y-1">
+                            <Label className="text-[11px] text-[var(--text-secondary)]">Rate / SFT</Label>
+                            <Controller
+                              control={control}
+                              name={`additionalExpenses.${index}.ratePerSft`}
+                              render={({ field }) => (
+                                <NumericTextInput
+                                  placeholder="e.g. 3"
+                                  aria-label="Rate per SFT"
+                                  value={field.value ?? 0}
+                                  onValueChange={field.onChange}
+                                />
+                              )}
+                            />
+                          </div>
+                          <div className="sm:col-span-1 space-y-1">
+                            <Label className="text-[11px] text-[var(--text-secondary)]">Months</Label>
+                            <Controller
+                              control={control}
+                              name={`additionalExpenses.${index}.months`}
+                              render={({ field }) => (
+                                <NumericTextInput
+                                  integer
+                                  placeholder="24"
+                                  aria-label="Number of Months"
+                                  value={field.value ?? 0}
+                                  onValueChange={field.onChange}
+                                />
+                              )}
+                            />
+                          </div>
+                        </>
+                      )}
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-[11px] text-[var(--text-secondary)]">Requirement</Label>
+                        <Select
+                          aria-label="Mandatory or Optional"
+                          {...register(`additionalExpenses.${index}.requirement`)}
+                        >
+                          <option value="mandatory">Mandatory</option>
+                          <option value="optional">Optional</option>
+                        </Select>
+                      </div>
                     </div>
-                    <div className="sm:col-span-3">
-                      <Select
-                        aria-label="Category"
-                        {...register(`additionalExpenses.${index}.category`)}
-                      >
-                        {EXPENSE_CATEGORIES.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Select
-                        aria-label="Mandatory or Optional"
-                        {...register(`additionalExpenses.${index}.requirement`)}
-                      >
-                        <option value="mandatory">Mandatory</option>
-                        <option value="optional">Optional</option>
-                      </Select>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center text-xs">
+                      <div className="sm:col-span-4">
+                        <Select
+                          aria-label="Category"
+                          className="min-h-8 py-1 text-xs"
+                          {...register(`additionalExpenses.${index}.category`)}
+                        >
+                          {EXPENSE_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div className="sm:col-span-8 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-3.5">
+                          <label className="flex items-center gap-1.5 cursor-pointer font-medium">
+                            <input
+                              type="checkbox"
+                              {...register(`additionalExpenses.${index}.applicable`)}
+                            />
+                            <span>Applicable</span>
+                          </label>
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              {...register(`additionalExpenses.${index}.includedInQuotedPrice`)}
+                            />
+                            <span>Included in quote</span>
+                          </label>
+                          <label className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              {...register(`additionalExpenses.${index}.isConfirmed`)}
+                            />
+                            <span>Confirmed</span>
+                          </label>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {calcType !== 'fixed' && (
+                            <Badge variant={rowExp?.includedInQuotedPrice ? 'success' : 'primary'}>
+                              {calcType === 'per_sft'
+                                ? `${rateVal} × ${flatSft} SFT = ${fmt(computedRowAmount)}`
+                                : `${rateVal} × ${monthsVal} mo × ${flatSft} SFT = ${fmt(computedRowAmount)}`}
+                            </Badge>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => remove(index)}
+                            className="text-[var(--status-danger)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Remove
+                          </Button>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-4">
-                      <label className="flex items-center gap-1.5 cursor-pointer font-medium">
-                        <input
-                          type="checkbox"
-                          {...register(`additionalExpenses.${index}.applicable`)}
-                        />
-                        <span>Applicable</span>
-                      </label>
-                      <label className="flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          {...register(`additionalExpenses.${index}.includedInQuotedPrice`)}
-                        />
-                        <span>Included in quoted price</span>
-                      </label>
-                      <label className="flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          {...register(`additionalExpenses.${index}.isConfirmed`)}
-                        />
-                        <span>Confirmed</span>
-                      </label>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => remove(index)}
-                      className="text-[var(--status-danger)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Remove
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </CollapsibleSection>
         </div>

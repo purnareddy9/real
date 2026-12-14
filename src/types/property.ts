@@ -164,9 +164,14 @@ export interface CustomTaxItem {
   isConfirmed: boolean;
 }
 
+export type ExpenseCalculationType = 'fixed' | 'per_sft' | 'per_sft_months';
+
 export interface AdditionalExpense {
   id: string;
   name: string;
+  calculationType?: ExpenseCalculationType;
+  ratePerSft?: number;
+  months?: number;
   amount: number;
   applicable: boolean;
   includedInQuotedPrice: boolean;

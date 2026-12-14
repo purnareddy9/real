@@ -266,6 +266,13 @@ function serializeAdditionalExpenses(expenses: AdditionalExpense[]): string {
         `incl=${e.includedInQuotedPrice ? 1 : 0}`,
         `conf=${e.isConfirmed ? 1 : 0}`,
       ];
+      if (e.calculationType && e.calculationType !== 'fixed') {
+        flags.push(`ctype=${e.calculationType}`);
+        flags.push(`rate=${e.ratePerSft ?? 0}`);
+        if (e.calculationType === 'per_sft_months') {
+          flags.push(`mo=${e.months ?? 0}`);
+        }
+      }
       if (e.notes.trim()) {
         flags.push(`notes=${e.notes.replace(/[=;|]/g, ' ').trim()}`);
       }
@@ -304,6 +311,12 @@ function parseAdditionalExpensesDetail(raw: string): AdditionalExpense[] {
     items.push(
       createEmptyExpense({
         name,
+        calculationType:
+          meta.ctype === 'per_sft' || meta.ctype === 'per_sft_months'
+            ? meta.ctype
+            : 'fixed',
+        ratePerSft: Number(meta.rate) || 0,
+        months: Number(meta.mo) || 0,
         amount: Math.max(0, amount),
         category,
         requirement: meta.req === 'optional' ? 'optional' : 'mandatory',
