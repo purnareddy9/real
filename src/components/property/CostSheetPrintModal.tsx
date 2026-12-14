@@ -117,6 +117,11 @@ function CostSheetPaper({ sheet }: { sheet: CostSheetData }) {
             <CostSheetRowTr key={row.key} row={row} />
           ))}
           {sheet.subtotalCRow && <CostSheetRowTr row={sheet.subtotalCRow} />}
+          {sheet.totalAfterCRow && <CostSheetRowTr row={sheet.totalAfterCRow} />}
+          {sheet.sectionDRows.map((row) => (
+            <CostSheetRowTr key={row.key} row={row} />
+          ))}
+          {sheet.subtotalDRow && <CostSheetRowTr row={sheet.subtotalDRow} />}
           <CostSheetRowTr row={sheet.grandTotalRow} />
         </tbody>
       </table>

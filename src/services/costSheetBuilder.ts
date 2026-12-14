@@ -1,11 +1,29 @@
 import { calculatePropertyCost } from '@/engine/costCalculator';
 import type {
+  AdditionalExpense,
   CurrencyCode,
+  ExpenseCostSheetSection,
   NumberingSystem,
   PropertyCostBreakdown,
   PropertyOffer,
 } from '@/types/property';
 import { formatCurrency, formatNumber, roundCurrency } from '@/utils/formatters';
+
+export function resolveExpenseCostSheetSection(exp: {
+  name?: string;
+  category?: string;
+  costSheetSection?: ExpenseCostSheetSection;
+}): ExpenseCostSheetSection {
+  if (exp.costSheetSection === 'section_c' || exp.costSheetSection === 'section_d') {
+    return exp.costSheetSection;
+  }
+  if (exp.category === 'Utilities & Connections') return 'section_d';
+  const nameLower = (exp.name || '').toLowerCase();
+  if (/(water|manjeera|majeera|electric|power|transformer|gas|meter)/.test(nameLower)) {
+    return 'section_d';
+  }
+  return 'section_c';
+}
 
 export interface CostSheetRow {
   key: string;
@@ -39,6 +57,9 @@ export interface CostSheetData {
   totalBeforeHandoverRow: CostSheetRow | null;
   sectionCRows: CostSheetRow[];
   subtotalCRow: CostSheetRow | null;
+  totalAfterCRow: CostSheetRow | null;
+  sectionDRows: CostSheetRow[];
+  subtotalDRow: CostSheetRow | null;
   grandTotalRow: CostSheetRow;
   allInclusivePerSftText: string;
   pleaseNoteLines: string[];
@@ -49,6 +70,8 @@ export interface CostSheetData {
   subtotalB: number;
   totalBeforeHandover: number;
   subtotalC: number;
+  totalAfterC: number;
+  subtotalD: number;
   grandTotal: number;
   excludedRegistrationEstimate: number;
 }
@@ -355,83 +378,142 @@ export function buildCostSheetData(
 
   const totalBeforeHandover = roundCurrency(subtotalA + subtotalB);
 
-  // Section C Rows (Additional / Handover Charges paid at possession / handover)
+  // Split Additional / Handover Expenses cleanly into Section C (Corpus/Maint/Doc) and Section D (Water/Utilities)
   const activeExpenses = breakdown.otherExpenses.items.filter(
     (exp) => exp.applicable && (includeOptional || exp.requirement === 'mandatory')
   );
 
-  const subtotalC = roundCurrency(
-    activeExpenses.reduce(
-      (sum, exp) => sum + (exp.countedInTotal && !exp.includedInQuotedPrice ? exp.amount : 0),
-      0
-    )
+  const sectionCExpenses = activeExpenses.filter(
+    (exp) => resolveExpenseCostSheetSection(exp) === 'section_c'
+  );
+  const sectionDExpenses = activeExpenses.filter(
+    (exp) => resolveExpenseCostSheetSection(exp) === 'section_d'
   );
 
+  const sumCounted = (list: typeof activeExpenses) =>
+    roundCurrency(
+      list.reduce(
+        (sum, exp) => sum + (exp.countedInTotal && !exp.includedInQuotedPrice ? exp.amount : 0),
+        0
+      )
+    );
+
+  const formatExpenseRow = (
+    exp: AdditionalExpense & { countedInTotal: boolean }
+  ): CostSheetRow => {
+    const calcType = exp.calculationType ?? 'fixed';
+    let rateFormula = '';
+    if (calcType === 'per_sft') {
+      rateFormula = `${fmt(exp.ratePerSft ?? 0)}/SFT × ${formatNumber(
+        sft,
+        numberingSystem
+      )} SFT`;
+    } else if (calcType === 'per_sft_months') {
+      rateFormula = `${fmt(exp.ratePerSft ?? 0)}/SFT × ${exp.months ?? 0} mo × ${formatNumber(
+        sft,
+        numberingSystem
+      )} SFT`;
+    }
+    const descParts = [rateFormula, exp.notes?.trim()].filter(Boolean);
+    return {
+      key: `expense-${exp.id}`,
+      label: `${exp.name}${descParts.length > 0 ? ` (${descParts.join(' • ')})` : ''}`,
+      valueText: exp.includedInQuotedPrice ? 'Included' : fmt(exp.amount),
+    };
+  };
+
+  const subtotalC = sumCounted(sectionCExpenses);
+  const subtotalD = sumCounted(sectionDExpenses);
+
   const sectionCRows: CostSheetRow[] = [];
-  if (activeExpenses.length > 0) {
+  if (sectionCExpenses.length > 0) {
     if (options.groupAdditionalCharges) {
       sectionCRows.push({
-        key: 'additional-charges-grouped',
-        label: 'Additional / Handover Charges (Payable at Handover)',
+        key: 'section-c-grouped',
+        label: 'Section C — Corpus, Maintenance & Documentation',
         valueText: fmt(subtotalC),
       });
     } else {
       sectionCRows.push({
-        key: 'additional-charges-banner',
-        label: 'Additional / Handover Charges (C) — Payable at Handover',
+        key: 'section-c-banner',
+        label: 'Section C — Corpus, Maintenance & Documentation',
         valueText: '',
         isSectionBanner: true,
       });
-      activeExpenses.forEach((exp) => {
-        const calcType = exp.calculationType ?? 'fixed';
-        let rateFormula = '';
-        if (calcType === 'per_sft') {
-          rateFormula = `${fmt(exp.ratePerSft ?? 0)}/SFT × ${formatNumber(
-            sft,
-            numberingSystem
-          )} SFT`;
-        } else if (calcType === 'per_sft_months') {
-          rateFormula = `${fmt(exp.ratePerSft ?? 0)}/SFT × ${exp.months ?? 0} mo × ${formatNumber(
-            sft,
-            numberingSystem
-          )} SFT`;
-        }
-        const descParts = [rateFormula, exp.notes?.trim()].filter(Boolean);
-        sectionCRows.push({
-          key: `expense-${exp.id}`,
-          label: `${exp.name}${descParts.length > 0 ? ` (${descParts.join(' • ')})` : ''}`,
-          valueText: exp.includedInQuotedPrice ? 'Included' : fmt(exp.amount),
-        });
-      });
+      sectionCExpenses.forEach((exp) => sectionCRows.push(formatExpenseRow(exp)));
     }
   }
 
+  const sectionDRows: CostSheetRow[] = [];
+  if (sectionDExpenses.length > 0) {
+    if (options.groupAdditionalCharges) {
+      sectionDRows.push({
+        key: 'section-d-grouped',
+        label: 'Section D — Water Meter, Manjeera & Utility Charges',
+        valueText: fmt(subtotalD),
+      });
+    } else {
+      sectionDRows.push({
+        key: 'section-d-banner',
+        label: 'Section D — Water Meter, Manjeera & Utility Charges',
+        valueText: '',
+        isSectionBanner: true,
+      });
+      sectionDExpenses.forEach((exp) => sectionDRows.push(formatExpenseRow(exp)));
+    }
+  }
+
+  const hasSectionC = sectionCRows.length > 0;
+  const hasSectionD = sectionDRows.length > 0;
+
   const totalBeforeHandoverRow: CostSheetRow | null =
-    sectionCRows.length > 0
+    hasSectionC || hasSectionD
       ? {
           key: 'total-before-handover',
-          label: 'Total Before Handover Charges (A + B)',
+          label: 'Total (A + B) — Property + Taxes',
           valueText: fmt(totalBeforeHandover),
           isHighlightTotal: true,
         }
       : null;
 
   const subtotalCRow: CostSheetRow | null =
-    activeExpenses.length > 0 && !options.groupAdditionalCharges
+    hasSectionC && !options.groupAdditionalCharges
       ? {
           key: 'subtotal-c',
-          label: 'Total Additional / Handover Charges (C)',
+          label: 'Total (C)',
           valueText: fmt(subtotalC),
           isSubtotal: true,
         }
       : null;
 
-  const grandTotal = roundCurrency(totalBeforeHandover + subtotalC);
+  const totalAfterC = roundCurrency(totalBeforeHandover + subtotalC);
+  const totalAfterCRow: CostSheetRow | null =
+    hasSectionC && hasSectionD
+      ? {
+          key: 'total-after-c',
+          label: 'Total (A + B + C)',
+          valueText: fmt(totalAfterC),
+          isHighlightTotal: true,
+        }
+      : null;
+
+  const subtotalDRow: CostSheetRow | null =
+    hasSectionD && !options.groupAdditionalCharges
+      ? {
+          key: 'subtotal-d',
+          label: 'Total (D)',
+          valueText: fmt(subtotalD),
+          isSubtotal: true,
+        }
+      : null;
+
+  const grandTotal = roundCurrency(totalAfterC + subtotalD);
   const grandTotalPerSft = sft > 0 ? roundCurrency(grandTotal / sft) : 0;
 
+  const grandLabelParts = ['A', ...(sectionBRows.length > 0 ? ['B'] : []), ...(hasSectionC ? ['C'] : []), ...(hasSectionD ? ['D'] : [])];
   const grandTotalRow: CostSheetRow = {
     key: 'grand-total',
-    label: sectionCRows.length > 0 ? 'Grand Total (A + B + C)' : 'Grand Total (A + B)',
+    label: `Grand Total (${grandLabelParts.join(' + ')})`,
     valueText: fmt(grandTotal),
     strikeValueText: strikeGrandTotalText,
     isGrandTotal: true,
@@ -514,6 +596,9 @@ export function buildCostSheetData(
     totalBeforeHandoverRow,
     sectionCRows,
     subtotalCRow,
+    totalAfterCRow,
+    sectionDRows,
+    subtotalDRow,
     grandTotalRow,
     allInclusivePerSftText:
       sft > 0 ? `All-Inclusive Effective Rate: ${fmt(grandTotalPerSft)} / SFT` : '',
@@ -527,6 +612,8 @@ export function buildCostSheetData(
     subtotalB,
     totalBeforeHandover,
     subtotalC,
+    totalAfterC,
+    subtotalD,
     grandTotal,
     excludedRegistrationEstimate: includeReg ? 0 : countedRegOnly,
   };

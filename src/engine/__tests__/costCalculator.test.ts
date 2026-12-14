@@ -1027,11 +1027,15 @@ describe('calculatePropertyCost', () => {
     expect(updatedBd.otherExpenses.totalAdded).toBe(273000);
 
     const sheet = buildCostSheetData(offer, updatedBd, 'INR', 'indian');
-    expect(sheet.subtotalC).toBe(273000);
-    expect(sheet.subtotalCRow?.valueText).toBe('₹2,73,000');
+    expect(sheet.subtotalC).toBe(203000); // Corpus 75,000 + Maint 1,08,000 + Doc 20,000
+    expect(sheet.subtotalCRow?.valueText).toBe('₹2,03,000');
+    expect(sheet.subtotalD).toBe(70000); // Water Charges 70,000
+    expect(sheet.subtotalDRow?.valueText).toBe('₹70,000');
     expect(sheet.totalBeforeHandover).toBe(
       updatedBd.totalEstimatedPurchaseCost - updatedBd.otherExpenses.totalAdded
     );
+    expect(sheet.totalAfterC).toBe(sheet.totalBeforeHandover + 203000);
+    expect(sheet.grandTotalRow.label).toBe('Grand Total (A + B + C + D)');
     expect(sheet.grandTotal).toBe(updatedBd.totalEstimatedPurchaseCost);
   });
 

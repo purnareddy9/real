@@ -320,6 +320,9 @@ export function exportOfferCostSheetToPdf(sheet: CostSheetData, filenameTitle?: 
     ...(sheet.totalBeforeHandoverRow ? [{ row: sheet.totalBeforeHandoverRow }] : []),
     ...sheet.sectionCRows.map((r) => ({ row: r })),
     ...(sheet.subtotalCRow ? [{ row: sheet.subtotalCRow }] : []),
+    ...(sheet.totalAfterCRow ? [{ row: sheet.totalAfterCRow }] : []),
+    ...sheet.sectionDRows.map((r) => ({ row: r })),
+    ...(sheet.subtotalDRow ? [{ row: sheet.subtotalDRow }] : []),
     { row: sheet.grandTotalRow },
   ];
 

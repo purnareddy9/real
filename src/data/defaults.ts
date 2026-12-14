@@ -4,6 +4,7 @@ import type {
   CustomTaxItem,
   ExpenseCalculationType,
   ExpenseCategory,
+  ExpenseCostSheetSection,
   PropertyOffer,
   SavedComparisonGroup,
 } from '@/types/property';
@@ -13,6 +14,7 @@ export interface ExpenseTemplate {
   category: ExpenseCategory;
   requirement: 'mandatory' | 'optional';
   calculationType?: ExpenseCalculationType;
+  costSheetSection?: ExpenseCostSheetSection;
   notes: string;
 }
 
@@ -34,6 +36,7 @@ export const EXPENSE_TEMPLATES: ExpenseTemplate[] = [
     category: 'Corpus & Maintenance',
     requirement: 'mandatory',
     calculationType: 'per_sft',
+    costSheetSection: 'section_c',
     notes: 'One-time society reserve fund contribution',
   },
   {
@@ -41,6 +44,7 @@ export const EXPENSE_TEMPLATES: ExpenseTemplate[] = [
     category: 'Corpus & Maintenance',
     requirement: 'mandatory',
     calculationType: 'per_sft_months',
+    costSheetSection: 'section_c',
     notes: 'Prepaid society maintenance / advance',
   },
   {
@@ -59,18 +63,21 @@ export const EXPENSE_TEMPLATES: ExpenseTemplate[] = [
     name: 'Documentation',
     category: 'Legal & Documentation',
     requirement: 'mandatory',
+    costSheetSection: 'section_c',
     notes: 'Sale deed & agreement documentation',
   },
   {
     name: 'Water Connection',
     category: 'Utilities & Connections',
     requirement: 'mandatory',
+    costSheetSection: 'section_d',
     notes: 'Municipal & water meter connection',
   },
   {
     name: 'Electricity',
     category: 'Utilities & Connections',
     requirement: 'mandatory',
+    costSheetSection: 'section_d',
     notes: 'Power connection, meter & transformer deposit',
   },
   {

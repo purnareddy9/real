@@ -5,6 +5,7 @@ import type {
   PropertyCostBreakdown,
   PropertyOffer,
 } from '@/types/property';
+import { resolveExpenseCostSheetSection } from '@/services/costSheetBuilder';
 import { formatCurrency } from '@/utils/formatters';
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives';
 
@@ -155,19 +156,53 @@ export function CostBreakdownPanel({
                   : `+${fmt(breakdown.totalAdditionalCharges)}`}
               </span>
             </div>
-            {breakdown.otherExpenses.totalAdded > 0 && (
-              <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
-                <span className="text-[var(--text-secondary)]">
-                  Before Handover / Additional Charges
-                </span>
-                <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
-                  {fmt(breakdown.totalEstimatedPurchaseCost - breakdown.otherExpenses.totalAdded)}
-                  <span className="ml-1.5 text-[11px] font-normal text-[var(--text-secondary)]">
-                    (Handover: +{fmt(breakdown.otherExpenses.totalAdded)})
-                  </span>
-                </span>
-              </div>
-            )}
+            {breakdown.otherExpenses.totalAdded > 0 && (() => {
+              const secC = breakdown.otherExpenses.items
+                .filter(
+                  (e) =>
+                    e.countedInTotal &&
+                    !e.includedInQuotedPrice &&
+                    resolveExpenseCostSheetSection(e) === 'section_c'
+                )
+                .reduce((s, e) => s + e.amount, 0);
+              const secD = breakdown.otherExpenses.items
+                .filter(
+                  (e) =>
+                    e.countedInTotal &&
+                    !e.includedInQuotedPrice &&
+                    resolveExpenseCostSheetSection(e) === 'section_d'
+                )
+                .reduce((s, e) => s + e.amount, 0);
+              const beforeAll = breakdown.totalEstimatedPurchaseCost - breakdown.otherExpenses.totalAdded;
+              return (
+                <div className="col-span-2 space-y-1 border-t border-[var(--border-subtle)] pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[var(--text-secondary)]">Total (A + B) Before C &amp; D</span>
+                    <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                      {fmt(beforeAll)}
+                    </span>
+                  </div>
+                  {(secC > 0 || secD > 0) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+                      <span>
+                        Sec C (Corpus/Maint/Doc): <strong>{fmt(secC)}</strong>
+                        {secD > 0 && (
+                          <>
+                            {' '}
+                            · A+B+C: <strong>{fmt(beforeAll + secC)}</strong>
+                          </>
+                        )}
+                      </span>
+                      {secD > 0 && (
+                        <span>
+                          Sec D (Water/Utilities): <strong>{fmt(secD)}</strong>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </CardContent>
       </Card>

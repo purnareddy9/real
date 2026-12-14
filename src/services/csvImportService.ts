@@ -273,6 +273,9 @@ function serializeAdditionalExpenses(expenses: AdditionalExpense[]): string {
           flags.push(`mo=${e.months ?? 0}`);
         }
       }
+      if (e.costSheetSection) {
+        flags.push(`sec=${e.costSheetSection === 'section_d' ? 'D' : 'C'}`);
+      }
       if (e.notes.trim()) {
         flags.push(`notes=${e.notes.replace(/[=;|]/g, ' ').trim()}`);
       }
@@ -315,6 +318,8 @@ function parseAdditionalExpensesDetail(raw: string): AdditionalExpense[] {
           meta.ctype === 'per_sft' || meta.ctype === 'per_sft_months'
             ? meta.ctype
             : 'fixed',
+        costSheetSection:
+          meta.sec === 'D' ? 'section_d' : meta.sec === 'C' ? 'section_c' : undefined,
         ratePerSft: Number(meta.rate) || 0,
         months: Number(meta.mo) || 0,
         amount: Math.max(0, amount),

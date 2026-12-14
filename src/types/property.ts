@@ -170,10 +170,13 @@ export interface CustomTaxItem {
 
 export type ExpenseCalculationType = 'fixed' | 'per_sft' | 'per_sft_months';
 
+export type ExpenseCostSheetSection = 'section_c' | 'section_d';
+
 export interface AdditionalExpense {
   id: string;
   name: string;
   calculationType?: ExpenseCalculationType;
+  costSheetSection?: ExpenseCostSheetSection;
   ratePerSft?: number;
   months?: number;
   amount: number;

@@ -35,6 +35,7 @@ import {
   type PropertyOfferFormValues,
 } from '@/validation/propertySchema';
 import { calculatePropertyCost } from '@/engine/costCalculator';
+import { resolveExpenseCostSheetSection } from '@/services/costSheetBuilder';
 import { formatCurrency, roundCurrency } from '@/utils/formatters';
 import { CostBreakdownPanel } from '@/components/calculator/CostBreakdownPanel';
 import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
@@ -376,6 +377,7 @@ export function PropertyOfferForm({
         category: tpl.category,
         requirement: tpl.requirement,
         calculationType: tpl.calculationType ?? 'fixed',
+        costSheetSection: tpl.costSheetSection ?? 'section_c',
         ratePerSft: 0,
         months: tpl.calculationType === 'per_sft_months' ? 24 : 0,
         notes: tpl.notes,
@@ -2277,6 +2279,39 @@ export function PropertyOfferForm({
                 </Button>
               </div>
 
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <span className="rounded-md bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-2.5 py-1">
+                  <strong>Section C</strong> (Corpus, Maint, Doc):{' '}
+                  <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                    {fmt(
+                      liveBreakdown.otherExpenses.items
+                        .filter(
+                          (e) =>
+                            e.countedInTotal &&
+                            !e.includedInQuotedPrice &&
+                            resolveExpenseCostSheetSection(e) === 'section_c'
+                        )
+                        .reduce((s, e) => s + e.amount, 0)
+                    )}
+                  </span>
+                </span>
+                <span className="rounded-md bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-2.5 py-1">
+                  <strong>Section D</strong> (Water Meter, Manjeera &amp; Utilities):{' '}
+                  <span className="tabular-nums font-semibold text-[var(--text-primary)]">
+                    {fmt(
+                      liveBreakdown.otherExpenses.items
+                        .filter(
+                          (e) =>
+                            e.countedInTotal &&
+                            !e.includedInQuotedPrice &&
+                            resolveExpenseCostSheetSection(e) === 'section_d'
+                        )
+                        .reduce((s, e) => s + e.amount, 0)
+                    )}
+                  </span>
+                </span>
+              </div>
+
               {expenseFields.map((field, index) => {
                 const rowExp = watchedValues?.additionalExpenses?.[index];
                 const calcType = rowExp?.calculationType ?? 'fixed';
@@ -2395,7 +2430,7 @@ export function PropertyOfferForm({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center text-xs">
-                      <div className="sm:col-span-4">
+                      <div className="sm:col-span-3">
                         <Select
                           aria-label="Category"
                           className="min-h-8 py-1 text-xs"
@@ -2408,7 +2443,30 @@ export function PropertyOfferForm({
                           ))}
                         </Select>
                       </div>
-                      <div className="sm:col-span-8 flex flex-wrap items-center justify-between gap-2">
+                      <div className="sm:col-span-3">
+                        <Select
+                          aria-label="Cost Sheet Section"
+                          className="min-h-8 py-1 text-xs"
+                          value={
+                            rowExp?.costSheetSection ??
+                            resolveExpenseCostSheetSection({
+                              name: rowExp?.name,
+                              category: rowExp?.category,
+                            })
+                          }
+                          onChange={(e) =>
+                            setValue(
+                              `additionalExpenses.${index}.costSheetSection`,
+                              e.target.value as 'section_c' | 'section_d',
+                              { shouldDirty: true }
+                            )
+                          }
+                        >
+                          <option value="section_c">Section C (Corpus/Maint/Doc)</option>
+                          <option value="section_d">Section D (Water/Utilities)</option>
+                        </Select>
+                      </div>
+                      <div className="sm:col-span-6 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-3.5">
                           <label className="flex items-center gap-1.5 cursor-pointer font-medium">
                             <input
