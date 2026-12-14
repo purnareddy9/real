@@ -28,7 +28,7 @@ export function CostBreakdownPanel({
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
   const imp = breakdown.impliedPackage;
   const [downPaymentPct, setDownPaymentPct] = React.useState<number>(20);
-  const [dpBasis, setDpBasis] = React.useState<'basic_a' | 'basic_a_gst' | 'grand_total'>('basic_a');
+  const [dpBasis, setDpBasis] = React.useState<'basic_a_gst' | 'basic_a' | 'a_gst_c' | 'grand_total'>('basic_a_gst');
 
   const safeDpPct = Math.min(100, Math.max(0, downPaymentPct));
   const basicA = roundCurrency(
@@ -39,11 +39,21 @@ export function CostBreakdownPanel({
       breakdown.parking.totalAdded
   );
   const countedGstForLoan = breakdown.gst.includedInPackage ? 0 : breakdown.gst.amount;
+  const secCForLoan = breakdown.otherExpenses.items
+    .filter(
+      (e) =>
+        e.countedInTotal &&
+        !e.includedInQuotedPrice &&
+        resolveExpenseCostSheetSection(e) === 'section_c'
+    )
+    .reduce((s, e) => s + e.amount, 0);
   const dpTargetAmount =
     dpBasis === 'basic_a'
       ? basicA
       : dpBasis === 'basic_a_gst'
       ? roundCurrency(basicA + countedGstForLoan)
+      : dpBasis === 'a_gst_c'
+      ? roundCurrency(basicA + countedGstForLoan + secCForLoan)
       : breakdown.totalEstimatedPurchaseCost;
   const downPaymentAmount = roundCurrency(dpTargetAmount * (safeDpPct / 100));
   const bankLoanAmount = roundCurrency(dpTargetAmount - downPaymentAmount);
@@ -256,11 +266,14 @@ export function CostBreakdownPanel({
                   className="min-h-7 py-0.5 text-xs"
                   value={dpBasis}
                   onChange={(e) =>
-                    setDpBasis(e.target.value as 'basic_a' | 'basic_a_gst' | 'grand_total')
+                    setDpBasis(
+                      e.target.value as 'basic_a_gst' | 'basic_a' | 'a_gst_c' | 'grand_total'
+                    )
                   }
                 >
-                  <option value="basic_a">Loan on Basic (A)</option>
-                  <option value="basic_a_gst">Loan on A + GST</option>
+                  <option value="basic_a_gst">A + GST (Bank Project Cost)</option>
+                  <option value="basic_a">Basic (A) only (Excl. GST)</option>
+                  <option value="a_gst_c">A + GST + Sec C (If lender allows)</option>
                   <option value="grand_total">of Grand Total</option>
                 </Select>
               </div>
@@ -286,7 +299,7 @@ export function CostBreakdownPanel({
                 <>
                   <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-2.5">
                     <span className="block text-[var(--text-secondary)]">
-                      Unfinanced Reg, Taxes &amp; C+D
+                      Excluded Reg, Doc &amp; Handover
                     </span>
                     <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                       +{fmt(nonLoanableExtras)}
@@ -303,6 +316,11 @@ export function CostBreakdownPanel({
                 </>
               )}
             </div>
+            {currency === 'INR' && bankLoanAmount > 7500000 && safeDpPct < 25 && (
+              <p className="text-[11px] text-[var(--status-warning)]">
+                Note: For loans above ₹75 lakh, banks commonly cap LTV at 75% (25% down payment).
+              </p>
+            )}
           </CardContent>
         </Card>
       )}

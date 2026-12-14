@@ -192,7 +192,7 @@ export function CostSheetPrintModal({
   const [groupAdditionalCharges, setGroupAdditionalCharges] = React.useState(false);
   const [showDownPaymentInSheet, setShowDownPaymentInSheet] = React.useState(true);
   const [downPaymentPercent, setDownPaymentPercent] = React.useState<number>(20);
-  const [downPaymentBasis, setDownPaymentBasis] = React.useState<DownPaymentBasis>('basic_a');
+  const [downPaymentBasis, setDownPaymentBasis] = React.useState<DownPaymentBasis>('basic_a_gst');
   const [rackRatePerSft, setRackRatePerSft] = React.useState<number>(0);
   const [validUntil, setValidUntil] = React.useState<string>('');
   const [customTerms, setCustomTerms] = React.useState<string>('');
@@ -322,8 +322,9 @@ export function CostSheetPrintModal({
                 value={downPaymentBasis}
                 onChange={(e) => setDownPaymentBasis(e.target.value as DownPaymentBasis)}
               >
-                <option value="basic_a">Basic Cost (A) — No Loan on Reg/Taxes/C+D</option>
-                <option value="basic_a_gst">Basic (A) + GST — No Loan on Reg/C+D</option>
+                <option value="basic_a_gst">A + GST (Std Bank Eligible Cost)</option>
+                <option value="basic_a">Basic Cost (A) (Excl. GST, Reg, C+D)</option>
+                <option value="a_gst_c">A + GST + Sec C (If Corpus/Maint funded)</option>
                 <option value="total_a_b">Total (A + B)</option>
                 <option value="total_a_b_c">Total (A + B + C)</option>
                 <option value="grand_total">Grand Total (A + B + C + D)</option>

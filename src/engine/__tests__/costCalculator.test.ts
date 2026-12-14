@@ -1037,10 +1037,11 @@ describe('calculatePropertyCost', () => {
     expect(sheet.totalAfterC).toBe(sheet.totalBeforeHandover + 203000);
     expect(sheet.grandTotalRow.label).toBe('Grand Total (A + B + C + D)');
     expect(sheet.grandTotal).toBe(updatedBd.totalEstimatedPurchaseCost);
-    // Default 20% Down Payment on Basic Cost (A) + Unfinanced Taxes/Reg/C/D -> Total Cash Needed
-    expect(sheet.downPaymentAmount).toBe(Math.round(sheet.subtotalA * 0.2 * 100) / 100);
+    // Default 20% Down Payment on Eligible Project Cost (A + GST) + Unfinanced Reg/C/D
+    const eligibleProjectCost = sheet.subtotalA + updatedBd.gst.amount;
+    expect(sheet.downPaymentAmount).toBe(Math.round(eligibleProjectCost * 0.2 * 100) / 100);
     expect(sheet.remainingAmount).toBe(
-      Math.round((sheet.subtotalA - sheet.downPaymentAmount) * 100) / 100
+      Math.round((eligibleProjectCost - sheet.downPaymentAmount) * 100) / 100
     );
     const totalCashRow = sheet.downPaymentRows.find((r) => r.key === 'dp-total-cash');
     expect(totalCashRow).toBeDefined();

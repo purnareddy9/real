@@ -37,7 +37,7 @@ export interface CostSheetRow {
   isGrandTotal?: boolean;
 }
 
-export type DownPaymentBasis = 'basic_a' | 'basic_a_gst' | 'total_a_b' | 'total_a_b_c' | 'grand_total';
+export type DownPaymentBasis = 'basic_a_gst' | 'basic_a' | 'a_gst_c' | 'total_a_b' | 'total_a_b_c' | 'grand_total';
 
 export interface CostSheetOptions {
   includeRegistrationInSheet?: boolean;
@@ -530,13 +530,15 @@ export function buildCostSheetData(
   // Down Payment (default 20%) & Remaining Balance
   const showDownPayment = options.showDownPaymentInSheet ?? true;
   const dpPct = Math.min(100, Math.max(0, options.downPaymentPercent ?? 20));
-  const dpBasis: DownPaymentBasis = options.downPaymentBasis ?? 'basic_a';
+  const dpBasis: DownPaymentBasis = options.downPaymentBasis ?? 'basic_a_gst';
   const countedGstForLoan = breakdown.gst.includedInPackage ? 0 : breakdown.gst.amount;
   const dpBasisAmount =
     dpBasis === 'basic_a'
       ? subtotalA
       : dpBasis === 'basic_a_gst'
       ? roundCurrency(subtotalA + countedGstForLoan)
+      : dpBasis === 'a_gst_c'
+      ? roundCurrency(subtotalA + countedGstForLoan + subtotalC)
       : dpBasis === 'total_a_b'
       ? totalBeforeHandover
       : dpBasis === 'total_a_b_c'
@@ -546,7 +548,9 @@ export function buildCostSheetData(
     dpBasis === 'basic_a'
       ? 'Basic Cost (A)'
       : dpBasis === 'basic_a_gst'
-      ? 'Basic Cost (A) + GST'
+      ? 'Eligible Project Cost (A + GST)'
+      : dpBasis === 'a_gst_c'
+      ? 'Project Cost + Sec C (A + GST + C)'
       : dpBasis === 'total_a_b'
       ? 'Total (A + B)'
       : dpBasis === 'total_a_b_c'
@@ -564,6 +568,8 @@ export function buildCostSheetData(
       ? 'Registration, Taxes (B) & Sec C + D (Not Funded by Bank Loan)'
       : dpBasis === 'basic_a_gst'
       ? 'Registration, Stamp Duty & Sec C + D (Not Funded by Bank Loan)'
+      : dpBasis === 'a_gst_c'
+      ? 'Registration, Stamp Duty & Utilities Sec D (Not Funded by Bank Loan)'
       : `Charges Outside ${dpBasisLabel}`;
 
   const downPaymentRows: CostSheetRow[] = [];
