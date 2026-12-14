@@ -37,10 +37,15 @@ export interface CostSheetRow {
   isGrandTotal?: boolean;
 }
 
+export type DownPaymentBasis = 'grand_total' | 'total_a_b_c' | 'total_a_b' | 'basic_a';
+
 export interface CostSheetOptions {
   includeRegistrationInSheet?: boolean;
   includeOptionalExpenses?: boolean;
   groupAdditionalCharges?: boolean;
+  showDownPaymentInSheet?: boolean;
+  downPaymentPercent?: number;
+  downPaymentBasis?: DownPaymentBasis;
   originalRackRatePerSft?: number;
   validUntil?: string;
   customTerms?: string;
@@ -61,6 +66,9 @@ export interface CostSheetData {
   sectionDRows: CostSheetRow[];
   subtotalDRow: CostSheetRow | null;
   grandTotalRow: CostSheetRow;
+  downPaymentRows: CostSheetRow[];
+  downPaymentAmount: number;
+  remainingAmount: number;
   allInclusivePerSftText: string;
   pleaseNoteLines: string[];
   validUntilText: string;
@@ -519,6 +527,64 @@ export function buildCostSheetData(
     isGrandTotal: true,
   };
 
+  // Down Payment (default 20%) & Remaining Balance
+  const showDownPayment = options.showDownPaymentInSheet ?? true;
+  const dpPct = Math.min(100, Math.max(0, options.downPaymentPercent ?? 20));
+  const dpBasis: DownPaymentBasis = options.downPaymentBasis ?? 'grand_total';
+  const dpBasisAmount =
+    dpBasis === 'basic_a'
+      ? subtotalA
+      : dpBasis === 'total_a_b'
+      ? totalBeforeHandover
+      : dpBasis === 'total_a_b_c'
+      ? totalAfterC
+      : grandTotal;
+  const dpBasisLabel =
+    dpBasis === 'basic_a'
+      ? 'Basic Cost (A)'
+      : dpBasis === 'total_a_b'
+      ? 'Total (A + B)'
+      : dpBasis === 'total_a_b_c'
+      ? 'Total (A + B + C)'
+      : 'Grand Total';
+
+  const downPaymentAmount = roundCurrency(dpBasisAmount * (dpPct / 100));
+  const remainingAmount = roundCurrency(dpBasisAmount - downPaymentAmount);
+  const remainingPct = roundCurrency(100 - dpPct);
+  const extraNonFinancedAmount = roundCurrency(Math.max(0, grandTotal - dpBasisAmount));
+
+  const downPaymentRows: CostSheetRow[] = [];
+  if (showDownPayment && dpPct > 0 && grandTotal > 0) {
+    downPaymentRows.push({
+      key: 'dp-banner',
+      label: `Payment Split (${dpPct}% Down Payment on ${dpBasisLabel})`,
+      valueText: '',
+      isSectionBanner: true,
+    });
+    downPaymentRows.push({
+      key: 'dp-amount',
+      label: `Down Payment (${dpPct}% of ${dpBasisLabel})`,
+      valueText: fmt(downPaymentAmount),
+    });
+    downPaymentRows.push({
+      key: 'dp-remaining',
+      label:
+        dpBasis === 'grand_total'
+          ? `Remaining Amount (${remainingPct}%)`
+          : `Remaining Balance on ${dpBasisLabel} (${remainingPct}%)`,
+      valueText: fmt(remainingAmount),
+      isSubtotal: true,
+    });
+    if (extraNonFinancedAmount > 0) {
+      downPaymentRows.push({
+        key: 'dp-extra-cash',
+        label: `Additional Cash Needed Beyond ${dpBasisLabel}`,
+        valueText: fmt(extraNonFinancedAmount),
+        isSubtleNote: true,
+      });
+    }
+  }
+
   const pleaseNoteLines: string[] = ['*1 Square meter = 10.76 sft'];
   if (breakdown.uds.hasUdsData) {
     pleaseNoteLines.push(
@@ -600,6 +666,9 @@ export function buildCostSheetData(
     sectionDRows,
     subtotalDRow,
     grandTotalRow,
+    downPaymentRows,
+    downPaymentAmount,
+    remainingAmount,
     allInclusivePerSftText:
       sft > 0 ? `All-Inclusive Effective Rate: ${fmt(grandTotalPerSft)} / SFT` : '',
     pleaseNoteLines,

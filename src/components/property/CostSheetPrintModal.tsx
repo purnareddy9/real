@@ -7,10 +7,15 @@ import type {
   PropertyCostBreakdown,
   PropertyOffer,
 } from '@/types/property';
-import { buildCostSheetData, type CostSheetData, type CostSheetRow } from '@/services/costSheetBuilder';
+import {
+  buildCostSheetData,
+  type CostSheetData,
+  type CostSheetRow,
+  type DownPaymentBasis,
+} from '@/services/costSheetBuilder';
 import { exportOfferCostSheetToPdf } from '@/services/exportService';
 import { getOfferDisplayName } from '@/engine/comparisonEngine';
-import { Button, Input, Label, NumericTextInput } from '@/components/ui/primitives';
+import { Button, Input, Label, NumericTextInput, Select } from '@/components/ui/primitives';
 
 interface CostSheetPrintModalProps {
   open: boolean;
@@ -126,6 +131,16 @@ function CostSheetPaper({ sheet }: { sheet: CostSheetData }) {
         </tbody>
       </table>
 
+      {sheet.downPaymentRows.length > 0 && (
+        <table className="w-full border-collapse border border-slate-800 mt-4">
+          <tbody>
+            {sheet.downPaymentRows.map((row) => (
+              <CostSheetRowTr key={row.key} row={row} />
+            ))}
+          </tbody>
+        </table>
+      )}
+
       {sheet.allInclusivePerSftText && (
         <p className="mt-2 text-right text-xs font-semibold text-slate-700 tabular-nums">
           {sheet.allInclusivePerSftText}
@@ -175,6 +190,9 @@ export function CostSheetPrintModal({
 }: CostSheetPrintModalProps) {
   const [includeRegInSheet, setIncludeRegInSheet] = React.useState(true);
   const [groupAdditionalCharges, setGroupAdditionalCharges] = React.useState(false);
+  const [showDownPaymentInSheet, setShowDownPaymentInSheet] = React.useState(true);
+  const [downPaymentPercent, setDownPaymentPercent] = React.useState<number>(20);
+  const [downPaymentBasis, setDownPaymentBasis] = React.useState<DownPaymentBasis>('grand_total');
   const [rackRatePerSft, setRackRatePerSft] = React.useState<number>(0);
   const [validUntil, setValidUntil] = React.useState<string>('');
   const [customTerms, setCustomTerms] = React.useState<string>('');
@@ -200,6 +218,9 @@ export function CostSheetPrintModal({
       includeRegistrationInSheet: includeRegInSheet,
       includeOptionalExpenses,
       groupAdditionalCharges,
+      showDownPaymentInSheet,
+      downPaymentPercent,
+      downPaymentBasis,
       originalRackRatePerSft: rackRatePerSft,
       validUntil,
       customTerms,
@@ -212,6 +233,9 @@ export function CostSheetPrintModal({
     includeRegInSheet,
     includeOptionalExpenses,
     groupAdditionalCharges,
+    showDownPaymentInSheet,
+    downPaymentPercent,
+    downPaymentBasis,
     rackRatePerSft,
     validUntil,
     customTerms,
@@ -275,10 +299,38 @@ export function CostSheetPrintModal({
           </div>
 
           {/* Print Customization Controls */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-b border-[var(--border-subtle)] px-4 py-3 bg-[var(--surface-canvas)] text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 border-b border-[var(--border-subtle)] px-4 py-3 bg-[var(--surface-canvas)] text-xs">
+            <div className="space-y-1">
+              <Label htmlFor="cs-dp-pct" className="text-xs">
+                Down Payment (%)
+              </Label>
+              <NumericTextInput
+                id="cs-dp-pct"
+                max={100}
+                className="min-h-8 text-xs"
+                value={downPaymentPercent}
+                onValueChange={setDownPaymentPercent}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="cs-dp-basis" className="text-xs">
+                Down Payment Basis
+              </Label>
+              <Select
+                id="cs-dp-basis"
+                className="min-h-8 py-1 text-xs"
+                value={downPaymentBasis}
+                onChange={(e) => setDownPaymentBasis(e.target.value as DownPaymentBasis)}
+              >
+                <option value="grand_total">Grand Total</option>
+                <option value="total_a_b_c">Total (A + B + C)</option>
+                <option value="total_a_b">Total (A + B)</option>
+                <option value="basic_a">Basic Cost (A)</option>
+              </Select>
+            </div>
             <div className="space-y-1">
               <Label htmlFor="cs-rack-rate" className="text-xs">
-                Strike-Through Rate / SFT (Optional)
+                Strike-Through Rate / SFT
               </Label>
               <NumericTextInput
                 id="cs-rack-rate"
@@ -291,7 +343,7 @@ export function CostSheetPrintModal({
             </div>
             <div className="space-y-1">
               <Label htmlFor="cs-valid-until" className="text-xs">
-                Quote Valid Until (Optional)
+                Quote Valid Until
               </Label>
               <Input
                 id="cs-valid-until"
@@ -303,24 +355,32 @@ export function CostSheetPrintModal({
             </div>
             <div className="space-y-1">
               <Label htmlFor="cs-custom-terms" className="text-xs">
-                Extra Terms Line (Optional)
+                Extra Terms Line
               </Label>
               <Input
                 id="cs-custom-terms"
-                placeholder="e.g. Water charges ₹50,000 at handover"
+                placeholder="e.g. Water charges ₹50,000"
                 className="min-h-8 text-xs"
                 value={customTerms}
                 onChange={(e) => setCustomTerms(e.target.value)}
               />
             </div>
-            <div className="flex flex-col justify-end gap-1.5 pb-0.5">
+            <div className="flex flex-col justify-end gap-1 pb-0.5">
+              <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  checked={showDownPaymentInSheet}
+                  onChange={(e) => setShowDownPaymentInSheet(e.target.checked)}
+                />
+                <span>Show Down Payment</span>
+              </label>
               <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--text-primary)]">
                 <input
                   type="checkbox"
                   checked={includeRegInSheet}
                   onChange={(e) => setIncludeRegInSheet(e.target.checked)}
                 />
-                <span>Include Registration in Total (B)</span>
+                <span>Include Reg in (B)</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--text-primary)]">
                 <input
@@ -328,7 +388,7 @@ export function CostSheetPrintModal({
                   checked={groupAdditionalCharges}
                   onChange={(e) => setGroupAdditionalCharges(e.target.checked)}
                 />
-                <span>Combine Additional Charges on 1 line</span>
+                <span>Combine C/D 1 line</span>
               </label>
             </div>
           </div>

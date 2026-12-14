@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { AlertTriangle, Calculator, CheckCircle2, Info, ShieldCheck } from 'lucide-react';
 import type {
   CurrencyCode,
@@ -6,8 +7,8 @@ import type {
   PropertyOffer,
 } from '@/types/property';
 import { resolveExpenseCostSheetSection } from '@/services/costSheetBuilder';
-import { formatCurrency } from '@/utils/formatters';
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives';
+import { formatCurrency, roundCurrency } from '@/utils/formatters';
+import { Badge, Card, CardContent, CardHeader, CardTitle, Label, NumericTextInput, Select } from '@/components/ui/primitives';
 
 interface CostBreakdownPanelProps {
   offer: PropertyOffer;
@@ -26,6 +27,21 @@ export function CostBreakdownPanel({
 }: CostBreakdownPanelProps) {
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
   const imp = breakdown.impliedPackage;
+  const [downPaymentPct, setDownPaymentPct] = React.useState<number>(20);
+  const [dpBasis, setDpBasis] = React.useState<'grand_total' | 'basic_a'>('grand_total');
+
+  const safeDpPct = Math.min(100, Math.max(0, downPaymentPct));
+  const basicA = roundCurrency(
+    (offer.pricingMode === 'all_inclusive' ? breakdown.quotedPackagePrice : breakdown.basicPrice) +
+      breakdown.floorRise.amount +
+      breakdown.facingCharges.amount +
+      breakdown.amenities.totalAdded +
+      breakdown.parking.totalAdded
+  );
+  const dpTargetAmount =
+    dpBasis === 'basic_a' ? basicA : breakdown.totalEstimatedPurchaseCost;
+  const downPaymentAmount = roundCurrency(dpTargetAmount * (safeDpPct / 100));
+  const remainingAmount = roundCurrency(dpTargetAmount - downPaymentAmount);
 
   const summaryRows = [
     {
@@ -206,6 +222,58 @@ export function CostBreakdownPanel({
           </div>
         </CardContent>
       </Card>
+
+      {/* Down Payment & Remaining Balance Split */}
+      {breakdown.totalEstimatedPurchaseCost > 0 && (
+        <Card>
+          <CardContent className="p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                Down Payment &amp; Remaining Amount
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Label htmlFor="bd-dp-pct" className="text-[11px] text-[var(--text-secondary)]">
+                  %
+                </Label>
+                <NumericTextInput
+                  id="bd-dp-pct"
+                  max={100}
+                  className="w-14 min-h-7 py-0.5 px-2 text-xs"
+                  value={downPaymentPct}
+                  onValueChange={setDownPaymentPct}
+                />
+                <Select
+                  aria-label="Down payment basis"
+                  className="min-h-7 py-0.5 text-xs"
+                  value={dpBasis}
+                  onChange={(e) => setDpBasis(e.target.value as 'grand_total' | 'basic_a')}
+                >
+                  <option value="grand_total">of Grand Total</option>
+                  <option value="basic_a">of Basic Cost (A)</option>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs pt-1">
+              <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-2.5">
+                <span className="block text-[var(--text-secondary)]">
+                  Down Payment ({safeDpPct}%)
+                </span>
+                <span className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
+                  {fmt(downPaymentAmount)}
+                </span>
+              </div>
+              <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-2.5">
+                <span className="block text-[var(--text-secondary)]">
+                  Remaining ({roundCurrency(100 - safeDpPct)}%)
+                </span>
+                <span className="text-sm font-bold tabular-nums text-[var(--brand-primary)]">
+                  {fmt(remainingAmount)}
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* UDS & Estimated Land Value Equity */}
       {breakdown.uds.hasUdsData && (

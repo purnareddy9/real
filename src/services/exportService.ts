@@ -380,7 +380,55 @@ export function exportOfferCostSheetToPdf(sheet: CostSheetData, filenameTitle?: 
 
   let footerY =
     ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 200) +
-    18;
+    14;
+
+  if (sheet.downPaymentRows.length > 0) {
+    const dpBody = sheet.downPaymentRows.map((row) => {
+      if (row.isSectionBanner) {
+        return [
+          {
+            content: pdfSafeText(row.label),
+            colSpan: 2,
+            styles: { fontStyle: 'bold' as const, fillColor: [241, 245, 249] as [number, number, number] },
+          },
+        ];
+      }
+      return [pdfSafeText(row.label), pdfSafeText(row.valueText)];
+    });
+
+    autoTable(doc, {
+      startY: footerY,
+      margin: { left: 44, right: 44 },
+      theme: 'grid',
+      body: dpBody,
+      styles: {
+        fontSize: 9.5,
+        cellPadding: 6,
+        lineColor: [30, 41, 59],
+        lineWidth: 0.6,
+        textColor: [15, 23, 42],
+      },
+      columnStyles: {
+        0: { cellWidth: 'auto', halign: 'left' },
+        1: { cellWidth: 165, halign: 'right' },
+      },
+      didParseCell: (data) => {
+        const dpRow = sheet.downPaymentRows[data.row.index];
+        if (!dpRow) return;
+        if (dpRow.isSubtotal) {
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fillColor = [248, 250, 252];
+        } else if (dpRow.isSubtleNote) {
+          data.cell.styles.fontSize = 8.5;
+          data.cell.styles.textColor = [71, 85, 105];
+        }
+      },
+    });
+
+    footerY =
+      ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? footerY + 60) +
+      16;
+  }
 
   if (sheet.allInclusivePerSftText) {
     doc.setFont('helvetica', 'bold');
