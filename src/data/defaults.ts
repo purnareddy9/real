@@ -216,7 +216,7 @@ export function createEmptyPropertyOffer(label = ''): PropertyOffer {
     gst: {
       applicable: true,
       includedInQuotedPrice: false,
-      calculationMethod: 'percentage_basic',
+      calculationMethod: 'percentage_basic_amenities',
       percentage: 5,
       customTaxableAmount: 0,
       manualAmount: 0,

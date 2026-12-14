@@ -1462,7 +1462,7 @@ export function PropertyOfferForm({
             title="E. Taxes, Registration & Government Charges"
             subtitle={
               taxMode === 'simplified'
-                ? 'Simplified Mode (Default): 5% GST + 7.5% Registration = 12.5% combined on Basic Price'
+                ? 'Simplified Mode (Default): 5% GST (on Basic + Additional Amenities) + 7.5% Registration (on Basic)'
                 : 'Detailed Mode: Calculate GST, registration, stamp duty & custom taxes on configurable bases'
             }
             icon={Receipt}
@@ -1489,7 +1489,7 @@ export function PropertyOfferForm({
                         Simplified (12.5% Combined Default)
                       </span>
                       <span className="text-[var(--text-secondary)]">
-                        Applies GST (5%) + Registration (7.5%) to Basic Price only.
+                        Applies GST (5%) to Basic + Additional Amenities, and Registration (7.5%) to Basic Price.
                       </span>
                     </div>
                   </label>
@@ -1522,7 +1522,15 @@ export function PropertyOfferForm({
                         Combined Estimated Tax ({roundCurrency((gstApplicable ? Number(watchedValues?.gst?.percentage ?? 0) : 0) + (regApplicable ? Number(watchedValues?.registration?.registrationPercentage ?? 0) : 0))}%)
                       </span>
                       <span className="ml-2 text-xs text-[var(--text-secondary)]">
-                        Applied to Basic Price ({fmt(liveBreakdown.basicPrice || liveBreakdown.quotedPackagePrice)})
+                        {liveBreakdown.amenities.totalAdded > 0
+                          ? `GST on Basic + Amenities (${fmt(liveBreakdown.gst.taxableBase)}) · Reg on Basic (${fmt(
+                              liveBreakdown.registration.taxableBase ||
+                                liveBreakdown.basicPrice ||
+                                liveBreakdown.quotedPackagePrice
+                            )})`
+                          : `Applied to Basic Price (${fmt(
+                              liveBreakdown.basicPrice || liveBreakdown.quotedPackagePrice
+                            )})`}
                       </span>
                     </div>
                     <Badge

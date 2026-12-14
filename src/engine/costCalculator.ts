@@ -592,7 +592,7 @@ export function calculatePropertyCost(
         : 0;
     const combinedPct = roundCurrency(gstPct + regPct + stampPct);
 
-    gstTaxableBase = baseRef;
+    gstTaxableBase = roundCurrency(baseRef + amenitiesTotalAdded);
     regTaxableBase = baseRef;
 
     if (simplifiedTax.manualOverrideEnabled && !gstIncluded && !regIncluded) {
@@ -637,7 +637,10 @@ export function calculatePropertyCost(
         } else {
           gstAmount = rawGst;
           gstIsEstimated = !simplifiedTax.isConfirmed;
-          gstExplanation = `${gstPct}% of Basic Price (${gstTaxableBase})`;
+          gstExplanation =
+            amenitiesTotalAdded > 0
+              ? `${gstPct}% of (Basic Price + Additional Amenities = ${gstTaxableBase})`
+              : `${gstPct}% of Basic Price (${gstTaxableBase})`;
           auditTrail.push({
             key: 'gst',
             category: 'GST',
@@ -1151,7 +1154,7 @@ export function calculatePropertyCost(
       taxMode === 'simplified' ? gst.applicable && gstIncluded : (gst.applicable || incPkg.gst) && gstIncluded;
     if (gstActiveForPkg) {
       const pct = Math.max(0, sanitizeNumber(gst.percentage)) / 100;
-      const effectiveGstMethod = taxMode === 'simplified' ? 'percentage_basic' : gst.calculationMethod;
+      const effectiveGstMethod = taxMode === 'simplified' ? 'percentage_basic_amenities' : gst.calculationMethod;
       switch (effectiveGstMethod) {
         case 'percentage_basic':
           gstPctOnB = pct * (1 + frPctOnB + facPctOnB);
