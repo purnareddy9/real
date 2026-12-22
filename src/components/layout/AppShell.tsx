@@ -10,6 +10,7 @@ import {
   Search,
   Settings,
   Sun,
+  TrendingUp,
 } from 'lucide-react';
 import type { CurrencyCode, ThemePreference } from '@/types/property';
 import { CURRENCY_CONFIG } from '@/utils/formatters';
@@ -17,7 +18,7 @@ import { getEffectiveScheme } from '@/utils/theme';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/primitives';
 
-export type SimpleTab = 'compare' | 'charts' | 'loan' | 'saved' | 'settings';
+export type SimpleTab = 'compare' | 'charts' | 'loan' | 'tradesplit' | 'saved' | 'settings';
 
 interface AppShellProps {
   activeTab: SimpleTab;
@@ -63,6 +64,7 @@ export function AppShell({
     { id: 'compare', label: 'Calculator & Comparison', icon: Scale, count: propertiesCount },
     { id: 'charts', label: 'Charts & Insights', icon: BarChart3 },
     { id: 'loan', label: 'Home Loan Calculator', icon: Banknote },
+    { id: 'tradesplit', label: 'TradeSplit (F&O)', icon: TrendingUp },
     { id: 'saved', label: 'Saved Groups', icon: FolderKanban, count: savedCount },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];

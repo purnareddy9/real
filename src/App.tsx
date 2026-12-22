@@ -29,6 +29,7 @@ import { StandaloneCalculatorView } from '@/components/calculator/StandaloneCalc
 import { SavedComparisonsView } from '@/components/saved/SavedComparisonsView';
 import { SettingsView } from '@/components/settings/SettingsView';
 import { LoanCalculatorView } from '@/components/loan/LoanCalculatorView';
+import { TradeSplitView } from '@/components/tradesplit/TradeSplitView';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/primitives';
 
@@ -502,6 +503,13 @@ export default function App() {
 
         {activeTab === 'loan' && (
           <LoanCalculatorView
+            currency={settings.currency}
+            numberingSystem={settings.numberingSystem}
+          />
+        )}
+
+        {activeTab === 'tradesplit' && (
+          <TradeSplitView
             currency={settings.currency}
             numberingSystem={settings.numberingSystem}
           />

@@ -165,12 +165,26 @@ export interface NumericTextInputProps
   value: number | undefined;
   onValueChange: (value: number) => void;
   integer?: boolean;
+  allowNegative?: boolean;
   min?: number;
   max?: number;
 }
 
 export const NumericTextInput = React.forwardRef<HTMLInputElement, NumericTextInputProps>(
-  ({ value, onValueChange, integer = false, min = 0, max, onBlur, onFocus, ...props }, ref) => {
+  (
+    {
+      value,
+      onValueChange,
+      integer = false,
+      allowNegative = false,
+      min = allowNegative ? -Infinity : 0,
+      max,
+      onBlur,
+      onFocus,
+      ...props
+    },
+    ref
+  ) => {
     const [focused, setFocused] = React.useState(false);
     const [draft, setDraft] = React.useState(() =>
       value !== undefined && Number.isFinite(value) ? String(value) : ''
@@ -184,12 +198,18 @@ export const NumericTextInput = React.forwardRef<HTMLInputElement, NumericTextIn
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const cleaned = e.target.value.replace(/[,\s]/g, '');
-      const pattern = integer ? /^\d*$/ : /^\d*\.?\d*$/;
+      const pattern = integer
+        ? allowNegative
+          ? /^-?\d*$/
+          : /^\d*$/
+        : allowNegative
+        ? /^-?\d*\.?\d*$/
+        : /^\d*\.?\d*$/;
       if (!pattern.test(cleaned)) return;
 
       setDraft(cleaned);
-      if (cleaned === '' || cleaned === '.') {
-        onValueChange(min);
+      if (cleaned === '' || cleaned === '.' || cleaned === '-' || cleaned === '-.') {
+        onValueChange(Number.isFinite(min) ? Math.max(0, min) : 0);
         return;
       }
       let num = Number(cleaned);
@@ -208,8 +228,8 @@ export const NumericTextInput = React.forwardRef<HTMLInputElement, NumericTextIn
     const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
       setFocused(false);
       let num = Number(draft.replace(/[,\s]/g, ''));
-      if (!Number.isFinite(num) || draft === '' || draft === '.') {
-        num = min;
+      if (!Number.isFinite(num) || draft === '' || draft === '.' || draft === '-' || draft === '-.') {
+        num = Number.isFinite(min) ? Math.max(0, min) : 0;
       }
       if (num < min) num = min;
       if (max !== undefined && num > max) num = max;

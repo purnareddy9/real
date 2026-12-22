@@ -5,6 +5,7 @@ import { createSampleOffers } from '@/data/defaults';
 import { compareProperties } from '@/engine/comparisonEngine';
 import { DashboardView } from '@/components/dashboard/DashboardView';
 import { LoanCalculatorView } from '@/components/loan/LoanCalculatorView';
+import { TradeSplitView } from '@/components/tradesplit/TradeSplitView';
 
 describe('UI render smoke tests', () => {
   it('renders App root without throwing', () => {
@@ -38,5 +39,14 @@ describe('UI render smoke tests', () => {
     expect(html).toContain('Home Loan Calculator');
     expect(html).toContain('Loan Strategy Comparison');
     expect(html).toContain('Year-wise Summary');
+  });
+
+  it('renders TradeSplitView without throwing', () => {
+    const html = renderToString(
+      <TradeSplitView currency="INR" numberingSystem="indian" />
+    );
+    expect(html).toContain('TradeSplit');
+    expect(html).toContain('Gross Trading Profit');
+    expect(html).toContain('Distributable Profit');
   });
 });
