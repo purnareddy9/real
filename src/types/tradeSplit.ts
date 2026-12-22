@@ -53,7 +53,7 @@ export interface TradeEntry {
   notes: string;
 }
 
-export type SplitPreset = '70_30' | '75_25' | '80_20' | '60_40' | 'custom';
+export type SplitPreset = '70_30' | '75_25' | '80_20' | '60_40' | '50_50' | 'custom';
 
 export type SettlementMethod = 'monthly' | 'cumulative_loss_recovery';
 
@@ -101,6 +101,8 @@ export interface TaxRuleSet {
 }
 
 export interface TaxProfileConfig {
+  taxCalculationMode?: 'fy_slab' | 'direct_rate';
+  directTaxRatePercent?: number;
   financialYear: FinancialYearId;
   regime: TaxRegimeType;
   ageBracket: AgeBracket;

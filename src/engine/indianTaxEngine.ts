@@ -373,6 +373,46 @@ export function calculateIncrementalFnOTax(
     profile.ageBracket
   );
 
+  // If user selected Direct Marginal / Capital Gains Rate (e.g. 31.2% for 30% slab+cess, 20.8% STCG, 15.6%)
+  if (profile.taxCalculationMode === 'direct_rate') {
+    const ratePct = Math.min(100, Math.max(0, Number(profile.directTaxRatePercent ?? 31.2)));
+    const directTax =
+      netFnOBusinessIncome > 0
+        ? roundCurrency(netFnOBusinessIncome * (ratePct / 100))
+        : 0;
+    const unabsorbedLoss =
+      netFnOBusinessIncome < 0
+        ? Math.max(0, roundCurrency(Math.abs(netFnOBusinessIncome) - Math.max(0, profile.otherTaxableIncome)))
+        : 0;
+    const advPaid = Math.max(0, roundCurrency(profile.advanceTaxAndTdsPaid || 0));
+    const adjustedWith = {
+      ...withoutTrading,
+      tradingBusinessIncomeConsidered: netFnOBusinessIncome,
+      netTaxableIncome: roundCurrency(withoutTrading.netTaxableIncome + Math.max(0, netFnOBusinessIncome)),
+      totalTaxLiability: roundCurrency(withoutTrading.totalTaxLiability + directTax),
+    };
+    return {
+      financialYearLabel: `${ruleSet.label} (Direct ${ratePct}% Rate)`,
+      regime: profile.regime,
+      tradingIncomeGrossNetBeforeExtraExp: roundCurrency(netTradingProfitBeforeExtraBusinessExpenses),
+      eligibleBusinessExpensesDeducted: roundCurrency(extraExpenses),
+      netFnOBusinessIncome,
+      lossCarriedForwardToFutureYears: unabsorbedLoss,
+      withoutTrading,
+      withTrading: adjustedWith,
+      incrementalTaxAttributableToTrading: directTax,
+      effectiveIncrementalTaxRatePercent: netFnOBusinessIncome > 0 ? ratePct : 0,
+      advanceTaxAndTdsPaid: advPaid,
+      balanceTaxProvisionNeeded: roundCurrency(directTax - advPaid),
+      assumptions: [
+        `Direct Tax Rate (${ratePct}%) applied strictly to positive annual net profit after trading charges and loss recovery (zero tax on losses).`,
+        'Useful for quick flat estimation across 30% Income Slab (31.2% w/ cess), Equity Delivery STCG (20% + 4% cess = 20.8%), or Intraday.',
+        'Brokerage, STT, Exchange, SEBI, IPFT, Stamp Duty, and GST are already deducted before tax; commission to the call provider is not automatically deductible.',
+        'Final actual liability must be reconciled with your ITR at year end.',
+      ],
+    };
+  }
+
   const withTrading = evaluateTaxScenario(
     profile.annualSalaryIncome,
     profile.otherTaxableIncome,

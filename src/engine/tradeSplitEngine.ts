@@ -60,6 +60,8 @@ export function resolveNormalizedSplitPercents(config: CommissionSplitConfig): {
       return { traderPercent: 80, providerPercent: 20 };
     case '60_40':
       return { traderPercent: 60, providerPercent: 40 };
+    case '50_50':
+      return { traderPercent: 50, providerPercent: 50 };
     case 'custom': {
       const t = Math.min(100, Math.max(0, Number(config.traderPercent) || 0));
       const p = roundCurrency(100 - t);

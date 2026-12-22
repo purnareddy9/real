@@ -286,6 +286,7 @@ export function TradeSplitView({ currency, numberingSystem }: TradeSplitViewProp
       '75_25': [75, 25],
       '80_20': [80, 20],
       '60_40': [60, 40],
+      '50_50': [50, 50],
     };
     setState((prev) => ({
       ...prev,
@@ -557,6 +558,7 @@ export function TradeSplitView({ currency, numberingSystem }: TradeSplitViewProp
                       ['75_25', '75 : 25'],
                       ['80_20', '80 : 20'],
                       ['60_40', '60 : 40'],
+                      ['50_50', '50 : 50 (Equal)'],
                       ['custom', 'Custom'],
                     ] as Array<[SplitPreset, string]>
                   ).map(([key, label]) => (
@@ -641,8 +643,149 @@ export function TradeSplitView({ currency, numberingSystem }: TradeSplitViewProp
                   <option value="monthly">Monthly Standalone Settlement</option>
                 </Select>
               </div>
+
+              {/* Quick Tax Calculation Mode on Overview */}
+              <div className="md:col-span-12 border-t border-[var(--border-subtle)] pt-3 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-4 space-y-1">
+                  <Label htmlFor="ov-tax-mode" className="text-xs">
+                    Tax Deduction Method (Before Splitting)
+                  </Label>
+                  <Select
+                    id="ov-tax-mode"
+                    className="min-h-9 text-xs"
+                    value={state.taxProfile.taxCalculationMode ?? 'fy_slab'}
+                    onChange={(e) =>
+                      setState((prev) => ({
+                        ...prev,
+                        taxProfile: {
+                          ...prev.taxProfile,
+                          taxCalculationMode: e.target.value as 'fy_slab' | 'direct_rate',
+                          directTaxRatePercent: prev.taxProfile.directTaxRatePercent ?? 31.2,
+                        },
+                      }))
+                    }
+                  >
+                    <option value="fy_slab">
+                      FY Income Tax Slabs (Salary + Other + F&amp;O)
+                    </option>
+                    <option value="direct_rate">
+                      Direct Marginal Slab / Capital Gains Rate (%)
+                    </option>
+                  </Select>
+                </div>
+                {state.taxProfile.taxCalculationMode === 'direct_rate' ? (
+                  <>
+                    <div className="sm:col-span-3 space-y-1">
+                      <Label htmlFor="ov-direct-tax-pct" className="text-xs">
+                        Direct Tax Rate (%)
+                      </Label>
+                      <NumericTextInput
+                        id="ov-direct-tax-pct"
+                        max={100}
+                        className="min-h-9"
+                        value={state.taxProfile.directTaxRatePercent ?? 31.2}
+                        onValueChange={(val) =>
+                          setState((prev) => ({
+                            ...prev,
+                            taxProfile: { ...prev.taxProfile, directTaxRatePercent: val },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="sm:col-span-5 flex flex-wrap gap-1.5 pb-0.5">
+                      {(
+                        [
+                          [31.2, '31.2% (30% Slab + Cess)'],
+                          [20.8, '20.8% (20% STCG + Cess)'],
+                          [15.6, '15.6% (15% + Cess)'],
+                        ] as const
+                      ).map(([rate, lbl]) => (
+                        <button
+                          key={rate}
+                          type="button"
+                          onClick={() =>
+                            setState((prev) => ({
+                              ...prev,
+                              taxProfile: {
+                                ...prev.taxProfile,
+                                taxCalculationMode: 'direct_rate',
+                                directTaxRatePercent: rate,
+                              },
+                            }))
+                          }
+                          className={`rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                            state.taxProfile.directTaxRatePercent === rate
+                              ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] dark:bg-blue-950/40'
+                              : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="sm:col-span-8 text-xs text-[var(--text-secondary)] pb-2">
+                    Using <strong>{summary.taxResult.financialYearLabel}</strong> ({summary.taxResult.regime.toUpperCase()}) with Salary{' '}
+                    <strong>{fmt(state.taxProfile.annualSalaryIncome)}</strong> → Incremental Rate{' '}
+                    <strong>{summary.taxResult.effectiveIncrementalTaxRatePercent}%</strong>.{' '}
+                    <button
+                      type="button"
+                      onClick={() => setSubTab('tax')}
+                      className="text-[var(--brand-primary)] font-medium hover:underline cursor-pointer"
+                    >
+                      Edit Salary &amp; Slabs →
+                    </button>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
+
+          {/* Post-Tax Protection Check */}
+          {summary.netTradingProfitBeforeTax > 0 && summary.estimatedIncrementalIncomeTax > 0 && (() => {
+            const preTaxProvider = roundCurrency(summary.netTradingProfitBeforeTax * (providerPercent / 100));
+            const preTaxTraderAfterPayingTaxAlone = roundCurrency(
+              summary.netTradingProfitBeforeTax - preTaxProvider - summary.estimatedIncrementalIncomeTax
+            );
+            const savedByDeductingTaxFirst = roundCurrency(
+              summary.traderShare - preTaxTraderAfterPayingTaxAlone
+            );
+            return (
+              <Card className="border-emerald-500/30 bg-emerald-50/35 dark:bg-emerald-950/15">
+                <CardContent className="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <span className="font-semibold text-[var(--status-danger)] block">
+                      If Split BEFORE Tax (Risk to Trader)
+                    </span>
+                    <span className="text-[var(--text-secondary)]">
+                      Paying {providerPercent}% ({fmt(preTaxProvider)}) before tax leaves you only{' '}
+                      <strong>{fmt(preTaxTraderAfterPayingTaxAlone)}</strong> after bearing {fmt(summary.estimatedIncrementalIncomeTax)} tax alone.
+                    </span>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-[var(--status-success)] block">
+                      Our Post-Tax {traderPercent}:{providerPercent} Split
+                    </span>
+                    <span className="text-[var(--text-secondary)]">
+                      Reserving {fmt(summary.estimatedIncrementalIncomeTax)} tax first gives you{' '}
+                      <strong>{fmt(summary.traderShare)}</strong> net and provider{' '}
+                      <strong>{fmt(summary.providerShare)}</strong>.
+                    </span>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-[var(--brand-primary)] block">
+                      Tax Burden Protected
+                    </span>
+                    <span className="text-[var(--text-secondary)]">
+                      Deducting tax before payout prevents you from overpaying{' '}
+                      <strong className="text-[var(--status-success)]">{fmt(savedByDeductingTaxFirst)}</strong> out of your pocket.
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
 
           {/* Transparency Flow Banner */}
           <Card>

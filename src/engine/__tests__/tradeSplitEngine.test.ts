@@ -249,4 +249,60 @@ describe('tradeSplitEngine', () => {
     expect(monthlyModeSummary.monthlyRows[1].previousLossCarriedIn).toBe(0);
     expect(monthlyModeSummary.monthlyRows[0].providerShare).toBe(0);
   });
+
+  it('supports direct marginal/STCG tax rate mode and 50:50 equal post-tax split', () => {
+    const manualTrade: TradeEntry = {
+      id: 't-manual',
+      date: '2026-06-05',
+      instrument: 'NIFTY_OPTIONS',
+      exchange: 'NSE',
+      symbol: 'NIFTY 24500 CE',
+      lots: 1,
+      lotSize: 75,
+      buyPrice: 100,
+      sellPrice: 233.33,
+      buyValue: 7500,
+      sellValue: 17500,
+      grossPnl: 10000,
+      executedOrders: 2,
+      autoCalculateCharges: false,
+      brokerage: 400,
+      stt: 300,
+      exchangeCharges: 200,
+      sebiCharges: 0,
+      ipftCharges: 0,
+      stampDuty: 0,
+      gst: 100,
+      otherCharges: 0,
+      notes: '',
+    };
+
+    const res = calculateTradeSplitSummary({
+      entries: [manualTrade],
+      splitConfig: {
+        preset: '50_50',
+        traderPercent: 50,
+        providerPercent: 50,
+        providerName: 'Partner',
+        settlementMethod: 'cumulative_loss_recovery',
+      },
+      taxProfile: {
+        ...defaultTaxProfile,
+        taxCalculationMode: 'direct_rate',
+        directTaxRatePercent: 30,
+      },
+      ratesMap: ZERODHA_RATE_PRESETS.POST_APR_2026,
+      ratePresetId: 'POST_APR_2026',
+      settlementOverrides: {},
+    });
+
+    // ₹10,000 gross - ₹1,000 charges = ₹9,000 net -> 30% tax = ₹2,700 -> ₹6,300 distributable -> ₹3,150 each
+    expect(res.grossTradingProfit).toBe(10000);
+    expect(res.totalTradingExpenses).toBe(1000);
+    expect(res.netTradingProfitBeforeTax).toBe(9000);
+    expect(res.estimatedIncrementalIncomeTax).toBe(2700);
+    expect(res.distributableProfit).toBe(6300);
+    expect(res.traderShare).toBe(3150);
+    expect(res.providerShare).toBe(3150);
+  });
 });
