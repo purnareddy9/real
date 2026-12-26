@@ -1,10 +1,41 @@
 import { createId } from '@/data/defaults';
-import type { LoanScenario, ScheduledExtraPayment } from '@/types/loan';
+import type {
+  LoanScenario,
+  LoanTaxBenefitConfig,
+  ScheduledExtraPayment,
+} from '@/types/loan';
 
 const LOAN_STORAGE_KEYS = {
   scenarios: 'propvalue.loanScenarios.v1',
   activeId: 'propvalue.activeLoanScenarioId.v1',
 } as const;
+
+export function createDefaultLoanTaxConfig(): LoanTaxBenefitConfig {
+  return {
+    taxRegime: 'old',
+    taxMethod: 'official_slabs',
+    financialYear: 'FY_2025_26',
+    ageBracket: 'below_60',
+    annualGrossSalary: 0,
+    claimingHra: false,
+    annualRentPaid: 0,
+    annualBasicSalary: 0,
+    annualHraReceived: 0,
+    hraMetroCity: true,
+    hraApplicableYears: 0,
+    extraOldRegimeDeductions: 0,
+    employerNps80ccd2: 0,
+    occupancyType: 'self_occupied',
+    coBorrowersCount: 1,
+    marginalTaxSlabPercent: 31.2,
+    section80CLimitPerBorrower: 150000,
+    section24bLimitPerBorrower: 200000,
+    includeStampDutyInCompletionYear: true,
+    other80CDeductionsClaimed: 0,
+    underConstructionMode: false,
+    constructionCompletedYear: 1,
+  };
+}
 
 export function getDefaultStartDate(): string {
   const now = new Date();
@@ -30,6 +61,7 @@ export function createDefaultLoanScenario(name = 'Standard Home Loan Plan'): Loa
     totalPropertyValue: 0,
     registrationAndOtherCharges: 0,
     annualAppreciationPercent: 0,
+    taxConfig: createDefaultLoanTaxConfig(),
     createdAt: now,
     updatedAt: now,
   };
@@ -54,6 +86,7 @@ export function createEmptyLoanScenario(name = 'New Loan Scenario'): LoanScenari
     totalPropertyValue: 0,
     registrationAndOtherCharges: 0,
     annualAppreciationPercent: 0,
+    taxConfig: createDefaultLoanTaxConfig(),
     createdAt: now,
     updatedAt: now,
   };
@@ -89,6 +122,10 @@ export function loadLoanState(): {
           ...createDefaultLoanScenario(s.name),
           ...s,
           extraPayments: Array.isArray(s.extraPayments) ? s.extraPayments : [],
+          taxConfig: {
+            ...createDefaultLoanTaxConfig(),
+            ...(s.taxConfig ?? {}),
+          },
         }));
         const validActive =
           activeId && sanitized.some((s) => s.id === activeId)

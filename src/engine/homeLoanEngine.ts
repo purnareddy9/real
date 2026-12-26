@@ -1,12 +1,16 @@
+import { TAX_RULE_PRESETS, evaluateTaxScenario } from '@/engine/indianTaxEngine';
 import type {
   LoanCalculationResult,
   LoanScenario,
   LoanStrategyMetrics,
+  LoanTaxBenefitConfig,
+  LoanTaxBenefitSummary,
   MonthlyAmortizationRow,
   PropertyValuationSummary,
   ScheduledExtraPayment,
   YearlyAmortizationRow,
   YearlyPropertyValuationRow,
+  YearlyTaxBenefitRow,
 } from '@/types/loan';
 
 const MONTH_NAMES = [
@@ -567,6 +571,330 @@ export function calculatePropertyValuationProjection(
     netGainAtClosure,
     requiredCagrPercentToBreakEven,
     breakEvenYear,
+    yearlyRows,
+  };
+}
+
+const DEFAULT_TAX_CONFIG: LoanTaxBenefitConfig = {
+  taxRegime: 'old',
+  taxMethod: 'flat_rate',
+  financialYear: 'FY_2025_26',
+  ageBracket: 'below_60',
+  annualGrossSalary: 0,
+  claimingHra: false,
+  annualRentPaid: 0,
+  annualBasicSalary: 0,
+  annualHraReceived: 0,
+  hraMetroCity: true,
+  hraApplicableYears: 0,
+  extraOldRegimeDeductions: 0,
+  employerNps80ccd2: 0,
+  occupancyType: 'self_occupied',
+  coBorrowersCount: 1,
+  marginalTaxSlabPercent: 31.2,
+  section80CLimitPerBorrower: 150000,
+  section24bLimitPerBorrower: 200000,
+  includeStampDutyInCompletionYear: true,
+  other80CDeductionsClaimed: 0,
+  underConstructionMode: false,
+  constructionCompletedYear: 1,
+};
+
+/**
+ * Calculates annual HRA exemption under Section 10(13A) read with Rule 2A (Old Tax Regime only):
+ * Min(Actual HRA Received, Actual Rent Paid - 10% of Basic+DA, 50% Metro / 40% Non-Metro Basic+DA).
+ */
+export function calculateAnnualHraExemption(cfg: LoanTaxBenefitConfig): number {
+  if (!cfg.claimingHra) return 0;
+  const grossSalary = Math.max(0, Number(cfg.annualGrossSalary ?? 0));
+  const rentPaid = Math.max(0, Number(cfg.annualRentPaid ?? 0));
+  const basicSalary = Math.max(0, Number(cfg.annualBasicSalary ?? 0));
+  const hraReceived = Math.max(0, Number(cfg.annualHraReceived ?? 0));
+  if (grossSalary <= 0 || rentPaid <= 0 || basicSalary <= 0 || hraReceived <= 0) {
+    return 0;
+  }
+  const metroCap = basicSalary * (cfg.hraMetroCity !== false ? 0.5 : 0.4);
+  const rentExcessOverTenPercentBasic = Math.max(0, rentPaid - basicSalary * 0.1);
+  return Math.round(Math.max(0, Math.min(hraReceived, rentExcessOverTenPercentBasic, metroCap)));
+}
+
+/**
+ * Estimates annual and cumulative income-tax deductions and tax savings on a home loan
+ * under Section 80C (principal + stamp duty), Section 24(b) (interest + 1/5th pre-construction),
+ * Section 10(13A) HRA (if living on rent), and Section 26 (joint co-borrower multiplier),
+ * using either flat slab % or official India tax slabs.
+ */
+export function calculateHomeLoanTaxBenefits(
+  scenario: LoanScenario,
+  result: LoanCalculationResult
+): LoanTaxBenefitSummary {
+  const cfg: LoanTaxBenefitConfig = {
+    ...DEFAULT_TAX_CONFIG,
+    ...(scenario.taxConfig ?? {}),
+  };
+
+  const coBorrowers = Math.max(1, Math.min(4, Math.round(cfg.coBorrowersCount || 1)));
+  const slabRate = Math.max(0, Math.min(60, Number(cfg.marginalTaxSlabPercent || 0))) / 100;
+  const useOfficialSlabs = cfg.taxMethod === 'official_slabs';
+  const fyKey = cfg.financialYear ?? 'FY_2025_26';
+  const ageBracket = cfg.ageBracket ?? 'below_60';
+  const grossSalary = Math.max(0, Number(cfg.annualGrossSalary ?? 0));
+  const ruleSet = TAX_RULE_PRESETS[fyKey] ?? TAX_RULE_PRESETS.FY_2025_26;
+
+  const baseAnnualHraExemption = calculateAnnualHraExemption(cfg);
+  const hraApplicableLimitYears =
+    cfg.hraApplicableYears && cfg.hraApplicableYears > 0
+      ? Math.round(cfg.hraApplicableYears)
+      : Infinity;
+  const getYearHraExemption = (yearNum: number) =>
+    yearNum <= hraApplicableLimitYears ? baseAnnualHraExemption : 0;
+
+  const max80cCap = Math.max(0, Number(cfg.section80CLimitPerBorrower || 0)) * coBorrowers;
+  const other80cUsed = Math.max(0, Number(cfg.other80CDeductionsClaimed || 0));
+  const maxAnnual80cRoomTotal =
+    cfg.taxRegime === 'old' ? Math.max(0, max80cCap - other80cUsed) : 0;
+
+  const perBorrower24b = Math.max(0, Number(cfg.section24bLimitPerBorrower || 0));
+  const maxAnnual24bCapTotal =
+    cfg.taxRegime === 'new' && cfg.occupancyType === 'self_occupied'
+      ? 0
+      : cfg.occupancyType === 'let_out'
+      ? Infinity
+      : perBorrower24b * coBorrowers;
+
+  const completionYear = cfg.underConstructionMode
+    ? Math.max(1, Math.round(cfg.constructionCompletedYear || 1))
+    : 1;
+
+  const preConstructionInterestPool = cfg.underConstructionMode
+    ? result.yearlySummary
+        .filter((yr) => yr.year < completionYear)
+        .reduce((s, yr) => s + yr.interestPaid, 0)
+    : 0;
+
+  const preConstructionAnnualOneFifth =
+    cfg.underConstructionMode && preConstructionInterestPool > 0
+      ? preConstructionInterestPool / 5
+      : 0;
+
+  const stampDutyTotal = Math.max(0, Number(scenario.registrationAndOtherCharges ?? 0));
+  const extraOldDeductions = Math.max(0, Number(cfg.extraOldRegimeDeductions ?? 0));
+  const employerNps = Math.max(0, Number(cfg.employerNps80ccd2 ?? 0));
+
+  const computeOldRegimeBaseline = (yearHra: number) =>
+    useOfficialSlabs && grossSalary > 0
+      ? evaluateTaxScenario(
+          Math.max(0, grossSalary - yearHra),
+          0,
+          0,
+          other80cUsed + extraOldDeductions + employerNps,
+          ruleSet.oldRegime,
+          ageBracket
+        ).totalTaxLiability
+      : 0;
+
+  const year1NewRegimeTax =
+    useOfficialSlabs && grossSalary > 0
+      ? evaluateTaxScenario(
+          grossSalary,
+          0,
+          0,
+          employerNps,
+          ruleSet.newRegime,
+          ageBracket
+        ).totalTaxLiability
+      : 0;
+
+  let total80cClaimed = 0;
+  let total24bClaimed = 0;
+  let totalHraExemptionClaimed = 0;
+  let totalEstimatedTaxSaved = 0;
+  let yearsWhereOldWins = 0;
+  let yearsWhereNewWins = 0;
+  let fullLoanOldTotalTax = 0;
+  let fullLoanNewTotalTax = 0;
+  let optimalMixTotalTax = 0;
+  const yearlyRows: YearlyTaxBenefitRow[] = [];
+
+  for (const yr of result.yearlySummary) {
+    const isPreConstructionYear = cfg.underConstructionMode && yr.year < completionYear;
+    const principalPaidTotal = yr.principalPaid + yr.extraPayments;
+    const stampDutyIncluded =
+      cfg.includeStampDutyInCompletionYear && yr.year === completionYear ? stampDutyTotal : 0;
+    const yearHraExemption = getYearHraExemption(yr.year);
+    const oldSalaryAfterHra = Math.max(0, grossSalary - yearHraExemption);
+    totalHraExemptionClaimed += yearHraExemption;
+
+    if (isPreConstructionYear) {
+      if (useOfficialSlabs && grossSalary > 0) {
+        const yearOldPreConTax = computeOldRegimeBaseline(yearHraExemption);
+        fullLoanOldTotalTax += yearOldPreConTax;
+        fullLoanNewTotalTax += year1NewRegimeTax;
+        optimalMixTotalTax += Math.min(yearOldPreConTax, year1NewRegimeTax);
+        if (yearOldPreConTax < year1NewRegimeTax) {
+          yearsWhereOldWins += 1;
+        } else {
+          yearsWhereNewWins += 1;
+        }
+      }
+      yearlyRows.push({
+        year: yr.year,
+        label: yr.label,
+        principalPaidTotal,
+        stampDutyIncluded: 0,
+        interestPaidThisYear: yr.interestPaid,
+        preConstructionOneFifthAdded: 0,
+        eligible80cDeduction: 0,
+        eligible24bDeduction: 0,
+        hraExemptionApplied: yearHraExemption,
+        totalDeductionClaimed: 0,
+        estimatedTaxSaved: 0,
+        isPreConstructionYear: true,
+      });
+      continue;
+    }
+
+    const inFiveYearPreConWindow =
+      cfg.underConstructionMode &&
+      yr.year >= completionYear &&
+      yr.year < completionYear + 5;
+    const preConstructionOneFifthAdded = inFiveYearPreConWindow
+      ? preConstructionAnnualOneFifth
+      : 0;
+
+    const eligible80cDeduction =
+      cfg.taxRegime === 'old'
+        ? Math.min(principalPaidTotal + stampDutyIncluded, maxAnnual80cRoomTotal)
+        : 0;
+
+    const rawInterestEligible = yr.interestPaid + preConstructionOneFifthAdded;
+    const eligible24bDeduction =
+      cfg.taxRegime === 'new' && cfg.occupancyType === 'self_occupied'
+        ? 0
+        : cfg.occupancyType === 'let_out'
+        ? rawInterestEligible
+        : Math.min(rawInterestEligible, maxAnnual24bCapTotal);
+
+    const totalDeductionClaimed = eligible80cDeduction + eligible24bDeduction;
+    let estimatedTaxSaved = 0;
+    if (useOfficialSlabs && grossSalary > 0) {
+      const yearOldBaseline = computeOldRegimeBaseline(yearHraExemption);
+      const yearOldDeductions =
+        other80cUsed +
+        extraOldDeductions +
+        employerNps +
+        (cfg.taxRegime === 'old'
+          ? totalDeductionClaimed
+          : Math.min(principalPaidTotal + stampDutyIncluded, Math.max(0, max80cCap - other80cUsed)) +
+            (cfg.occupancyType === 'let_out'
+              ? rawInterestEligible
+              : Math.min(rawInterestEligible, perBorrower24b * coBorrowers)));
+      const yearOldTaxWithLoan = evaluateTaxScenario(
+        oldSalaryAfterHra,
+        0,
+        0,
+        yearOldDeductions,
+        ruleSet.oldRegime,
+        ageBracket
+      ).totalTaxLiability;
+      const yearNewTax =
+        cfg.occupancyType === 'let_out'
+          ? evaluateTaxScenario(
+              grossSalary,
+              0,
+              0,
+              employerNps + eligible24bDeduction,
+              ruleSet.newRegime,
+              ageBracket
+            ).totalTaxLiability
+          : year1NewRegimeTax;
+
+      fullLoanOldTotalTax += yearOldTaxWithLoan;
+      fullLoanNewTotalTax += yearNewTax;
+      optimalMixTotalTax += Math.min(yearOldTaxWithLoan, yearNewTax);
+      if (yearOldTaxWithLoan < yearNewTax) {
+        yearsWhereOldWins += 1;
+      } else {
+        yearsWhereNewWins += 1;
+      }
+
+      if (cfg.taxRegime === 'old') {
+        estimatedTaxSaved = Math.max(0, yearOldBaseline - yearOldTaxWithLoan);
+      } else if (cfg.occupancyType === 'let_out') {
+        estimatedTaxSaved = Math.max(0, year1NewRegimeTax - yearNewTax);
+      }
+    } else {
+      estimatedTaxSaved = totalDeductionClaimed * slabRate;
+    }
+
+    total80cClaimed += eligible80cDeduction;
+    total24bClaimed += eligible24bDeduction;
+    totalEstimatedTaxSaved += estimatedTaxSaved;
+
+    yearlyRows.push({
+      year: yr.year,
+      label: yr.label,
+      principalPaidTotal,
+      stampDutyIncluded,
+      interestPaidThisYear: yr.interestPaid,
+      preConstructionOneFifthAdded,
+      eligible80cDeduction,
+      eligible24bDeduction,
+      hraExemptionApplied: yearHraExemption,
+      totalDeductionClaimed,
+      estimatedTaxSaved,
+      isPreConstructionYear: false,
+    });
+  }
+
+  const firstActiveRow = yearlyRows.find((r) => !r.isPreConstructionYear) ?? yearlyRows[0];
+  const refHraExemption = getYearHraExemption(firstActiveRow?.year ?? 1);
+  const oldTaxBaseline = computeOldRegimeBaseline(refHraExemption);
+  const year1OldRegimeTaxWithLoan =
+    useOfficialSlabs && grossSalary > 0
+      ? evaluateTaxScenario(
+          Math.max(0, grossSalary - refHraExemption),
+          0,
+          0,
+          other80cUsed + extraOldDeductions + employerNps + (firstActiveRow?.totalDeductionClaimed ?? 0),
+          ruleSet.oldRegime,
+          ageBracket
+        ).totalTaxLiability
+      : 0;
+  const year1NetSavingsVsNewRegime =
+    useOfficialSlabs && grossSalary > 0
+      ? year1NewRegimeTax - year1OldRegimeTaxWithLoan
+      : 0;
+  const recommendedRegimeForYear1 =
+    useOfficialSlabs && grossSalary > 0
+      ? year1OldRegimeTaxWithLoan <= year1NewRegimeTax
+        ? 'old_with_loan'
+        : 'new'
+      : null;
+
+  return {
+    maxAnnual80cRoomTotal,
+    maxAnnual24bCapTotal: Number.isFinite(maxAnnual24bCapTotal) ? maxAnnual24bCapTotal : 0,
+    preConstructionInterestPool,
+    preConstructionAnnualOneFifth,
+    total80cClaimed,
+    total24bClaimed,
+    year1HraExemption: refHraExemption,
+    totalHraExemptionClaimed,
+    totalDeductionsClaimed: total80cClaimed + total24bClaimed,
+    totalEstimatedTaxSaved,
+    netInterestAfterTaxSaved: Math.max(0, result.totalInterestPayable - totalEstimatedTaxSaved),
+    netEffectiveRepaymentAfterTax: Math.max(0, result.totalRepayment - totalEstimatedTaxSaved),
+    year1OldRegimeTaxWithoutLoan: oldTaxBaseline,
+    year1OldRegimeTaxWithLoan,
+    year1NewRegimeTax,
+    recommendedRegimeForYear1,
+    year1NetSavingsVsNewRegime,
+    yearsWhereOldWins,
+    yearsWhereNewWins,
+    fullLoanOldTotalTax,
+    fullLoanNewTotalTax,
+    optimalMixTotalTax,
     yearlyRows,
   };
 }

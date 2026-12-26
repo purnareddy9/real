@@ -20,6 +20,72 @@ export interface ScheduledExtraPayment {
   enabled: boolean;
 }
 
+export interface LoanTaxBenefitConfig {
+  taxRegime: 'old' | 'new';
+  taxMethod?: 'flat_rate' | 'official_slabs';
+  financialYear?: 'FY_2024_25' | 'FY_2025_26' | 'FY_2026_27';
+  ageBracket?: 'below_60' | '60_80' | 'above_80';
+  annualGrossSalary?: number;
+  claimingHra?: boolean;
+  annualRentPaid?: number;
+  annualBasicSalary?: number;
+  annualHraReceived?: number;
+  hraMetroCity?: boolean;
+  hraApplicableYears?: number; // 0 = all loan years, >0 = first N years
+  extraOldRegimeDeductions?: number; // Sec 80D health insurance, 80CCD(1B) NPS 50k, 80E, etc. (Old only)
+  employerNps80ccd2?: number; // Corporate NPS Sec 80CCD(2) (allowed in both Old & New regimes)
+  occupancyType: 'self_occupied' | 'let_out';
+  coBorrowersCount: number; // 1 = Single, 2 = Joint Co-Borrowers
+  marginalTaxSlabPercent: number; // Editable tax rate % incl. cess (e.g. 31.2)
+  section80CLimitPerBorrower: number; // User-editable (default 150000)
+  section24bLimitPerBorrower: number; // User-editable (default 200000; 30000 if delayed/repair)
+  includeStampDutyInCompletionYear: boolean;
+  other80CDeductionsClaimed: number;
+  underConstructionMode: boolean;
+  constructionCompletedYear: number; // Loan year construction completes (e.g. 1..5)
+}
+
+export interface YearlyTaxBenefitRow {
+  year: number;
+  label: string;
+  principalPaidTotal: number;
+  stampDutyIncluded: number;
+  interestPaidThisYear: number;
+  preConstructionOneFifthAdded: number;
+  eligible80cDeduction: number;
+  eligible24bDeduction: number;
+  hraExemptionApplied?: number;
+  totalDeductionClaimed: number;
+  estimatedTaxSaved: number;
+  isPreConstructionYear: boolean;
+}
+
+export interface LoanTaxBenefitSummary {
+  maxAnnual80cRoomTotal: number;
+  maxAnnual24bCapTotal: number;
+  preConstructionInterestPool: number;
+  preConstructionAnnualOneFifth: number;
+  total80cClaimed: number;
+  total24bClaimed: number;
+  year1HraExemption: number;
+  totalHraExemptionClaimed: number;
+  totalDeductionsClaimed: number;
+  totalEstimatedTaxSaved: number;
+  netInterestAfterTaxSaved: number;
+  netEffectiveRepaymentAfterTax: number;
+  year1OldRegimeTaxWithoutLoan: number;
+  year1OldRegimeTaxWithLoan: number;
+  year1NewRegimeTax: number;
+  recommendedRegimeForYear1: 'old_with_loan' | 'new' | null;
+  year1NetSavingsVsNewRegime: number;
+  yearsWhereOldWins: number;
+  yearsWhereNewWins: number;
+  fullLoanOldTotalTax: number;
+  fullLoanNewTotalTax: number;
+  optimalMixTotalTax: number;
+  yearlyRows: YearlyTaxBenefitRow[];
+}
+
 export interface LoanScenario {
   id: string;
   name: string;
@@ -37,6 +103,7 @@ export interface LoanScenario {
   totalPropertyValue?: number;
   registrationAndOtherCharges?: number;
   annualAppreciationPercent?: number;
+  taxConfig?: LoanTaxBenefitConfig;
   createdAt: string;
   updatedAt: string;
 }
