@@ -5,10 +5,10 @@
 :root {
   color-scheme: light;
 
-  --surface-canvas: #f8fafc;
+  --surface-canvas: #eef2f8;
   --surface-card: #ffffff;
   --surface-elevated: #f8fafc;
-  --surface-muted: #f1f5f9;
+  --surface-muted: #e8eef6;
 
   --text-primary: #0f172a;
   --text-secondary: #475569;

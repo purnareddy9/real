@@ -71,19 +71,24 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)]">
-      {/* Clean Compact Header */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0f294a] text-white">
-              <Building2 className="h-4 w-4" aria-hidden="true" />
+      {/* Executive Top Navigation */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]/95 backdrop-blur-md shadow-xs">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0f294a] to-[#1d4ed8] text-white shadow-sm">
+              <Building2 className="h-4.5 w-4.5" aria-hidden="true" />
             </div>
             <div>
-              <span className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                PropValue
-              </span>
-              <span className="hidden sm:inline ml-2 text-xs text-[var(--text-muted)]">
-                Property Price &amp; Cost Calculator
+              <div className="flex items-center gap-2">
+                <span className="text-base font-extrabold tracking-tight text-[var(--brand-navy)]">
+                  PropValue
+                </span>
+                <span className="hidden sm:inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-[#1d4ed8] border border-blue-200/70">
+                  Quote &amp; Compare
+                </span>
+              </div>
+              <span className="hidden sm:block text-[11px] text-[var(--text-muted)]">
+                Residential Property Cost Intelligence &amp; Client Quotations
               </span>
             </div>
           </div>
@@ -179,11 +184,11 @@ export function AppShell({
           </search>
         </div>
 
-        {/* Simple Horizontal Tab Strip */}
-        <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-card)]">
+        {/* Modern Segmented Navigation Bar */}
+        <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)]/80">
           <nav
             aria-label="Views"
-            className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-3 sm:px-6"
+            className="mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-3 py-1.5 sm:px-6"
           >
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -195,16 +200,23 @@ export function AppShell({
                   onClick={() => onSelectTab(tab.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer',
+                    'flex min-h-9 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium transition-all cursor-pointer',
                     isActive
-                      ? 'border-[var(--brand-primary)] text-[var(--brand-primary)]'
-                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--surface-card)] hover:text-[var(--text-primary)]'
                   )}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   <span>{tab.label}</span>
                   {typeof tab.count === 'number' && tab.count > 0 && (
-                    <span className="rounded-full bg-[var(--surface-muted)] px-1.5 py-0.5 text-[11px] tabular-nums text-[var(--text-secondary)]">
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 py-0.5 text-[11px] tabular-nums',
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-[var(--surface-muted)] text-[var(--text-secondary)]'
+                      )}
+                    >
                       {tab.count}
                     </span>
                   )}
