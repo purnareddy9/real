@@ -5,6 +5,8 @@ export type PrepaymentImpactMode = 'reduce_tenure' | 'reduce_emi';
 export type ExtraPaymentType =
   | 'one_time'
   | 'recurring_monthly'
+  | 'recurring_quarterly'
+  | 'recurring_half_yearly'
   | 'recurring_yearly';
 
 export interface ScheduledExtraPayment {
@@ -32,8 +34,36 @@ export interface LoanScenario {
   prepaymentImpactMode: PrepaymentImpactMode;
   extraPayments: ScheduledExtraPayment[];
   strategyExtraMonthly: number;
+  totalPropertyValue?: number;
+  registrationAndOtherCharges?: number;
+  annualAppreciationPercent?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface YearlyPropertyValuationRow {
+  year: number;
+  label: string;
+  yearlyInterestPaid: number;
+  cumulativeInterestPaid: number;
+  totalOutlayAndInterest: number;
+  projectedPropertyValue: number;
+  netGainVsCost: number;
+  homeEquity: number;
+  closingLoanBalance: number;
+}
+
+export interface PropertyValuationSummary {
+  basePropertyValue: number;
+  registrationAndOtherCharges: number;
+  totalAcquisitionCost: number;
+  annualAppreciationPercent: number;
+  breakEvenValueAtClosure: number;
+  projectedValueAtClosure: number;
+  netGainAtClosure: number;
+  requiredCagrPercentToBreakEven: number;
+  breakEvenYear: number | null;
+  yearlyRows: YearlyPropertyValuationRow[];
 }
 
 export interface MonthlyAmortizationRow {

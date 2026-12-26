@@ -204,16 +204,15 @@ export function SettingsView({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <fieldset>
-            <legend className="sr-only">Color scheme preference</legend>
+          <div role="radiogroup" aria-label="Color scheme preference">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={() => onChangeThemePreference('system')}
                 aria-pressed={themePreference === 'system'}
-                className={`flex items-center gap-3 rounded-xl border p-4 text-left cursor-pointer ${
+                className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                   themePreference === 'system'
-                    ? 'border-[var(--brand-primary)] bg-blue-50/70 dark:bg-blue-950/30'
+                    ? 'border-[#5564e8] bg-indigo-50/50 ring-2 ring-[#5564e8]/15 dark:bg-indigo-950/30'
                     : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
@@ -230,9 +229,9 @@ export function SettingsView({
                 type="button"
                 onClick={() => onChangeThemePreference('light')}
                 aria-pressed={themePreference === 'light'}
-                className={`flex items-center gap-3 rounded-xl border p-4 text-left cursor-pointer ${
+                className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                   themePreference === 'light'
-                    ? 'border-[var(--brand-primary)] bg-blue-50/70 dark:bg-blue-950/30'
+                    ? 'border-[#5564e8] bg-indigo-50/50 ring-2 ring-[#5564e8]/15 dark:bg-indigo-950/30'
                     : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
@@ -249,9 +248,9 @@ export function SettingsView({
                 type="button"
                 onClick={() => onChangeThemePreference('dark')}
                 aria-pressed={themePreference === 'dark'}
-                className={`flex items-center gap-3 rounded-xl border p-4 text-left cursor-pointer ${
+                className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                   themePreference === 'dark'
-                    ? 'border-[var(--brand-primary)] bg-blue-50/70 dark:bg-blue-950/30'
+                    ? 'border-[#5564e8] bg-indigo-50/50 ring-2 ring-[#5564e8]/15 dark:bg-indigo-950/30'
                     : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
@@ -264,7 +263,7 @@ export function SettingsView({
                 </div>
               </button>
             </div>
-          </fieldset>
+          </div>
         </CardContent>
       </Card>
 

@@ -27,6 +27,33 @@ export function createDefaultLoanScenario(name = 'Standard Home Loan Plan'): Loa
     prepaymentImpactMode: 'reduce_tenure',
     extraPayments: [],
     strategyExtraMonthly: 10000,
+    totalPropertyValue: 0,
+    registrationAndOtherCharges: 0,
+    annualAppreciationPercent: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function createEmptyLoanScenario(name = 'New Loan Scenario'): LoanScenario {
+  const now = new Date().toISOString();
+  return {
+    id: createId('loan'),
+    name,
+    loanAmount: 0,
+    annualInterestRatePercent: 8.5,
+    tenureYears: 30,
+    manualEmiEnabled: false,
+    manualEmiAmount: 0,
+    startDate: getDefaultStartDate(),
+    asOfMonth: 0,
+    paymentFrequency: 'monthly',
+    prepaymentImpactMode: 'reduce_tenure',
+    extraPayments: [],
+    strategyExtraMonthly: 0,
+    totalPropertyValue: 0,
+    registrationAndOtherCharges: 0,
+    annualAppreciationPercent: 0,
     createdAt: now,
     updatedAt: now,
   };

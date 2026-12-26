@@ -16,6 +16,7 @@ import type { CurrencyCode, NumberingSystem } from '@/types/property';
 import type {
   LoanCalculationResult,
   LoanStrategyMetrics,
+  PropertyValuationSummary,
 } from '@/types/loan';
 import { formatCurrency, roundCurrency } from '@/utils/formatters';
 import {
@@ -29,6 +30,7 @@ import {
 interface LoanChartsPanelProps {
   result: LoanCalculationResult;
   strategies: LoanStrategyMetrics[];
+  valuationSummary?: PropertyValuationSummary | null;
   currency: CurrencyCode;
   numberingSystem: NumberingSystem;
 }
@@ -36,6 +38,7 @@ interface LoanChartsPanelProps {
 export function LoanChartsPanel({
   result,
   strategies,
+  valuationSummary,
   currency,
   numberingSystem,
 }: LoanChartsPanelProps) {
@@ -295,6 +298,59 @@ export function LoanChartsPanel({
           </div>
         </CardContent>
       </Card>
+
+      {/* Chart 5: Year-End Property Valuation vs Total Cost + Cumulative Interest */}
+      {valuationSummary &&
+        valuationSummary.basePropertyValue > 0 &&
+        valuationSummary.yearlyRows.length > 0 && (
+          <Card className="lg:col-span-2">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">
+                Year-End Property Valuation vs All-In Cost (Property + Reg + Cumulative Interest)
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Compares projected property value (@ {valuationSummary.annualAppreciationPercent}%/yr) against cumulative interest + registration + base property cost each year
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="h-64 sm:h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={valuationSummary.yearlyRows.map((r) => ({
+                      label: `Yr ${r.year}`,
+                      projectedValue: roundCurrency(r.projectedPropertyValue),
+                      totalCostWithInterest: roundCurrency(r.totalOutlayAndInterest),
+                    }))}
+                    margin={{ top: 10, right: 16, left: 4, bottom: 8 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                    <YAxis tickFormatter={fmtCompact} tick={{ fontSize: 11 }} width={60} />
+                    <Tooltip formatter={(value) => fmt(Number(value ?? 0))} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Line
+                      type="monotone"
+                      dataKey="projectedValue"
+                      name="Est. Property Value (Year-End)"
+                      stroke="#059669"
+                      strokeWidth={2.5}
+                      dot={false}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="totalCostWithInterest"
+                      name="All-In Cost (Prop + Reg + Cum. Interest)"
+                      stroke="#5564e8"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      dot={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        )}
     </div>
   );
 }

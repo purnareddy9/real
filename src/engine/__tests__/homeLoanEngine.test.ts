@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateHomeLoan,
+  calculatePropertyValuationProjection,
   compareLoanStrategies,
   computeStandardEmi,
   resolveMonthNumberFromDate,
@@ -8,6 +9,7 @@ import {
 import {
   createDefaultLoanScenario,
   createEmptyExtraPayment,
+  createEmptyLoanScenario,
 } from '@/services/loanStorageService';
 
 describe('homeLoanEngine', () => {
@@ -124,5 +126,81 @@ describe('homeLoanEngine', () => {
     expect(stratC.actualMonths).toBe(240);
     expect(Math.round(stratC.monthlyOutflow)).toBe(Math.round(computeStandardEmi(7500000, 8.5, 240)));
     expect(stratC.interestSavedVsA).toBeGreaterThan(4000000);
+  });
+
+  it('creates an empty loan scenario with zero principal without NaN calculations', () => {
+    const emptyScenario = createEmptyLoanScenario('Custom Empty Scenario');
+    expect(emptyScenario.loanAmount).toBe(0);
+    const calc = calculateHomeLoan(emptyScenario);
+    expect(calc.calculatedRegularEmi).toBe(0);
+    expect(calc.totalInterestPayable).toBe(0);
+    expect(calc.totalRepayment).toBe(0);
+  });
+
+  it('calculates year-end property valuation vs acquisition cost plus cumulative interest', () => {
+    const scenario = createDefaultLoanScenario('Valuation Growth');
+    scenario.loanAmount = 9000000;
+    scenario.annualInterestRatePercent = 8.5;
+    scenario.tenureYears = 20;
+    scenario.totalPropertyValue = 11200000;
+    scenario.registrationAndOtherCharges = 850000;
+    scenario.annualAppreciationPercent = 6;
+
+    const loanRes = calculateHomeLoan(scenario);
+    const proj = calculatePropertyValuationProjection(scenario, loanRes);
+
+    expect(proj.totalAcquisitionCost).toBe(12050000);
+    expect(proj.yearlyRows).toHaveLength(20);
+    expect(proj.yearlyRows[0].yearlyInterestPaid).toBeCloseTo(
+      loanRes.yearlySummary[0].interestPaid,
+      2
+    );
+    expect(proj.yearlyRows[0].projectedPropertyValue).toBeCloseTo(11200000 * 1.06, 2);
+    expect(proj.breakEvenValueAtClosure).toBeCloseTo(
+      12050000 + loanRes.totalInterestPayable,
+      2
+    );
+    expect(proj.requiredCagrPercentToBreakEven).toBeGreaterThan(0);
+    expect(proj.breakEvenYear).not.toBeNull();
+  });
+
+  it('applies quarterly and half-yearly recurring prepayments at exact 3-month and 6-month intervals', () => {
+    const qScenario = createDefaultLoanScenario('Quarterly Prepay');
+    qScenario.loanAmount = 5000000;
+    qScenario.annualInterestRatePercent = 8.5;
+    qScenario.tenureYears = 20;
+    qScenario.extraPayments = [
+      createEmptyExtraPayment({
+        amount: 50000,
+        type: 'recurring_quarterly',
+        inputMode: 'month',
+        startMonth: 3,
+      }),
+    ];
+    const qRes = calculateHomeLoan(qScenario);
+    expect(qRes.monthlySchedule[0].extraPrincipal).toBe(0); // M1
+    expect(qRes.monthlySchedule[2].extraPrincipal).toBe(50000); // M3
+    expect(qRes.monthlySchedule[3].extraPrincipal).toBe(0); // M4
+    expect(qRes.monthlySchedule[5].extraPrincipal).toBe(50000); // M6
+    expect(qRes.interestSaved).toBeGreaterThan(0);
+
+    const hScenario = createDefaultLoanScenario('Half-Yearly Prepay');
+    hScenario.loanAmount = 5000000;
+    hScenario.annualInterestRatePercent = 8.5;
+    hScenario.tenureYears = 20;
+    hScenario.extraPayments = [
+      createEmptyExtraPayment({
+        amount: 100000,
+        type: 'recurring_half_yearly',
+        inputMode: 'month',
+        startMonth: 6,
+      }),
+    ];
+    const hRes = calculateHomeLoan(hScenario);
+    expect(hRes.monthlySchedule[2].extraPrincipal).toBe(0); // M3
+    expect(hRes.monthlySchedule[5].extraPrincipal).toBe(100000); // M6
+    expect(hRes.monthlySchedule[8].extraPrincipal).toBe(0); // M9
+    expect(hRes.monthlySchedule[11].extraPrincipal).toBe(100000); // M12
+    expect(hRes.interestSaved).toBeGreaterThan(0);
   });
 });

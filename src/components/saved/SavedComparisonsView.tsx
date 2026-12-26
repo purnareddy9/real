@@ -238,7 +238,9 @@ export function SavedComparisonsView({
                         <CardDescription className="mt-1">{group.description}</CardDescription>
                       )}
                     </div>
-                    <Badge variant="primary">{groupOffers.length} Offers</Badge>
+                    <Badge variant="primary" className="shrink-0 whitespace-nowrap">
+                      {groupOffers.length} Offers
+                    </Badge>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">

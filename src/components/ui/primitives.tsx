@@ -166,6 +166,7 @@ export interface NumericTextInputProps
   onValueChange: (value: number) => void;
   integer?: boolean;
   allowNegative?: boolean;
+  blankZero?: boolean;
   min?: number;
   max?: number;
 }
@@ -177,6 +178,7 @@ export const NumericTextInput = React.forwardRef<HTMLInputElement, NumericTextIn
       onValueChange,
       integer = false,
       allowNegative = false,
+      blankZero = false,
       min = allowNegative ? -Infinity : 0,
       max,
       onBlur,
@@ -185,16 +187,22 @@ export const NumericTextInput = React.forwardRef<HTMLInputElement, NumericTextIn
     },
     ref
   ) => {
-    const [focused, setFocused] = React.useState(false);
-    const [draft, setDraft] = React.useState(() =>
-      value !== undefined && Number.isFinite(value) ? String(value) : ''
+    const formatIdle = React.useCallback(
+      (v: number | undefined) => {
+        if (v === undefined || !Number.isFinite(v)) return blankZero ? '' : '0';
+        if (blankZero && v === 0) return '';
+        return String(v);
+      },
+      [blankZero]
     );
+    const [focused, setFocused] = React.useState(false);
+    const [draft, setDraft] = React.useState(() => formatIdle(value));
 
     React.useEffect(() => {
       if (!focused) {
-        setDraft(value !== undefined && Number.isFinite(value) ? String(value) : '');
+        setDraft(formatIdle(value));
       }
-    }, [value, focused]);
+    }, [value, focused, formatIdle]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const cleaned = e.target.value.replace(/[,\s]/g, '');
@@ -221,7 +229,7 @@ export const NumericTextInput = React.forwardRef<HTMLInputElement, NumericTextIn
 
     const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
       setFocused(true);
-      setDraft(value !== undefined && Number.isFinite(value) ? String(value) : '');
+      setDraft(value !== undefined && Number.isFinite(value) && value !== 0 ? String(value) : '');
       onFocus?.(e);
     };
 
@@ -233,7 +241,7 @@ export const NumericTextInput = React.forwardRef<HTMLInputElement, NumericTextIn
       }
       if (num < min) num = min;
       if (max !== undefined && num > max) num = max;
-      setDraft(String(num));
+      setDraft(blankZero && num === 0 ? '' : String(num));
       onValueChange(num);
       onBlur?.(e);
     };
@@ -244,7 +252,7 @@ export const NumericTextInput = React.forwardRef<HTMLInputElement, NumericTextIn
         type="text"
         inputMode={integer ? 'numeric' : 'decimal'}
         autoComplete="off"
-        value={focused ? draft : value !== undefined && Number.isFinite(value) ? String(value) : '0'}
+        value={focused ? draft : formatIdle(value)}
         onChange={handleChange}
         onFocus={handleFocus}
         onBlur={handleBlur}

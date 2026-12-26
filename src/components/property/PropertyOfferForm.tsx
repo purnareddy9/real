@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Building,
   Car,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Compass,
@@ -478,99 +479,60 @@ export function PropertyOfferForm({
       className="space-y-5 pb-24 lg:pb-0"
       aria-labelledby="property-form-heading"
     >
-      {/* Soft Periwinkle-Indigo Hero Property Configurator Card */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#5564e8] via-[#5d6be9] to-[#4351cf] text-white p-5 sm:p-6 shadow-bento">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
-                {pricingMode === 'all_inclusive' ? 'All-Inclusive Quote' : 'Builder Cost Sheet'}
-              </span>
-              {watchedValues?.basicInfo?.configuration && (
-                <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  {watchedValues.basicInfo.configuration}
-                </span>
-              )}
-              {(watchedValues?.basicInfo?.flatSizeSft ?? 0) > 0 && (
-                <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  {formatNumber(watchedValues.basicInfo.flatSizeSft, numberingSystem)} SFT
-                </span>
-              )}
-              {(watchedValues?.basicInfo?.floorNumber ?? 0) > 0 && (
-                <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  Floor {watchedValues.basicInfo.floorNumber}
-                </span>
-              )}
-              {watchedValues?.basicInfo?.facing && (
-                <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                  {watchedValues.basicInfo.facing} Facing
-                </span>
-              )}
+      {/* Clean Compact Studio Header Bar (zero truncation, no duplicate total) */}
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3.5 sm:px-5 shadow-bento">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-[#5564e8]">
+              <Building className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h2 id="property-form-heading" className="text-base sm:text-lg font-bold text-[var(--text-primary)] truncate">
+                  {watchedValues?.basicInfo?.projectName?.trim() ||
+                    watchedValues?.basicInfo?.builderOrSellerName?.trim() ||
+                    (initialOffer ? 'Edit Property Offer' : 'Configure New Property Quote')}
+                </h2>
+                <Badge variant="primary" className="bg-indigo-50 text-[#5564e8] border-indigo-200/70">
+                  {pricingMode === 'all_inclusive' ? 'Package' : 'Builder Sheet'}
+                </Badge>
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                {watchedValues?.basicInfo?.configuration && <span>{watchedValues.basicInfo.configuration}</span>}
+                {(watchedValues?.basicInfo?.flatSizeSft ?? 0) > 0 && (
+                  <span>· {formatNumber(watchedValues.basicInfo.flatSizeSft, numberingSystem)} SFT</span>
+                )}
+                {(watchedValues?.basicInfo?.floorNumber ?? 0) > 0 && (
+                  <span>· Floor {watchedValues.basicInfo.floorNumber}</span>
+                )}
+                {watchedValues?.basicInfo?.facing && <span>· {watchedValues.basicInfo.facing} Facing</span>}
+              </div>
             </div>
-
-            <h2 id="property-form-heading" className="text-xl sm:text-2xl font-bold tracking-tight truncate">
-              {watchedValues?.basicInfo?.projectName?.trim() ||
-                watchedValues?.basicInfo?.builderOrSellerName?.trim() ||
-                (initialOffer ? 'Edit Property Offer' : 'Configure New Property Quote')}
-            </h2>
-            <p className="text-xs sm:text-sm text-blue-100/90">
-              {watchedValues?.basicInfo?.builderOrSellerName?.trim()
-                ? `${watchedValues.basicInfo.builderOrSellerName}${watchedValues?.basicInfo?.location ? ` · ${watchedValues.basicInfo.location}` : ''}`
-                : 'Step through unit details, floor/facing premiums, taxes & handover fees — send a live client link anytime.'}
-            </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
-            <div className="rounded-xl bg-white/10 backdrop-blur-sm border border-white/15 px-4 py-2.5 text-left sm:text-right">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-100">
-                Est. Total Purchase Cost
-              </div>
-              <div className="text-xl sm:text-2xl font-extrabold tabular-nums">
-                {fmt(liveBreakdown.totalEstimatedPurchaseCost)}
-              </div>
-              {(watchedValues?.basicInfo?.flatSizeSft ?? 0) > 0 && (
-                <div className="text-[11px] text-blue-100 tabular-nums">
-                  {fmt(liveBreakdown.allInclusivePricePerSft)}/SFT all-in
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowShareModal(true)}
-                className="bg-white/15 border-white/25 text-white hover:bg-white/25 hover:text-white"
-              >
-                <Send className="h-4 w-4" aria-hidden="true" />
-                Send Quote Link
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowPrintSheet(true)}
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 hover:text-white"
-              >
-                <Printer className="h-4 w-4" aria-hidden="true" />
-                Cost Sheet
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onCancel}
-                className="bg-transparent border-white/20 text-white hover:bg-white/15 hover:text-white"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                className="bg-white text-[#0f294a] hover:bg-blue-50 font-semibold shadow-sm"
-              >
-                <Save className="h-4 w-4" aria-hidden="true" />
-                {initialOffer ? 'Update Offer' : 'Save Offer'}
-              </Button>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowShareModal(true)}
+              className="rounded-xl border-indigo-200 bg-indigo-50/70 text-[#5564e8] hover:bg-indigo-100"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              Send Quote Link
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowPrintSheet(true)} className="rounded-xl">
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              Cost Sheet
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="rounded-xl">
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" className="rounded-xl shadow-sm">
+              <Save className="h-3.5 w-3.5" aria-hidden="true" />
+              {initialOffer ? 'Update Offer' : 'Save Offer'}
+            </Button>
           </div>
         </div>
       </div>
@@ -634,49 +596,76 @@ export function PropertyOfferForm({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-4">
           <div className={wizardStep === 'unit' || wizardStep === 'all' ? 'space-y-4' : 'hidden'}>
-          {/* Pricing Mode */}
-          <Card>
-            <CardContent className="p-4">
-              <fieldset>
-                <legend className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-2.5">
-                  Pricing Mode
-                </legend>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label
-                    className={`flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer ${
-                      pricingMode === 'itemized'
-                        ? 'border-[var(--brand-primary)] bg-blue-50/70 dark:bg-blue-950/30'
-                        : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
-                    }`}
-                  >
-                    <input type="radio" value="itemized" {...register('pricingMode')} className="mt-1" />
-                    <div>
-                      <span className="block text-sm font-semibold">Itemized Pricing (Builder Fresh Sale)</span>
-                      <span className="block text-xs text-[var(--text-secondary)]">
-                        Base price + floor rise + facing + amenities + GST + registration.
-                      </span>
-                    </div>
-                  </label>
+          {/* Pricing Mode Visual Selector Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <button
+              type="button"
+              onClick={() => setValue('pricingMode', 'itemized', { shouldDirty: true })}
+              aria-pressed={pricingMode === 'itemized'}
+              className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
+                pricingMode === 'itemized'
+                  ? 'border-[#5564e8] bg-indigo-50/45 shadow-bento ring-2 ring-[#5564e8]/15'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-elevated)]'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                    pricingMode === 'itemized' ? 'bg-[#5564e8] text-white' : 'bg-indigo-50 text-[#5564e8]'
+                  }`}
+                >
+                  <Building className="h-4 w-4" aria-hidden="true" />
+                </span>
+                {pricingMode === 'itemized' && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#5564e8] px-2 py-0.5 text-[10px] font-semibold text-white">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    Selected
+                  </span>
+                )}
+              </div>
+              <div className="mt-3 text-sm font-bold text-[var(--text-primary)]">
+                Builder Itemized Sheet
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Base rate + floor rise + facing + amenities + GST &amp; registration.
+              </p>
+            </button>
 
-                  <label
-                    className={`flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer ${
-                      pricingMode === 'all_inclusive'
-                        ? 'border-[var(--brand-primary)] bg-blue-50/70 dark:bg-blue-950/30'
-                        : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
-                    }`}
-                  >
-                    <input type="radio" value="all_inclusive" {...register('pricingMode')} className="mt-1" />
-                    <div>
-                      <span className="block text-sm font-semibold">All-Inclusive Package (Investor Quote)</span>
-                      <span className="block text-xs text-[var(--text-secondary)]">
-                        Single lump-sum quote; auto-extracts implied net base price.
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              </fieldset>
-            </CardContent>
-          </Card>
+            <button
+              type="button"
+              onClick={() => setValue('pricingMode', 'all_inclusive', { shouldDirty: true })}
+              aria-pressed={pricingMode === 'all_inclusive'}
+              className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
+                pricingMode === 'all_inclusive'
+                  ? 'border-[#5564e8] bg-indigo-50/45 shadow-bento ring-2 ring-[#5564e8]/15'
+                  : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-elevated)]'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                    pricingMode === 'all_inclusive'
+                      ? 'bg-[#5564e8] text-white'
+                      : 'bg-emerald-50 text-emerald-600'
+                  }`}
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                </span>
+                {pricingMode === 'all_inclusive' && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#5564e8] px-2 py-0.5 text-[10px] font-semibold text-white">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    Selected
+                  </span>
+                )}
+              </div>
+              <div className="mt-3 text-sm font-bold text-[var(--text-primary)]">
+                Investor All-Inclusive Package
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Single consolidated quote; auto-extracts implied net base /SFT.
+              </p>
+            </button>
+          </div>
 
           {/* A. Basic Info */}
           <CollapsibleSection
@@ -1010,11 +999,11 @@ export function PropertyOfferForm({
                   </div>
                 </div>
 
-                <fieldset>
-                  <legend className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Included Inside Quoted Package (₹0 added extra)
-                  </legend>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-xs">
                     {(
                       [
                         ['floorRise', 'Floor Rise'],
@@ -1025,20 +1014,36 @@ export function PropertyOfferForm({
                         ['registration', 'Registration'],
                         ['stampDuty', 'Stamp Duty'],
                       ] as const
-                    ).map(([key, label]) => (
-                      <label
-                        key={key}
-                        className="flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-2 cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          {...register(`allInclusivePackage.includedComponents.${key}`)}
-                        />
-                        <span className="font-medium">{label}</span>
-                      </label>
-                    ))}
+                    ).map(([key, label]) => {
+                      const checked = Boolean(incPkg?.[key]);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() =>
+                            setValue(`allInclusivePackage.includedComponents.${key}`, !checked, {
+                              shouldDirty: true,
+                            })
+                          }
+                          aria-pressed={checked}
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 font-semibold transition-all cursor-pointer ${
+                            checked
+                              ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-xs'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]'
+                          }`}
+                        >
+                          <CheckCircle2
+                            className={`h-3.5 w-3.5 ${
+                              checked ? 'text-emerald-600' : 'text-[var(--text-muted)]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
-                </fieldset>
+                </div>
 
                 {/* Inline Nominal Values & Tax Rates for Reverse Base-Price Calculation */}
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 space-y-3">
@@ -1437,16 +1442,42 @@ export function PropertyOfferForm({
             }
           >
             <div className="space-y-3.5">
-              <div className="flex flex-wrap gap-6">
-                <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
-                  <input type="checkbox" {...register('floorRise.applicable')} />
-                  <span>Floor-rise applicable?</span>
-                </label>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValue('floorRise.applicable', !floorRiseApplicable, { shouldDirty: true })
+                  }
+                  aria-pressed={floorRiseApplicable}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                    floorRiseApplicable
+                      ? 'border-[#5564e8] bg-indigo-50/70 text-[#5564e8]'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Floor-Rise Applicable
+                </button>
                 {floorRiseApplicable && (
-                  <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
-                    <input type="checkbox" {...register('floorRise.includedInQuotedPrice')} />
-                    <span>Included in quoted price?</span>
-                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setValue(
+                        'floorRise.includedInQuotedPrice',
+                        !(watchedValues?.floorRise?.includedInQuotedPrice ?? false),
+                        { shouldDirty: true }
+                      )
+                    }
+                    aria-pressed={Boolean(watchedValues?.floorRise?.includedInQuotedPrice)}
+                    className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                      watchedValues?.floorRise?.includedInQuotedPrice
+                        ? 'border-emerald-500 bg-emerald-50/70 text-emerald-700'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Included in Quoted Price
+                  </button>
                 )}
               </div>
 
@@ -1576,16 +1607,42 @@ export function PropertyOfferForm({
             }
           >
             <div className="space-y-3.5">
-              <div className="flex flex-wrap gap-6">
-                <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
-                  <input type="checkbox" {...register('facingCharges.applicable')} />
-                  <span>Facing charges applicable? ({watchedValues?.basicInfo?.facing || 'East'})</span>
-                </label>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValue('facingCharges.applicable', !facingApplicable, { shouldDirty: true })
+                  }
+                  aria-pressed={facingApplicable}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                    facingApplicable
+                      ? 'border-[#5564e8] bg-indigo-50/70 text-[#5564e8]'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Facing Premium Applicable ({watchedValues?.basicInfo?.facing || 'East'})
+                </button>
                 {facingApplicable && (
-                  <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
-                    <input type="checkbox" {...register('facingCharges.includedInQuotedPrice')} />
-                    <span>Included in quoted price?</span>
-                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setValue(
+                        'facingCharges.includedInQuotedPrice',
+                        !(watchedValues?.facingCharges?.includedInQuotedPrice ?? false),
+                        { shouldDirty: true }
+                      )
+                    }
+                    aria-pressed={Boolean(watchedValues?.facingCharges?.includedInQuotedPrice)}
+                    className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                      watchedValues?.facingCharges?.includedInQuotedPrice
+                        ? 'border-emerald-500 bg-emerald-50/70 text-emerald-700'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Included in Quoted Price
+                  </button>
                 )}
               </div>
 
@@ -1684,17 +1741,41 @@ export function PropertyOfferForm({
                 return (
                   <div
                     key={key}
-                    className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center rounded-lg border border-[var(--border-subtle)] p-2.5"
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/60 p-3"
                   >
-                    <div className="sm:col-span-4">
-                      <Label htmlFor={`ap-inc-${key}`}>{label}</Label>
+                    <div className="sm:col-span-3">
+                      <span className="text-sm font-semibold text-[var(--text-primary)]">{label}</span>
                     </div>
-                    <div className="sm:col-span-4">
-                      <Select id={`ap-inc-${key}`} {...register(`amenitiesAndParking.${key}.inclusion`)}>
-                        <option value="included">Included in quoted/basic price</option>
-                        <option value="additional">Additional charge</option>
-                        <option value="not_applicable">Not applicable</option>
-                      </Select>
+                    <div className="sm:col-span-5 flex flex-wrap gap-1 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-1">
+                      {(
+                        [
+                          { val: 'included', label: 'Included' },
+                          { val: 'additional', label: '+ Extra' },
+                          { val: 'not_applicable', label: 'N/A' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.val}
+                          type="button"
+                          onClick={() =>
+                            setValue(`amenitiesAndParking.${key}.inclusion`, opt.val, {
+                              shouldDirty: true,
+                            })
+                          }
+                          aria-pressed={inclusion === opt.val}
+                          className={`flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                            inclusion === opt.val
+                              ? opt.val === 'included'
+                                ? 'bg-emerald-500 text-white shadow-xs'
+                                : opt.val === 'additional'
+                                ? 'bg-[#5564e8] text-white shadow-xs'
+                                : 'bg-slate-600 text-white shadow-xs'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
                     </div>
                     <div className="sm:col-span-4">
                       {showAmountInput ? (
@@ -1741,49 +1822,54 @@ export function PropertyOfferForm({
             badge={fmt(liveBreakdown.gst.amount + liveBreakdown.registration.totalAdded)}
           >
             <div className="space-y-4">
-              {/* Tax Mode Selector */}
-              <fieldset className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3">
-                <legend className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] px-1">
-                  Tax Calculation Mode
-                </legend>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                  <label
-                    className={`flex items-start gap-2 rounded-lg border p-2.5 text-xs cursor-pointer ${
-                      taxMode === 'simplified'
-                        ? 'border-[var(--brand-primary)] bg-[var(--surface-card)]'
-                        : 'border-transparent'
-                    }`}
-                  >
-                    <input type="radio" value="simplified" {...register('taxMode')} className="mt-0.5" />
-                    <div>
-                      <span className="block font-semibold text-sm text-[var(--text-primary)]">
-                        Simplified (12.5% Combined Default)
-                      </span>
-                      <span className="text-[var(--text-secondary)]">
-                        Choose base per tax: Base only, Base + Amenities, or Base + Amenities + Floor Rise &amp; Facing.
-                      </span>
-                    </div>
-                  </label>
+              {/* Tax Mode Selector Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setValue('taxMode', 'simplified', { shouldDirty: true })}
+                  aria-pressed={taxMode === 'simplified'}
+                  className={`text-left rounded-2xl border p-3.5 transition-all cursor-pointer ${
+                    taxMode === 'simplified'
+                      ? 'border-[#5564e8] bg-indigo-50/45 ring-2 ring-[#5564e8]/15'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-card)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[var(--text-primary)]">
+                      Simplified (12.5% Combined)
+                    </span>
+                    {taxMode === 'simplified' && (
+                      <CheckCircle2 className="h-4 w-4 text-[#5564e8]" aria-hidden="true" />
+                    )}
+                  </div>
+                  <span className="mt-1 block text-xs text-[var(--text-secondary)]">
+                    Select taxable base per tax (Base only, +Amenities, +Floor Rise &amp; Facing).
+                  </span>
+                </button>
 
-                  <label
-                    className={`flex items-start gap-2 rounded-lg border p-2.5 text-xs cursor-pointer ${
-                      taxMode === 'detailed'
-                        ? 'border-[var(--brand-primary)] bg-[var(--surface-card)]'
-                        : 'border-transparent'
-                    }`}
-                  >
-                    <input type="radio" value="detailed" {...register('taxMode')} className="mt-0.5" />
-                    <div>
-                      <span className="block font-semibold text-sm text-[var(--text-primary)]">
-                        Detailed Mode (Separate Bases &amp; Stamp Duty)
-                      </span>
-                      <span className="text-[var(--text-secondary)]">
-                        Configure GST base, agreement value, separate stamp duty &amp; transfer fees.
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              </fieldset>
+                <button
+                  type="button"
+                  onClick={() => setValue('taxMode', 'detailed', { shouldDirty: true })}
+                  aria-pressed={taxMode === 'detailed'}
+                  className={`text-left rounded-2xl border p-3.5 transition-all cursor-pointer ${
+                    taxMode === 'detailed'
+                      ? 'border-[#5564e8] bg-indigo-50/45 ring-2 ring-[#5564e8]/15'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-card)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[var(--text-primary)]">
+                      Detailed (Custom Bases &amp; Stamp Duty)
+                    </span>
+                    {taxMode === 'detailed' && (
+                      <CheckCircle2 className="h-4 w-4 text-[#5564e8]" aria-hidden="true" />
+                    )}
+                  </div>
+                  <span className="mt-1 block text-xs text-[var(--text-secondary)]">
+                    Separate GST base, lower agreement value, stamp duty &amp; custom taxes.
+                  </span>
+                </button>
+              </div>
 
               {taxMode === 'simplified' ? (
                 <div className="space-y-3.5 rounded-lg border border-[var(--border-subtle)] p-3.5">
@@ -2557,6 +2643,60 @@ export function PropertyOfferForm({
                     )}
                   </span>
                 </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mr-1">
+                  Quick Add:
+                </span>
+                {[
+                  { label: '+ Corpus (₹50/SFT)', tplName: 'Corpus Fund' },
+                  { label: '+ Maintenance (24m)', tplName: 'Maintenance Advance' },
+                  { label: '+ Documentation', tplName: 'Documentation Charges' },
+                  { label: '+ Water Meter', tplName: 'Water Meter Charges' },
+                  { label: '+ Manjeera Water', tplName: 'Manjeera Water Charges' },
+                ].map((q) => {
+                  const tpl = EXPENSE_TEMPLATES.find((t) =>
+                    t.name.toLowerCase().includes(q.tplName.toLowerCase().split(' ')[0])
+                  );
+                  if (!tpl) return null;
+                  return (
+                    <button
+                      key={q.label}
+                      type="button"
+                      onClick={() =>
+                        append(
+                          createEmptyExpense({
+                            name: tpl.name,
+                            category: tpl.category,
+                            calculationType: tpl.calculationType ?? 'fixed',
+                            costSheetSection: tpl.costSheetSection ?? 'section_c',
+                            ratePerSft:
+                              tpl.name === 'Corpus Fund'
+                                ? 50
+                                : tpl.calculationType === 'per_sft_months'
+                                ? 3
+                                : 0,
+                            months: tpl.calculationType === 'per_sft_months' ? 24 : 0,
+                            notes: tpl.notes,
+                            amount:
+                              tpl.name.includes('Documentation')
+                                ? 20000
+                                : tpl.name.includes('Water Meter')
+                                ? 20000
+                                : tpl.name.includes('Manjeera')
+                                ? 50000
+                                : 0,
+                            includedInQuotedPrice: false,
+                          })
+                        )
+                      }
+                      className="rounded-lg border border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-[#5564e8] transition-colors cursor-pointer"
+                    >
+                      {q.label}
+                    </button>
+                  );
+                })}
               </div>
 
               {expenseFields.map((field, index) => {

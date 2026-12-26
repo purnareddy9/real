@@ -30,6 +30,7 @@ export function CostBreakdownPanel({
   const imp = breakdown.impliedPackage;
   const [downPaymentPct, setDownPaymentPct] = React.useState<number>(20);
   const [dpBasis, setDpBasis] = React.useState<'basic_a_gst' | 'basic_a' | 'a_gst_c' | 'grand_total'>('basic_a_gst');
+  const [panelTab, setPanelTab] = React.useState<'summary' | 'audit' | 'loan'>('summary');
 
   const safeDpPct = Math.min(100, Math.max(0, downPaymentPct));
   const basicA = roundCurrency(
@@ -243,6 +244,57 @@ export function CostBreakdownPanel({
         </CardContent>
       </Card>
 
+      {/* Segmented Panel Tabs so full details stay in a single viewport without scrolling */}
+      {!compact && (
+        <div
+          role="tablist"
+          aria-label="Cost Inspector Views"
+          className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={panelTab === 'summary'}
+            onClick={() => setPanelTab('summary')}
+            className={`rounded-lg py-1.5 px-2 text-xs font-semibold transition-all cursor-pointer ${
+              panelTab === 'summary'
+                ? 'bg-[var(--surface-card)] text-[var(--brand-primary)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Summary
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={panelTab === 'audit'}
+            onClick={() => setPanelTab('audit')}
+            className={`rounded-lg py-1.5 px-2 text-xs font-semibold transition-all cursor-pointer ${
+              panelTab === 'audit'
+                ? 'bg-[var(--surface-card)] text-[var(--brand-primary)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Audit ({breakdown.auditTrail.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={panelTab === 'loan'}
+            onClick={() => setPanelTab('loan')}
+            className={`rounded-lg py-1.5 px-2 text-xs font-semibold transition-all cursor-pointer ${
+              panelTab === 'loan'
+                ? 'bg-[var(--surface-card)] text-[var(--brand-primary)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Loan &amp; UDS
+          </button>
+        </div>
+      )}
+
+      {/* TAB 1: SUMMARY & VISUAL CHART */}
+      <div className={compact || panelTab === 'summary' ? 'space-y-3' : 'hidden'}>
       {/* Graphical Cost Composition Ring */}
       {!compact && breakdown.totalEstimatedPurchaseCost > 0 && (() => {
         const taxesB = roundCurrency(
@@ -325,6 +377,39 @@ export function CostBreakdownPanel({
         );
       })()}
 
+      {/* Component Breakdown */}
+      <Card>
+        <CardHeader className="p-4 pb-1.5">
+          <CardTitle className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+            Cost Component Summary
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="divide-y divide-[var(--border-subtle)] p-4 pt-0">
+          {summaryRows.map((row) => (
+            <div
+              key={row.label}
+              className="flex items-center justify-between gap-2 py-1.5 text-xs"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                  <span className="truncate">{row.label}</span>
+                  {row.included && <Badge variant="success">Included</Badge>}
+                  {row.estimated && !row.included && (
+                    <Badge variant="warning">Est.</Badge>
+                  )}
+                </div>
+              </div>
+              <span className="shrink-0 font-semibold tabular-nums text-[var(--text-primary)]">
+                {row.included ? fmt(0) : fmt(row.amount)}
+              </span>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+      </div>
+
+      {/* TAB 3: LOAN & UDS */}
+      <div className={!compact && panelTab === 'loan' ? 'space-y-3' : 'hidden'}>
       {/* Down Payment, Bank Loan & Total Cash Needed */}
       {breakdown.totalEstimatedPurchaseCost > 0 && (
         <Card>
@@ -458,6 +543,8 @@ export function CostBreakdownPanel({
         </Card>
       )}
 
+      </div>
+
       {/* Reverse / Implied Base Price Box for All-Inclusive Packages */}
       {imp && (
         <Card className="border-emerald-500/35 bg-[var(--status-success-bg)]/50">
@@ -555,22 +642,22 @@ export function CostBreakdownPanel({
 
       {/* Warnings */}
       {breakdown.warnings.length > 0 && (
-        <div className="space-y-2" role="region" aria-label="Calculation Warnings">
+        <div className="space-y-1.5" role="region" aria-label="Calculation Warnings">
           {breakdown.warnings.map((w) => (
             <div
               key={w.code}
               className={
                 w.severity === 'error'
-                  ? 'flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger)]'
+                  ? 'flex items-start gap-2 rounded-xl border border-red-500/30 bg-[var(--status-danger-bg)] px-3 py-2 text-[11px] text-[var(--status-danger)]'
                   : w.severity === 'warning'
-                  ? 'flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]'
-                  : 'flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 text-xs text-[var(--text-secondary)]'
+                  ? 'flex items-start gap-2 rounded-xl border border-amber-500/30 bg-[var(--status-warning-bg)] px-3 py-2 text-[11px] text-[var(--status-warning)]'
+                  : 'flex items-start gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2 text-[11px] text-[var(--text-secondary)]'
               }
             >
               {w.severity === 'info' ? (
-                <Info className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <Info className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
               ) : (
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
               )}
               <span>{w.message}</span>
             </div>
@@ -578,41 +665,9 @@ export function CostBreakdownPanel({
         </div>
       )}
 
-      {/* Component Breakdown */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Cost Component Summary</CardTitle>
-        </CardHeader>
-        <CardContent className="divide-y divide-[var(--border-subtle)] pt-0">
-          {summaryRows.map((row) => (
-            <div
-              key={row.label}
-              className="flex items-start justify-between gap-3 py-2.5 text-sm"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                  <span>{row.label}</span>
-                  {row.included && <Badge variant="success">Included</Badge>}
-                  {row.estimated && !row.included && (
-                    <Badge variant="warning">Est.</Badge>
-                  )}
-                </div>
-                {!compact && (
-                  <p className="mt-0.5 text-xs text-[var(--text-secondary)] break-words">
-                    {row.note}
-                  </p>
-                )}
-              </div>
-              <span className="shrink-0 font-semibold tabular-nums text-[var(--text-primary)]">
-                {row.included ? fmt(0) : fmt(row.amount)}
-              </span>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      {/* Full Audit Trail */}
+      {/* TAB 2: FULL AUDIT TRAIL */}
       {!compact && (
+        <div className={panelTab === 'audit' ? 'block' : 'hidden'}>
         <Card>
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between gap-2">
@@ -626,7 +681,7 @@ export function CostBreakdownPanel({
             </div>
           </CardHeader>
           <CardContent className="pt-0">
-            <div className="space-y-2">
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
               {breakdown.auditTrail.map((line) => (
                 <div
                   key={line.key}
@@ -669,6 +724,7 @@ export function CostBreakdownPanel({
             </div>
           </CardContent>
         </Card>
+        </div>
       )}
     </div>
   );

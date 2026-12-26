@@ -60,10 +60,10 @@ export function CustomerQuoteView({
     .reduce((s, e) => s + e.amount, 0);
 
   const chartData = [
-    { name: 'Property Consideration (A)', value: sheet.subtotalA, color: '#0f294a' },
-    { name: 'Taxes & Reg (B)', value: sheet.subtotalB, color: '#2563eb' },
-    { name: 'Corpus, Maint & Doc (C)', value: secC, color: '#d97706' },
-    { name: 'Water & Utilities (D)', value: secD, color: '#059669' },
+    { name: 'Property Consideration (A)', value: sheet.subtotalA, color: '#5564e8' },
+    { name: 'Taxes & Reg (B)', value: sheet.subtotalB, color: '#38bdf8' },
+    { name: 'Corpus, Maint & Doc (C)', value: secC, color: '#f59e0b' },
+    { name: 'Water & Utilities (D)', value: secD, color: '#10b981' },
   ].filter((d) => d.value > 0);
 
   const safeDp = Math.min(100, Math.max(0, downPaymentPct));
@@ -79,9 +79,9 @@ export function CustomerQuoteView({
   const totalCashNeeded = roundCurrency(downPaymentAmt + unfinancedAmt);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-12">
+    <div className="min-h-screen bg-[#e6ecf6] text-slate-900 pb-12">
       {/* Executive Header Banner */}
-      <div className="no-print bg-gradient-to-br from-[#0f294a] via-[#133863] to-[#1d4ed8] text-white">
+      <div className="no-print bg-gradient-to-br from-[#5564e8] via-[#5d6be9] to-[#4351cf] text-white shadow-bento">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {onExitPreview && (
@@ -200,7 +200,7 @@ export function CustomerQuoteView({
                   </Badge>
                 )}
               </div>
-              <p className="text-2xl sm:text-3xl font-bold tabular-nums text-[#0f294a]">
+              <p className="text-2xl sm:text-3xl font-bold tabular-nums text-[#5564e8]">
                 {fmt(sheet.grandTotal)}
               </p>
               {sheet.grandTotalRow.strikeValueText && (
@@ -225,41 +225,49 @@ export function CustomerQuoteView({
               <CardTitle className="text-sm">Visual Cost Breakdown</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="h-52">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={chartData}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={48}
-                      outerRadius={78}
-                      paddingAngle={2}
-                    >
-                      {chartData.map((entry, idx) => (
-                        <Cell key={idx} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(v) => fmt(Number(v ?? 0))} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="space-y-1.5 text-xs">
-                {chartData.map((d) => (
-                  <div key={d.name} className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 text-slate-600">
-                      <span
-                        className="inline-block h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: d.color }}
-                      />
-                      {d.name}
-                    </span>
-                    <span className="font-semibold tabular-nums text-slate-900">{fmt(d.value)}</span>
+              {chartData.length === 0 ? (
+                <div className="flex h-52 items-center justify-center rounded-xl bg-slate-50 border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                  Enter flat size &amp; price details on this quote to display the visual cost composition breakdown.
+                </div>
+              ) : (
+                <>
+                  <div className="h-52">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={chartData}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={48}
+                          outerRadius={78}
+                          paddingAngle={2}
+                        >
+                          {chartData.map((entry, idx) => (
+                            <Cell key={idx} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(v) => fmt(Number(v ?? 0))} />
+                      </PieChart>
+                    </ResponsiveContainer>
                   </div>
-                ))}
-              </div>
+                  <div className="space-y-1.5 text-xs">
+                    {chartData.map((d) => (
+                      <div key={d.name} className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 text-slate-600">
+                          <span
+                            className="inline-block h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: d.color }}
+                          />
+                          {d.name}
+                        </span>
+                        <span className="font-semibold tabular-nums text-slate-900">{fmt(d.value)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 

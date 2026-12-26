@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import App from '@/App';
-import { createSampleOffers } from '@/data/defaults';
+import { createSampleOffers, createSampleSavedComparison, DEFAULT_APP_SETTINGS } from '@/data/defaults';
 import { compareProperties } from '@/engine/comparisonEngine';
+import { ComparisonView } from '@/components/comparison/ComparisonView';
 import { DashboardView } from '@/components/dashboard/DashboardView';
 import { LoanCalculatorView } from '@/components/loan/LoanCalculatorView';
 import { TradeSplitView } from '@/components/tradesplit/TradeSplitView';
 import { PropertyOfferForm } from '@/components/property/PropertyOfferForm';
+import { StandaloneCalculatorView } from '@/components/calculator/StandaloneCalculatorView';
+import { SavedComparisonsView } from '@/components/saved/SavedComparisonsView';
+import { SettingsView } from '@/components/settings/SettingsView';
 import { CustomerQuoteView } from '@/components/property/CustomerQuoteView';
 import type { SharedQuotePayload } from '@/services/quoteShareService';
 
@@ -42,6 +46,7 @@ describe('UI render smoke tests', () => {
     expect(html).toContain('Home Loan Calculator');
     expect(html).toContain('Loan Strategy Comparison');
     expect(html).toContain('Year-wise Summary');
+    expect(html).toContain('View Scenarios');
   });
 
   it('renders TradeSplitView without throwing', () => {
@@ -92,5 +97,83 @@ describe('UI render smoke tests', () => {
     );
     expect(quoteHtml).toContain('Aarav');
     expect(quoteHtml).toContain('Save to My Comparison');
+  });
+
+  it('renders ComparisonView, StandaloneCalculatorView, SavedComparisonsView, and SettingsView without throwing', () => {
+    const offers = createSampleOffers();
+    const analysis = compareProperties(offers);
+    const savedGroup = createSampleSavedComparison();
+
+    const compareHtml = renderToString(
+      <ComparisonView
+        allOffers={offers}
+        activePropertyIds={offers.map((o) => o.id)}
+        analysis={analysis}
+        searchQuery=""
+        currency="INR"
+        numberingSystem="indian"
+        onTogglePropertyInComparison={() => {}}
+        onAddProperty={() => {}}
+        onEditProperty={() => {}}
+        onDuplicateProperty={() => {}}
+        onDeleteProperty={() => {}}
+        onInspectBreakdown={() => {}}
+        onSaveComparisonGroup={() => {}}
+        onImportResult={() => {}}
+      />
+    );
+    expect(compareHtml).toContain('Comparison Overview');
+    expect(compareHtml).toContain('Client Quote Studio');
+    expect(compareHtml).toContain('Send Quote');
+
+    const calcHtml = renderToString(
+      <StandaloneCalculatorView
+        offers={offers}
+        selectedOfferId={offers[0].id}
+        currency="INR"
+        numberingSystem="indian"
+        includeOptionalExpensesInTotal={true}
+        onSelectOffer={() => {}}
+        onEditOffer={() => {}}
+        onDuplicateOffer={() => {}}
+        onAddOffer={() => {}}
+      />
+    );
+    expect(calcHtml).toContain('Cost Calculator');
+    expect(calcHtml).toContain('Audit (');
+
+    const savedHtml = renderToString(
+      <SavedComparisonsView
+        comparisons={[savedGroup]}
+        allOffers={offers}
+        currency="INR"
+        numberingSystem="indian"
+        includeOptionalExpensesInTotal={true}
+        onCreateComparison={() => {}}
+        onUpdateComparison={() => {}}
+        onDuplicateComparison={() => {}}
+        onDeleteComparison={() => {}}
+        onLoadComparison={() => {}}
+      />
+    );
+    expect(savedHtml).toContain(savedGroup.name);
+
+    const settingsHtml = renderToString(
+      <SettingsView
+        settings={DEFAULT_APP_SETTINGS}
+        themePreference="light"
+        hasSampleData={true}
+        allOffers={offers}
+        comparisons={[savedGroup]}
+        activePropertyIds={offers.map((o) => o.id)}
+        onUpdateSettings={() => {}}
+        onChangeThemePreference={() => {}}
+        onImportResult={() => {}}
+        onDeleteSampleData={() => {}}
+        onRestoreSampleData={() => {}}
+        onClearAllData={() => {}}
+      />
+    );
+    expect(settingsHtml).toContain('Appearance');
   });
 });

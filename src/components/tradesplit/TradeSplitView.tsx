@@ -384,9 +384,9 @@ export function TradeSplitView({ currency, numberingSystem }: TradeSplitViewProp
               key={item.id}
               type="button"
               onClick={() => setSubTab(item.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-medium cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium cursor-pointer transition-all ${
                 active
-                  ? 'bg-[#0f294a] text-white'
+                  ? 'bg-[var(--brand-primary)] text-white shadow-xs'
                   : 'bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -566,9 +566,9 @@ export function TradeSplitView({ currency, numberingSystem }: TradeSplitViewProp
                       key={key}
                       type="button"
                       onClick={() => handleSelectSplitPreset(key)}
-                      className={`rounded-md border px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                         state.splitConfig.preset === key
-                          ? 'border-[var(--brand-primary)] bg-[#0f294a] text-white'
+                          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white shadow-xs'
                           : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)]'
                       }`}
                     >

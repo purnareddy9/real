@@ -3,8 +3,10 @@ import type {
   LoanScenario,
   LoanStrategyMetrics,
   MonthlyAmortizationRow,
+  PropertyValuationSummary,
   ScheduledExtraPayment,
   YearlyAmortizationRow,
+  YearlyPropertyValuationRow,
 } from '@/types/loan';
 
 const MONTH_NAMES = [
@@ -101,6 +103,14 @@ function getExtraPaymentForMonth(
       }
     } else if (item.type === 'recurring_monthly') {
       if (monthNumber >= triggerMonth) {
+        total += amt;
+      }
+    } else if (item.type === 'recurring_quarterly') {
+      if (monthNumber >= triggerMonth && (monthNumber - triggerMonth) % 3 === 0) {
+        total += amt;
+      }
+    } else if (item.type === 'recurring_half_yearly') {
+      if (monthNumber >= triggerMonth && (monthNumber - triggerMonth) % 6 === 0) {
         total += amt;
       }
     } else if (item.type === 'recurring_yearly') {
@@ -474,4 +484,89 @@ export function compareLoanStrategies(params: {
       monthsSavedVsA: Math.max(0, resA.actualTenureMonths - resC.actualTenureMonths),
     },
   ];
+}
+
+/**
+ * Calculates year-end property valuation growth alongside cumulative loan interest
+ * and upfront registration/other charges to show all-in break-even and net wealth.
+ */
+export function calculatePropertyValuationProjection(
+  scenario: LoanScenario,
+  result: LoanCalculationResult
+): PropertyValuationSummary {
+  const basePropertyValue = Math.max(
+    0,
+    Number.isFinite(scenario.totalPropertyValue) ? Number(scenario.totalPropertyValue) : 0
+  );
+  const registrationAndOtherCharges = Math.max(
+    0,
+    Number.isFinite(scenario.registrationAndOtherCharges)
+      ? Number(scenario.registrationAndOtherCharges)
+      : 0
+  );
+  const annualAppreciationPercent = Math.max(
+    0,
+    Number.isFinite(scenario.annualAppreciationPercent)
+      ? Number(scenario.annualAppreciationPercent)
+      : 0
+  );
+  const totalAcquisitionCost = basePropertyValue + registrationAndOtherCharges;
+  const rate = annualAppreciationPercent / 100;
+
+  let cumulativeInterest = 0;
+  let breakEvenYear: number | null = null;
+  const yearlyRows: YearlyPropertyValuationRow[] = [];
+
+  for (const yr of result.yearlySummary) {
+    cumulativeInterest += yr.interestPaid;
+    const totalOutlayAndInterest = totalAcquisitionCost + cumulativeInterest;
+    const projectedPropertyValue =
+      basePropertyValue > 0 ? basePropertyValue * Math.pow(1 + rate, yr.year) : 0;
+    const netGainVsCost = projectedPropertyValue - totalOutlayAndInterest;
+    const homeEquity = projectedPropertyValue - yr.closingBalance;
+
+    if (
+      breakEvenYear === null &&
+      basePropertyValue > 0 &&
+      projectedPropertyValue >= totalOutlayAndInterest
+    ) {
+      breakEvenYear = yr.year;
+    }
+
+    yearlyRows.push({
+      year: yr.year,
+      label: yr.label,
+      yearlyInterestPaid: yr.interestPaid,
+      cumulativeInterestPaid: cumulativeInterest,
+      totalOutlayAndInterest,
+      projectedPropertyValue,
+      netGainVsCost,
+      homeEquity,
+      closingLoanBalance: yr.closingBalance,
+    });
+  }
+
+  const totalYearsExact = Math.max(0.0833, result.actualTenureMonths / 12);
+  const breakEvenValueAtClosure = totalAcquisitionCost + result.totalInterestPayable;
+  const projectedValueAtClosure =
+    basePropertyValue > 0 ? basePropertyValue * Math.pow(1 + rate, totalYearsExact) : 0;
+  const netGainAtClosure = projectedValueAtClosure - breakEvenValueAtClosure;
+
+  const requiredCagrPercentToBreakEven =
+    basePropertyValue > 0 && result.actualTenureMonths > 0
+      ? (Math.pow(breakEvenValueAtClosure / basePropertyValue, 1 / totalYearsExact) - 1) * 100
+      : 0;
+
+  return {
+    basePropertyValue,
+    registrationAndOtherCharges,
+    totalAcquisitionCost,
+    annualAppreciationPercent,
+    breakEvenValueAtClosure,
+    projectedValueAtClosure,
+    netGainAtClosure,
+    requiredCagrPercentToBreakEven,
+    breakEvenYear,
+    yearlyRows,
+  };
 }

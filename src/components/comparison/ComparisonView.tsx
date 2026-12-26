@@ -537,9 +537,16 @@ export function ComparisonView({
             <div className="md:col-span-8 h-52 w-full">
               {chartRows.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartRows} barSize={18} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                  <BarChart data={chartRows} barSize={22} margin={{ top: 6, right: 8, left: 0, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-subtle)" />
-                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <XAxis
+                      dataKey="name"
+                      interval={0}
+                      tick={{ fontSize: 10, fill: '#64748b' }}
+                      tickFormatter={(v: string) => (v.length > 14 ? `${v.slice(0, 12)}…` : v)}
+                      axisLine={false}
+                      tickLine={false}
+                    />
                     <YAxis
                       tick={{ fontSize: 11, fill: '#94a3b8' }}
                       axisLine={false}
@@ -562,9 +569,9 @@ export function ComparisonView({
                       }}
                     />
                     <Legend wrapperStyle={{ fontSize: '11px' }} />
-                    <Bar dataKey="Handover / Addl (C+D)" stackId="cost" fill="#f59e0b" radius={[4, 4, 4, 4]} />
-                    <Bar dataKey="Taxes & Reg (B)" stackId="cost" fill="#38bdf8" radius={[4, 4, 4, 4]} />
-                    <Bar dataKey="Unit & Extras (A)" stackId="cost" fill="#5564e8" radius={[6, 6, 4, 4]} />
+                    <Bar dataKey="Unit & Extras (A)" stackId="cost" fill="#5564e8" stroke="#ffffff" strokeWidth={1.5} radius={[0, 0, 4, 4]} />
+                    <Bar dataKey="Taxes & Reg (B)" stackId="cost" fill="#f59e0b" stroke="#ffffff" strokeWidth={1.5} radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="Handover / Addl (C+D)" stackId="cost" fill="#10b981" stroke="#ffffff" strokeWidth={1.5} radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
@@ -847,12 +854,12 @@ export function ComparisonView({
               const pctCD = Math.max(0, 100 - pctA - pctB);
 
               const topBarClass = isCheapest
-                ? 'bg-gradient-to-r from-emerald-600 to-teal-500'
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
                 : isBestValuation
-                ? 'bg-gradient-to-r from-[#1d4ed8] to-sky-500'
+                ? 'bg-gradient-to-r from-[#5564e8] to-sky-400'
                 : isHighest
-                ? 'bg-gradient-to-r from-rose-600 to-orange-500'
-                : 'bg-gradient-to-r from-[#0f294a] to-slate-600';
+                ? 'bg-gradient-to-r from-rose-500 to-amber-400'
+                : 'bg-gradient-to-r from-indigo-400 to-slate-300';
 
               return (
                 <Card
@@ -866,37 +873,13 @@ export function ComparisonView({
                   <div>
                     <div className={`h-1.5 w-full ${topBarClass}`} />
                     <CardContent className="p-5 space-y-4">
-                      {/* Title & Badges */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                              isCheapest
-                                ? 'bg-[#5564e8] text-white'
-                                : isBestValuation
-                                ? 'bg-sky-100 text-sky-700'
-                                : 'bg-indigo-50 text-[#5564e8]'
-                            }`}
-                          >
-                            {(offer.basicInfo.builderOrSellerName || 'O')
-                              .slice(0, 2)
-                              .toUpperCase()}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-[11px] font-medium text-[var(--text-muted)] truncate">
-                              {offer.basicInfo.projectName || offer.basicInfo.location || 'Residential Offer'}
-                            </div>
-                            <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
-                              {offer.label ? `${offer.label} – ` : ''}
-                              {offer.basicInfo.builderOrSellerName || 'Unnamed Seller'}
-                            </h3>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap justify-end gap-1 shrink-0">
+                      {/* Badges row above title so long builder names never squish */}
+                      {(isCheapest || isBestValuation) && (
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {isCheapest && (
                             <Badge variant="success">
                               <Trophy className="h-3 w-3" aria-hidden="true" />
-                              Lowest
+                              Lowest Total
                             </Badge>
                           )}
                           {isBestValuation && (
@@ -905,6 +888,32 @@ export function ComparisonView({
                               Best /SFT
                             </Badge>
                           )}
+                        </div>
+                      )}
+
+                      {/* Title */}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                            isCheapest
+                              ? 'bg-[#5564e8] text-white'
+                              : isBestValuation
+                              ? 'bg-sky-100 text-sky-700'
+                              : 'bg-indigo-50 text-[#5564e8]'
+                          }`}
+                        >
+                          {(offer.basicInfo.builderOrSellerName || 'O')
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] font-medium text-[var(--text-muted)] truncate">
+                            {offer.basicInfo.projectName || offer.basicInfo.location || 'Residential Offer'}
+                          </div>
+                          <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
+                            {offer.label ? `${offer.label} – ` : ''}
+                            {offer.basicInfo.builderOrSellerName || 'Unnamed Seller'}
+                          </h3>
                         </div>
                       </div>
 

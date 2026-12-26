@@ -63,7 +63,7 @@ export function AppShell({
     icon: React.ComponentType<{ className?: string }>;
     count?: number;
   }> = [
-    { id: 'compare', label: 'Calculator & Comparison', icon: Scale, count: propertiesCount },
+    { id: 'compare', label: 'Compare Offers', icon: Scale, count: propertiesCount },
     { id: 'charts', label: 'Charts & Insights', icon: BarChart3 },
     { id: 'loan', label: 'Home Loan Calculator', icon: Banknote },
     { id: 'tradesplit', label: 'TradeSplit (F&O)', icon: TrendingUp },
@@ -75,9 +75,9 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] lg:p-5">
-      <div className="mx-auto flex min-h-screen lg:min-h-[calc(100vh-2.5rem)] max-w-[1440px] flex-col lg:flex-row bg-[var(--surface-card)] lg:rounded-[28px] lg:border lg:border-white/80 shadow-bento overflow-hidden">
-        {/* Desktop Floating Sidebar (Trade-X inspired light rail) */}
-        <aside className="hidden lg:flex w-60 shrink-0 flex-col justify-between bg-[var(--surface-elevated)] border-r border-[var(--border-subtle)] p-5">
+      <div className="mx-auto flex min-h-screen lg:min-h-[calc(100vh-2.5rem)] max-w-[1440px] flex-col lg:flex-row bg-[var(--surface-card)] lg:rounded-[28px] lg:border lg:border-white/80 shadow-bento overflow-x-clip">
+        {/* Desktop Sticky Floating Sidebar */}
+        <aside className="hidden lg:flex lg:sticky lg:top-5 lg:self-start lg:h-[calc(100vh-2.5rem)] lg:rounded-l-[28px] w-64 shrink-0 flex-col justify-between bg-[var(--surface-elevated)] border-r border-[var(--border-subtle)] p-5 overflow-y-auto">
           <div className="space-y-6">
             <div className="flex items-center gap-2.5 px-1">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#5564e8] via-[#7c6ae6] to-[#f472b6] text-white shadow-sm">
@@ -152,9 +152,9 @@ export function AppShell({
         </aside>
 
         {/* Main Content Column */}
-        <div className="flex-1 flex flex-col min-w-0 bg-[var(--surface-card)]">
+        <div className="flex-1 flex flex-col min-w-0 bg-[var(--surface-card)] lg:rounded-r-[28px]">
           {/* Clean Top Workspace Header */}
-          <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]/95 backdrop-blur-md">
+          <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]/95 backdrop-blur-md lg:rounded-tr-[28px]">
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-7">
               <div className="flex items-center gap-3">
                 <div className="flex lg:hidden h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#5564e8] via-[#7c6ae6] to-[#f472b6] text-white">
@@ -198,7 +198,7 @@ export function AppShell({
                   id="header-currency"
                   value={currency}
                   onChange={(e) => onCurrencyChange(e.target.value as CurrencyCode)}
-                  className="h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+                  className="h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
                   title="Display Currency"
                 >
                   {Object.values(CURRENCY_CONFIG).map((c) => (
