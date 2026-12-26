@@ -30,6 +30,8 @@ import { SavedComparisonsView } from '@/components/saved/SavedComparisonsView';
 import { SettingsView } from '@/components/settings/SettingsView';
 import { LoanCalculatorView } from '@/components/loan/LoanCalculatorView';
 import { TradeSplitView } from '@/components/tradesplit/TradeSplitView';
+import { CustomerQuoteView } from '@/components/property/CustomerQuoteView';
+import { decodeSharedQuote, type SharedQuotePayload } from '@/services/quoteShareService';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/primitives';
 
@@ -65,6 +67,12 @@ export default function App() {
   const [themePreference, setThemePreference] = React.useState<ThemePreference>(() =>
     getStoredThemePreference()
   );
+  const [activeCustomerQuote, setActiveCustomerQuote] = React.useState<SharedQuotePayload | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const token = new URLSearchParams(window.location.search).get('quote');
+    return token ? decodeSharedQuote(token) : null;
+  });
+  const [savedQuoteKeys, setSavedQuoteKeys] = React.useState<Record<string, boolean>>({});
 
   React.useEffect(() => {
     applyThemePreference(themePreference);
@@ -184,6 +192,37 @@ export default function App() {
     setEditingPropertyId(null);
     setActiveTab('compare');
     setSubView('table');
+  };
+
+  const handleSaveQuotedOffer = (quotedOffer: PropertyOffer, quoteKey: string) => {
+    const now = new Date().toISOString();
+    const newId = createId('prop');
+    const saved: PropertyOffer = {
+      ...structuredClone(quotedOffer),
+      id: newId,
+      isSample: false,
+      additionalExpenses: (quotedOffer.additionalExpenses ?? []).map((exp) => ({
+        ...exp,
+        id: createId('exp'),
+      })),
+      createdAt: now,
+      updatedAt: now,
+    };
+    setProperties((prev) => [...prev, saved]);
+    setActivePropertyIds((prev) => (prev.length < 10 ? [...prev, newId] : prev));
+    setCalculatorOfferId(newId);
+    setSavedQuoteKeys((prev) => ({ ...prev, [quoteKey]: true }));
+  };
+
+  const handleExitCustomerQuote = () => {
+    setActiveCustomerQuote(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('quote')) {
+        url.searchParams.delete('quote');
+        window.history.replaceState({}, '', url.toString());
+      }
+    }
   };
 
   const handleDuplicateProperty = (id: string) => {
@@ -411,6 +450,21 @@ export default function App() {
     }
   })();
 
+  const activeQuoteKey = activeCustomerQuote
+    ? `${activeCustomerQuote.createdAt}_${activeCustomerQuote.offer.id}`
+    : '';
+
+  if (activeCustomerQuote) {
+    return (
+      <CustomerQuoteView
+        payload={activeCustomerQuote}
+        savedAlready={Boolean(savedQuoteKeys[activeQuoteKey])}
+        onSaveToMyComparison={() => handleSaveQuotedOffer(activeCustomerQuote.offer, activeQuoteKey)}
+        onExitPreview={handleExitCustomerQuote}
+      />
+    );
+  }
+
   return (
     <>
       <AppShell
@@ -452,6 +506,7 @@ export default function App() {
             onInspectBreakdown={handleInspectBreakdown}
             onSaveComparisonGroup={handleSaveActiveComparisonGroup}
             onImportResult={handleImportResult}
+            onPreviewCustomerQuote={setActiveCustomerQuote}
           />
         )}
 
@@ -467,6 +522,7 @@ export default function App() {
               setEditingPropertyId(null);
               setSubView('table');
             }}
+            onPreviewCustomerQuote={setActiveCustomerQuote}
           />
         )}
 
@@ -486,6 +542,7 @@ export default function App() {
               onEditOffer={handleStartEditProperty}
               onDuplicateOffer={handleDuplicateProperty}
               onAddOffer={handleStartAddProperty}
+              onPreviewCustomerQuote={setActiveCustomerQuote}
             />
           </div>
         )}

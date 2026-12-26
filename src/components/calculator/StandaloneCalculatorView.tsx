@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Calculator, Copy, Edit3, Plus, Printer } from 'lucide-react';
+import { Calculator, Copy, Edit3, Plus, Printer, Send } from 'lucide-react';
 import type {
   CurrencyCode,
   NumberingSystem,
@@ -9,6 +9,8 @@ import { calculatePropertyCost } from '@/engine/costCalculator';
 import { getOfferDisplayName } from '@/engine/comparisonEngine';
 import { CostBreakdownPanel } from '@/components/calculator/CostBreakdownPanel';
 import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
+import { ClientQuoteShareModal } from '@/components/property/ClientQuoteShareModal';
+import type { SharedQuotePayload } from '@/services/quoteShareService';
 import {
   Badge,
   Button,
@@ -30,6 +32,7 @@ interface StandaloneCalculatorViewProps {
   onEditOffer: (id: string) => void;
   onDuplicateOffer: (id: string) => void;
   onAddOffer: () => void;
+  onPreviewCustomerQuote?: (payload: SharedQuotePayload) => void;
 }
 
 export function StandaloneCalculatorView({
@@ -42,8 +45,10 @@ export function StandaloneCalculatorView({
   onEditOffer,
   onDuplicateOffer,
   onAddOffer,
+  onPreviewCustomerQuote,
 }: StandaloneCalculatorViewProps) {
   const [showPrintSheet, setShowPrintSheet] = React.useState(false);
+  const [showShareModal, setShowShareModal] = React.useState(false);
 
   const activeOffer = React.useMemo(
     () => offers.find((o) => o.id === selectedOfferId) ?? offers[0] ?? null,
@@ -87,6 +92,10 @@ export function StandaloneCalculatorView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowShareModal(true)}>
+            <Send className="h-4 w-4" aria-hidden="true" />
+            Send Quote Link
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setShowPrintSheet(true)}>
             <Printer className="h-4 w-4" aria-hidden="true" />
             Print Cost Sheet
@@ -156,6 +165,18 @@ export function StandaloneCalculatorView({
         numberingSystem={numberingSystem}
         includeOptionalExpenses={includeOptionalExpensesInTotal}
         onClose={() => setShowPrintSheet(false)}
+      />
+
+      <ClientQuoteShareModal
+        open={showShareModal}
+        offer={activeOffer}
+        currency={currency}
+        numberingSystem={numberingSystem}
+        onPreviewCustomerQuote={(payload) => {
+          setShowShareModal(false);
+          onPreviewCustomerQuote?.(payload);
+        }}
+        onClose={() => setShowShareModal(false)}
       />
     </div>
   );

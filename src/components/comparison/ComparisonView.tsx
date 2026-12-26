@@ -16,6 +16,7 @@ import {
   Plus,
   Printer,
   Scale,
+  Send,
   Trash2,
   Trophy,
   Upload,
@@ -42,6 +43,8 @@ import { HeadToHeadCard } from '@/components/comparison/HeadToHeadCard';
 import { ImportCsvModal } from '@/components/comparison/ImportCsvModal';
 import { NegotiationAndLoanPanel } from '@/components/comparison/NegotiationAndLoanPanel';
 import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
+import { ClientQuoteShareModal } from '@/components/property/ClientQuoteShareModal';
+import type { SharedQuotePayload } from '@/services/quoteShareService';
 import {
   Badge,
   Button,
@@ -69,6 +72,7 @@ interface ComparisonViewProps {
   onInspectBreakdown: (id: string) => void;
   onSaveComparisonGroup: (name: string) => void;
   onImportResult: (result: CsvImportResult, replaceExisting: boolean) => void;
+  onPreviewCustomerQuote?: (payload: SharedQuotePayload) => void;
 }
 
 type SortKey =
@@ -106,6 +110,7 @@ export function ComparisonView({
   onInspectBreakdown,
   onSaveComparisonGroup,
   onImportResult,
+  onPreviewCustomerQuote,
 }: ComparisonViewProps) {
   const [sortKey, setSortKey] = React.useState<SortKey>('total');
   const [sortDir, setSortDir] = React.useState<'ascending' | 'descending'>('ascending');
@@ -114,11 +119,16 @@ export function ComparisonView({
   const [showSaveBar, setShowSaveBar] = React.useState(false);
   const [showImportModal, setShowImportModal] = React.useState(false);
   const [printingOfferId, setPrintingOfferId] = React.useState<string | null>(null);
+  const [sharingOfferId, setSharingOfferId] = React.useState<string | null>(null);
   const [copiedCsv, setCopiedCsv] = React.useState(false);
 
   const printingItem = React.useMemo(
     () => analysis.items.find((item) => item.offer.id === printingOfferId) ?? null,
     [analysis.items, printingOfferId]
+  );
+  const sharingOffer = React.useMemo(
+    () => allOffers.find((o) => o.id === sharingOfferId) ?? null,
+    [allOffers, sharingOfferId]
   );
   const [sortAnnouncement, setSortAnnouncement] = React.useState('');
 
@@ -776,6 +786,17 @@ export function ComparisonView({
                         <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                         Print Sheet
                       </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-9 text-[var(--brand-primary)]"
+                        onClick={() => setSharingOfferId(offer.id)}
+                        aria-label={`Send client quote for ${getOfferDisplayName(offer)}`}
+                      >
+                        <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                        Send Quote
+                      </Button>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Button
@@ -1085,6 +1106,16 @@ export function ComparisonView({
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-[var(--brand-primary)]"
+                            onClick={() => setSharingOfferId(offer.id)}
+                            aria-label={`Send quote link for ${getOfferDisplayName(offer)}`}
+                            title="Send Quote Link / Capture Lead"
+                          >
+                            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-[var(--brand-primary)]"
                             onClick={() => setPrintingOfferId(offer.id)}
                             aria-label={`Print cost sheet for ${getOfferDisplayName(offer)}`}
                             title="Print / Download Cost Sheet"
@@ -1183,6 +1214,18 @@ export function ComparisonView({
         currency={currency}
         numberingSystem={numberingSystem}
         onClose={() => setPrintingOfferId(null)}
+      />
+
+      <ClientQuoteShareModal
+        open={Boolean(sharingOffer)}
+        offer={sharingOffer}
+        currency={currency}
+        numberingSystem={numberingSystem}
+        onPreviewCustomerQuote={(payload) => {
+          setSharingOfferId(null);
+          onPreviewCustomerQuote?.(payload);
+        }}
+        onClose={() => setSharingOfferId(null)}
       />
     </div>
   );

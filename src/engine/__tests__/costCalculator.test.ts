@@ -3,6 +3,12 @@ import { calculatePropertyCost } from '@/engine/costCalculator';
 import { compareProperties, compareTwoOffersHeadToHead } from '@/engine/comparisonEngine';
 import { buildCostSheetData } from '@/services/costSheetBuilder';
 import {
+  applyQuoteDiscountToOffer,
+  decodeSharedQuote,
+  encodeSharedQuote,
+  type SharedQuotePayload,
+} from '@/services/quoteShareService';
+import {
   buildNegotiationScenarios,
   calculateAgreementNegotiationPlan,
   calculateAgreementTaxArbitrage,
@@ -1093,5 +1099,44 @@ describe('calculatePropertyCost', () => {
     expect(sheet.subtotalA).toBe(9847500);
     expect(sheet.subtotalB).toBe(640312.5);
     expect(sheet.termsLines.some((l) => l.includes('Agreement / Work Order Split'))).toBe(true);
+  });
+
+  it('applies quotation discounts cleanly and roundtrips shareable quote tokens', () => {
+    const offer = createEmptyPropertyOffer('Rack Unit');
+    offer.basicInfo.builderOrSellerName = 'Sample Developer';
+    offer.basicInfo.projectName = 'Skyline Heights';
+    offer.basicInfo.flatSizeSft = 1350;
+    offer.basicPrice = { pricePerSft: 7600, totalBasicPrice: 10260000, lastEditedField: 'per_sft' };
+
+    const { discountedOffer, originalRackRatePerSft, totalDiscountOnBase } =
+      applyQuoteDiscountToOffer(offer, 600, 100000);
+
+    expect(originalRackRatePerSft).toBe(7600);
+    expect(totalDiscountOnBase).toBe(910000); // 600 * 1350 + 1,00,000
+    expect(discountedOffer.basicPrice.totalBasicPrice).toBe(9350000);
+    expect(discountedOffer.basicPrice.pricePerSft).toBe(Math.round((9350000 / 1350) * 100) / 100);
+
+    const payload: SharedQuotePayload = {
+      v: 1,
+      offer: discountedOffer,
+      customerName: 'Ramesh Kumar',
+      customerMobile: '9876543210',
+      builderTagline: 'Exclusive Walk-In Offer',
+      validUntil: '2026-12-31',
+      originalRackRatePerSft,
+      discountApplied: totalDiscountOnBase,
+      currency: 'INR',
+      numberingSystem: 'indian',
+      createdAt: '2026-12-26T10:00:00.000Z',
+    };
+
+    const encoded = encodeSharedQuote(payload);
+    const decoded = decodeSharedQuote(encoded);
+
+    expect(decoded).not.toBeNull();
+    expect(decoded?.customerName).toBe('Ramesh Kumar');
+    expect(decoded?.customerMobile).toBe('9876543210');
+    expect(decoded?.discountApplied).toBe(910000);
+    expect(decoded?.offer.basicInfo.projectName).toBe('Skyline Heights');
   });
 });

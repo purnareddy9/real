@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { AlertTriangle, Calculator, CheckCircle2, Info, ShieldCheck } from 'lucide-react';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import type {
   CurrencyCode,
   NumberingSystem,
@@ -241,6 +242,88 @@ export function CostBreakdownPanel({
           </div>
         </CardContent>
       </Card>
+
+      {/* Graphical Cost Composition Ring */}
+      {!compact && breakdown.totalEstimatedPurchaseCost > 0 && (() => {
+        const taxesB = roundCurrency(
+          (breakdown.gst.includedInPackage ? 0 : breakdown.gst.amount) +
+            (breakdown.registration.includedInPackage ? 0 : breakdown.registration.totalAdded)
+        );
+        const secDTotal = breakdown.otherExpenses.items
+          .filter(
+            (e) =>
+              e.countedInTotal &&
+              !e.includedInQuotedPrice &&
+              resolveExpenseCostSheetSection(e) === 'section_d'
+          )
+          .reduce((s, e) => s + e.amount, 0);
+
+        const pieSlices = [
+          { name: 'Property (A)', value: basicA, color: '#0f294a' },
+          { name: 'Taxes & Reg (B)', value: taxesB, color: '#2563eb' },
+          { name: 'Corpus/Maint/Doc (C)', value: secCForLoan, color: '#d97706' },
+          { name: 'Water/Utilities (D)', value: secDTotal, color: '#059669' },
+        ].filter((s) => s.value > 0);
+
+        if (pieSlices.length === 0) return null;
+
+        return (
+          <Card>
+            <CardContent className="p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Visual Cost Composition
+                </span>
+                <span className="text-[11px] text-[var(--text-muted)]">A + B + C + D Split</span>
+              </div>
+              <div className="grid grid-cols-12 gap-2 items-center">
+                <div className="col-span-5 h-28">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pieSlices}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={26}
+                        outerRadius={46}
+                        paddingAngle={2}
+                      >
+                        {pieSlices.map((slice, idx) => (
+                          <Cell key={idx} fill={slice.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(val) => fmt(Number(val ?? 0))} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="col-span-7 space-y-1.5 text-[11px]">
+                  {pieSlices.map((slice) => {
+                    const pct = roundCurrency(
+                      (slice.value / breakdown.totalEstimatedPurchaseCost) * 100
+                    );
+                    return (
+                      <div key={slice.name} className="flex items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] truncate">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: slice.color }}
+                          />
+                          {slice.name}
+                        </span>
+                        <span className="font-semibold tabular-nums text-[var(--text-primary)] whitespace-nowrap">
+                          {pct}%
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Down Payment, Bank Loan & Total Cash Needed */}
       {breakdown.totalEstimatedPurchaseCost > 0 && (

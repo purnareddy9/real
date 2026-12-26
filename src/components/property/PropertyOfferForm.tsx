@@ -2,6 +2,8 @@ import * as React from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  ArrowLeft,
+  ArrowRight,
   Building,
   Car,
   ChevronDown,
@@ -13,6 +15,7 @@ import {
   Printer,
   Receipt,
   Save,
+  Send,
   Sparkles,
   Trash2,
   X,
@@ -36,9 +39,11 @@ import {
 } from '@/validation/propertySchema';
 import { calculatePropertyCost } from '@/engine/costCalculator';
 import { resolveExpenseCostSheetSection } from '@/services/costSheetBuilder';
-import { formatCurrency, roundCurrency } from '@/utils/formatters';
+import { formatCurrency, formatNumber, roundCurrency } from '@/utils/formatters';
+import type { SharedQuotePayload } from '@/services/quoteShareService';
 import { CostBreakdownPanel } from '@/components/calculator/CostBreakdownPanel';
 import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
+import { ClientQuoteShareModal } from '@/components/property/ClientQuoteShareModal';
 import {
   Badge,
   Button,
@@ -61,6 +66,7 @@ interface PropertyOfferFormProps {
   includeOptionalExpensesInTotal: boolean;
   onSave: (offer: PropertyOffer) => void;
   onCancel: () => void;
+  onPreviewCustomerQuote?: (payload: SharedQuotePayload) => void;
 }
 
 const PROPERTY_TYPES = [
@@ -144,6 +150,7 @@ export function PropertyOfferForm({
   includeOptionalExpensesInTotal,
   onSave,
   onCancel,
+  onPreviewCustomerQuote,
 }: PropertyOfferFormProps) {
   const defaultValues = React.useMemo<PropertyOfferFormValues>(
     () => initialOffer ?? createEmptyPropertyOffer(''),
@@ -256,6 +263,9 @@ export function PropertyOfferForm({
   };
 
   const [showPrintSheet, setShowPrintSheet] = React.useState(false);
+  const [showShareModal, setShowShareModal] = React.useState(false);
+  type WizardStep = 'unit' | 'floor_facing' | 'amenities' | 'taxes' | 'handover' | 'all';
+  const [wizardStep, setWizardStep] = React.useState<WizardStep>('unit');
 
   const pricingMode = watchedValues?.pricingMode ?? 'itemized';
   const floorRiseApplicable = watchedValues?.floorRise?.applicable ?? false;
@@ -409,6 +419,58 @@ export function PropertyOfferForm({
     { key: 'otherFacilities', label: 'Other Facilities' },
   ];
 
+  const wizardSteps: Array<{
+    id: Exclude<WizardStep, 'all'>;
+    stepNo: number;
+    label: string;
+    badge?: string;
+  }> = [
+    {
+      id: 'unit',
+      stepNo: 1,
+      label: 'Unit & Price',
+      badge: fmt(
+        pricingMode === 'all_inclusive'
+          ? liveBreakdown.quotedPackagePrice
+          : liveBreakdown.basicPrice
+      ),
+    },
+    {
+      id: 'floor_facing',
+      stepNo: 2,
+      label: 'Floor & Facing',
+      badge: fmt(liveBreakdown.floorRise.amount + liveBreakdown.facingCharges.amount),
+    },
+    {
+      id: 'amenities',
+      stepNo: 3,
+      label: 'Amenities',
+      badge: fmt(liveBreakdown.amenities.totalAdded + liveBreakdown.parking.totalAdded),
+    },
+    {
+      id: 'taxes',
+      stepNo: 4,
+      label: 'Taxes & Reg',
+      badge: fmt(liveBreakdown.gst.amount + liveBreakdown.registration.totalAdded),
+    },
+    {
+      id: 'handover',
+      stepNo: 5,
+      label: 'Sec C & D',
+      badge: fmt(liveBreakdown.otherExpenses.totalAdded),
+    },
+  ];
+
+  const currentWizardIndex = wizardSteps.findIndex((s) => s.id === wizardStep);
+  const goToPrevStep = () => {
+    if (currentWizardIndex > 0) setWizardStep(wizardSteps[currentWizardIndex - 1].id);
+  };
+  const goToNextStep = () => {
+    if (currentWizardIndex >= 0 && currentWizardIndex < wizardSteps.length - 1) {
+      setWizardStep(wizardSteps[currentWizardIndex + 1].id);
+    }
+  };
+
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
@@ -416,33 +478,162 @@ export function PropertyOfferForm({
       className="space-y-5 pb-24 lg:pb-0"
       aria-labelledby="property-form-heading"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="property-form-heading" className="text-xl font-bold text-[var(--text-primary)]">
-            {initialOffer ? 'Edit Property Offer' : 'Add Property Offer'}
-          </h2>
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Enter builder itemized charges or an investor all-inclusive quote. Total &amp; implied base price update live.
-          </p>
+      {/* Executive Hero Property Configurator Card */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#0f294a] via-[#133863] to-[#1d4ed8] text-white p-5 sm:p-6 shadow-md">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+                {pricingMode === 'all_inclusive' ? 'All-Inclusive Quote' : 'Builder Cost Sheet'}
+              </span>
+              {watchedValues?.basicInfo?.configuration && (
+                <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  {watchedValues.basicInfo.configuration}
+                </span>
+              )}
+              {(watchedValues?.basicInfo?.flatSizeSft ?? 0) > 0 && (
+                <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  {formatNumber(watchedValues.basicInfo.flatSizeSft, numberingSystem)} SFT
+                </span>
+              )}
+              {(watchedValues?.basicInfo?.floorNumber ?? 0) > 0 && (
+                <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  Floor {watchedValues.basicInfo.floorNumber}
+                </span>
+              )}
+              {watchedValues?.basicInfo?.facing && (
+                <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  {watchedValues.basicInfo.facing} Facing
+                </span>
+              )}
+            </div>
+
+            <h2 id="property-form-heading" className="text-xl sm:text-2xl font-bold tracking-tight truncate">
+              {watchedValues?.basicInfo?.projectName?.trim() ||
+                watchedValues?.basicInfo?.builderOrSellerName?.trim() ||
+                (initialOffer ? 'Edit Property Offer' : 'Configure New Property Quote')}
+            </h2>
+            <p className="text-xs sm:text-sm text-blue-100/90">
+              {watchedValues?.basicInfo?.builderOrSellerName?.trim()
+                ? `${watchedValues.basicInfo.builderOrSellerName}${watchedValues?.basicInfo?.location ? ` · ${watchedValues.basicInfo.location}` : ''}`
+                : 'Step through unit details, floor/facing premiums, taxes & handover fees — send a live client link anytime.'}
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+            <div className="rounded-xl bg-white/10 backdrop-blur-sm border border-white/15 px-4 py-2.5 text-left sm:text-right">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-100">
+                Est. Total Purchase Cost
+              </div>
+              <div className="text-xl sm:text-2xl font-extrabold tabular-nums">
+                {fmt(liveBreakdown.totalEstimatedPurchaseCost)}
+              </div>
+              {(watchedValues?.basicInfo?.flatSizeSft ?? 0) > 0 && (
+                <div className="text-[11px] text-blue-100 tabular-nums">
+                  {fmt(liveBreakdown.allInclusivePricePerSft)}/SFT all-in
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowShareModal(true)}
+                className="bg-white/15 border-white/25 text-white hover:bg-white/25 hover:text-white"
+              >
+                <Send className="h-4 w-4" aria-hidden="true" />
+                Send Quote Link
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowPrintSheet(true)}
+                className="bg-white/10 border-white/20 text-white hover:bg-white/20 hover:text-white"
+              >
+                <Printer className="h-4 w-4" aria-hidden="true" />
+                Cost Sheet
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onCancel}
+                className="bg-transparent border-white/20 text-white hover:bg-white/15 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="bg-white text-[#0f294a] hover:bg-blue-50 font-semibold shadow-sm"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                {initialOffer ? 'Update Offer' : 'Save Offer'}
+              </Button>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={() => setShowPrintSheet(true)}>
-            <Printer className="h-4 w-4" aria-hidden="true" />
-            Print Cost Sheet
-          </Button>
-          <Button type="button" variant="outline" onClick={onCancel}>
-            <X className="h-4 w-4" aria-hidden="true" />
-            Cancel
-          </Button>
-          <Button type="submit">
-            <Save className="h-4 w-4" aria-hidden="true" />
-            {initialOffer ? 'Update Offer' : 'Save Offer'}
-          </Button>
+      </div>
+
+      {/* 5-Step Visual Configurator Pill Strip */}
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Configurator Steps">
+            {wizardSteps.map((step) => {
+              const active = wizardStep === step.id;
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setWizardStep(step.id)}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[var(--brand-primary)] text-white shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[var(--surface-elevated)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {step.stepNo}
+                  </span>
+                  <span>{step.label}</span>
+                  {step.badge && (
+                    <span
+                      className={`hidden sm:inline text-[10px] tabular-nums ${
+                        active ? 'text-blue-100' : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {step.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setWizardStep((prev) => (prev === 'all' ? 'unit' : 'all'))}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+              wizardStep === 'all'
+                ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] dark:bg-blue-950/40'
+                : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]'
+            }`}
+          >
+            {wizardStep === 'all' ? 'Guided Steps View' : 'Show All Sections'}
+          </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-4">
+          <div className={wizardStep === 'unit' || wizardStep === 'all' ? 'space-y-4' : 'hidden'}>
           {/* Pricing Mode */}
           <Card>
             <CardContent className="p-4">
@@ -531,8 +722,24 @@ export function PropertyOfferForm({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <Label htmlFor="facing">Facing</Label>
+                <div className="flex flex-wrap gap-1 mb-1">
+                  {['East', 'North', 'North-East', 'West', 'South'].map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setValue('basicInfo.facing', f, { shouldDirty: true })}
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-medium border cursor-pointer transition-colors ${
+                        watchedValues?.basicInfo?.facing === f
+                          ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] dark:bg-blue-950/40'
+                          : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
                 <Select id="facing" {...register('basicInfo.facing')}>
                   {FACINGS.map((f) => (
                     <option key={f} value={f}>
@@ -568,8 +775,24 @@ export function PropertyOfferForm({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <Label htmlFor="configuration">Configuration</Label>
+                <div className="flex flex-wrap gap-1 mb-1">
+                  {['1 BHK', '2 BHK', '2.5 BHK', '3 BHK', '4 BHK'].map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setValue('basicInfo.configuration', c, { shouldDirty: true })}
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-medium border cursor-pointer transition-colors ${
+                        watchedValues?.basicInfo?.configuration === c
+                          ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] dark:bg-blue-950/40'
+                          : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]'
+                      }`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
                 <Select id="configuration" {...register('basicInfo.configuration')}>
                   {CONFIGURATIONS.map((c) => (
                     <option key={c} value={c}>
@@ -605,8 +828,24 @@ export function PropertyOfferForm({
                 <Input id="possession-date" type="month" {...register('basicInfo.possessionDate')} />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <Label htmlFor="sale-type">Sale Type</Label>
+                <div className="flex gap-1.5 mb-1">
+                  {(['New Property', 'Resale'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setValue('basicInfo.saleType', st, { shouldDirty: true })}
+                      className={`flex-1 rounded-md px-2 py-1 text-[11px] font-medium border cursor-pointer transition-colors ${
+                        watchedValues?.basicInfo?.saleType === st
+                          ? 'border-[var(--brand-primary)] bg-blue-50 text-[var(--brand-primary)] dark:bg-blue-950/40'
+                          : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
                 <Select id="sale-type" {...register('basicInfo.saleType')}>
                   <option value="New Property">New Property</option>
                   <option value="Resale">Resale</option>
@@ -1182,7 +1421,9 @@ export function PropertyOfferForm({
               </div>
             </div>
           </CollapsibleSection>
+          </div>
 
+          <div className={wizardStep === 'floor_facing' || wizardStep === 'all' ? 'space-y-4' : 'hidden'}>
           {/* C1. Floor Rise */}
           <CollapsibleSection
             title="C1. Floor-Wise Floor Rise Charges"
@@ -1417,7 +1658,9 @@ export function PropertyOfferForm({
               )}
             </div>
           </CollapsibleSection>
+          </div>
 
+          <div className={wizardStep === 'amenities' || wizardStep === 'all' ? 'space-y-4' : 'hidden'}>
           {/* D. Amenities & Parking */}
           <CollapsibleSection
             title="D. Amenities & Parking"
@@ -1427,7 +1670,7 @@ export function PropertyOfferForm({
                 : 'Mark each item as Included, Additional charge, or Not applicable'
             }
             icon={Car}
-            defaultOpen={false}
+            defaultOpen={true}
             badge={fmt(liveBreakdown.amenities.totalAdded + liveBreakdown.parking.totalAdded)}
           >
             <div className="space-y-2.5">
@@ -1482,7 +1725,9 @@ export function PropertyOfferForm({
               })}
             </div>
           </CollapsibleSection>
+          </div>
 
+          <div className={wizardStep === 'taxes' || wizardStep === 'all' ? 'space-y-4' : 'hidden'}>
           {/* E. GST, Registration & Custom Taxes */}
           <CollapsibleSection
             title="E. Taxes, Registration & Government Charges"
@@ -2246,7 +2491,9 @@ export function PropertyOfferForm({
               </div>
             </div>
           </CollapsibleSection>
+          </div>
 
+          <div className={wizardStep === 'handover' || wizardStep === 'all' ? 'space-y-4' : 'hidden'}>
           {/* F. Additional Charges & Handover Expenses */}
           <CollapsibleSection
             title="F. Additional Charges & Handover Expenses"
@@ -2517,6 +2764,42 @@ export function PropertyOfferForm({
               })}
             </div>
           </CollapsibleSection>
+          </div>
+
+          {wizardStep !== 'all' && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={goToPrevStep}
+                disabled={currentWizardIndex <= 0}
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Previous Step
+              </Button>
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                Step {currentWizardIndex + 1} of {wizardSteps.length}
+              </span>
+              {currentWizardIndex < wizardSteps.length - 1 ? (
+                <Button type="button" size="sm" onClick={goToNextStep}>
+                  Next Step
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setShowShareModal(true)}>
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    Send Quote
+                  </Button>
+                  <Button type="submit" size="sm">
+                    <Save className="h-4 w-4" aria-hidden="true" />
+                    {initialOffer ? 'Update Offer' : 'Save Offer'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Live Calculation Summary */}
@@ -2558,6 +2841,18 @@ export function PropertyOfferForm({
         numberingSystem={numberingSystem}
         includeOptionalExpenses={includeOptionalExpensesInTotal}
         onClose={() => setShowPrintSheet(false)}
+      />
+
+      <ClientQuoteShareModal
+        open={showShareModal}
+        offer={{ ...defaultValues, ...(watchedValues as PropertyOffer) } as PropertyOffer}
+        currency={currency}
+        numberingSystem={numberingSystem}
+        onPreviewCustomerQuote={(payload) => {
+          setShowShareModal(false);
+          onPreviewCustomerQuote?.(payload);
+        }}
+        onClose={() => setShowShareModal(false)}
       />
     </form>
   );
