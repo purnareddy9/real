@@ -478,8 +478,8 @@ export function PropertyOfferForm({
       className="space-y-5 pb-24 lg:pb-0"
       aria-labelledby="property-form-heading"
     >
-      {/* Executive Hero Property Configurator Card */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#0f294a] via-[#133863] to-[#1d4ed8] text-white p-5 sm:p-6 shadow-md">
+      {/* Soft Periwinkle-Indigo Hero Property Configurator Card */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#5564e8] via-[#5d6be9] to-[#4351cf] text-white p-5 sm:p-6 shadow-bento">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">

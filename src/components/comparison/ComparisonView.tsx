@@ -5,7 +5,6 @@ import {
   ArrowUp,
   ArrowUpDown,
   Award,
-  BarChart3,
   BookmarkPlus,
   Building2,
   Check,
@@ -22,7 +21,6 @@ import {
   Scale,
   Send,
   SlidersHorizontal,
-  Sparkles,
   Table2,
   Trash2,
   Trophy,
@@ -137,10 +135,16 @@ export function ComparisonView({
   const [showImportModal, setShowImportModal] = React.useState(false);
   const [printingOfferId, setPrintingOfferId] = React.useState<string | null>(null);
   const [sharingOfferId, setSharingOfferId] = React.useState<string | null>(null);
+  const [studioOfferId, setStudioOfferId] = React.useState<string>('');
   const [deepDiveTab, setDeepDiveTab] = React.useState<'head_to_head' | 'matrix' | 'negotiation'>(
     'head_to_head'
   );
   const [copiedCsv, setCopiedCsv] = React.useState(false);
+
+  const selectedStudioOffer = React.useMemo(
+    () => allOffers.find((o) => o.id === studioOfferId) ?? allOffers[0] ?? null,
+    [allOffers, studioOfferId]
+  );
 
   const printingItem = React.useMemo(
     () => analysis.items.find((item) => item.offer.id === printingOfferId) ?? null,
@@ -332,133 +336,285 @@ export function ComparisonView({
 
   return (
     <div className="space-y-6">
-      {/* Executive Hero Website Banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0b1f3b] via-[#123361] to-[#1d4ed8] text-white p-5 sm:p-7 shadow-lg">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-sky-400/15 blur-3xl"
-        />
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-6 space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-100 border border-white/15">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Real Estate Cost Intelligence &amp; Client Quote Engine
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
-              Compare Offers. Reveal True Cost. Send Live Client Quotes.
-            </h1>
-            <p className="text-xs sm:text-sm text-blue-100/90 max-w-xl">
-              Side-by-side comparison of Builder itemized cost sheets vs Investor all-inclusive deals, complete with implied base rate back-calculation and WhatsApp client quotation links.
+      {/* Row 1: Bento Activity KPI Strip (Trade-X inspired clean white card with pastel badges & slim progress bars) */}
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+              Comparison Overview
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Compare unit valuation (/SFT), total cash outlay, and savings across your active property offers.
             </p>
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <Button
+          </div>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowImportModal(true)}>
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              Import CSV
+            </Button>
+            <Button type="button" size="sm" onClick={onAddProperty}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Configure New Offer
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          {/* Metric 1: Cheaper by Valuation */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-50 text-[#5564e8]">
+                <Scale className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <button
                 type="button"
-                onClick={onAddProperty}
-                className="bg-white text-[#0f294a] hover:bg-blue-50 font-semibold shadow-sm"
+                onClick={() => {
+                  setSortKey('allInPerSft');
+                  setSortDir('ascending');
+                  setSortAnnouncement('Sorted by All-In / SFT, ascending');
+                }}
+                className="text-[11px] font-semibold text-[#5564e8] hover:underline cursor-pointer"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Configure New Offer
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowImportModal(true)}
-                className="bg-white/10 border-white/25 text-white hover:bg-white/20 hover:text-white"
-              >
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                Import CSV
-              </Button>
+                Sort /SFT
+              </button>
+            </div>
+            <div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">
+                Cheaper by Valuation
+              </div>
+              <div className="mt-0.5 text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                {analysis.cheapestPerSftOption
+                  ? `${fmt(analysis.cheapestPerSftOption.breakdown.allInclusivePricePerSft)}/SFT`
+                  : '—'}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] truncate">
+                {analysis.cheapestPerSftOption
+                  ? getOfferDisplayName(analysis.cheapestPerSftOption.offer)
+                  : 'Add size & rate'}
+              </div>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-full w-3/4 rounded-full bg-[#5564e8]" />
             </div>
           </div>
 
-          {/* Right: Dual Executive Winner Cards inside Hero */}
-          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {/* Winner 1: Cheaper by Valuation (/SFT) */}
-            <div className="rounded-xl bg-white/12 backdrop-blur-md border border-white/20 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-sky-200">
-                  <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-                  Cheaper by Valuation
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSortKey('allInPerSft');
-                    setSortDir('ascending');
-                    setSortAnnouncement('Sorted by All-In / SFT, ascending');
-                  }}
-                  className="rounded-md bg-white/15 hover:bg-white/25 px-2 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
-                >
-                  Sort /SFT
-                </button>
-              </div>
-              {analysis.cheapestPerSftOption ? (
-                <>
-                  <div className="text-2xl font-extrabold tabular-nums">
-                    {fmt(analysis.cheapestPerSftOption.breakdown.allInclusivePricePerSft)}
-                    <span className="text-xs font-medium text-blue-100">/SFT</span>
-                  </div>
-                  <div className="text-xs font-semibold text-white truncate">
-                    {getOfferDisplayName(analysis.cheapestPerSftOption.offer)}
-                  </div>
-                  <div className="text-[11px] text-sky-100/90">
-                    {analysis.valuationSpreadPerSft > 0
-                      ? `Saves ${fmt(analysis.valuationSpreadPerSft)}/SFT (${formatPercent(
-                          analysis.valuationSavingsPercent
-                        )}) vs highest`
-                      : `${formatNumber(
-                          analysis.cheapestPerSftOption.offer.basicInfo.flatSizeSft,
-                          numberingSystem
-                        )} SFT all-in rate`}
-                  </div>
-                </>
-              ) : (
-                <p className="text-xs text-blue-100">Add size &amp; price to rank /SFT.</p>
-              )}
+          {/* Metric 2: Cheaper by Total Amount */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <Award className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSortKey('total');
+                  setSortDir('ascending');
+                  setSortAnnouncement('Sorted by Final Cost, ascending');
+                }}
+                className="text-[11px] font-semibold text-emerald-600 hover:underline cursor-pointer"
+              >
+                Sort Total
+              </button>
             </div>
-
-            {/* Winner 2: Cheaper by Total Amount */}
-            <div className="rounded-xl bg-emerald-500/20 backdrop-blur-md border border-emerald-300/35 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200">
-                  <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                  Cheaper by Total Amount
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSortKey('total');
-                    setSortDir('ascending');
-                    setSortAnnouncement('Sorted by Final Cost, ascending');
-                  }}
-                  className="rounded-md bg-emerald-400/25 hover:bg-emerald-400/40 px-2 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
-                >
-                  Sort Total
-                </button>
+            <div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">
+                Cheaper by Total Amount
               </div>
-              {analysis.cheapestOption ? (
-                <>
-                  <div className="text-2xl font-extrabold tabular-nums">
-                    {fmt(analysis.cheapestOption.breakdown.totalEstimatedPurchaseCost)}
-                  </div>
-                  <div className="text-xs font-semibold text-white truncate">
-                    {getOfferDisplayName(analysis.cheapestOption.offer)}
-                  </div>
-                  <div className="text-[11px] text-emerald-100">
-                    {analysis.potentialSavings > 0
-                      ? `Saves ${fmt(analysis.potentialSavings)} (${formatPercent(
-                          analysis.potentialSavingsPercent
-                        )}) vs highest`
-                      : 'Lowest total cash outlay'}
-                  </div>
-                </>
-              ) : (
-                <p className="text-xs text-emerald-100">Add 2+ offers to compare outlay.</p>
-              )}
+              <div className="mt-0.5 text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                {analysis.cheapestOption
+                  ? fmt(analysis.cheapestOption.breakdown.totalEstimatedPurchaseCost)
+                  : '—'}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] truncate">
+                {analysis.cheapestOption
+                  ? getOfferDisplayName(analysis.cheapestOption.offer)
+                  : 'Lowest cash outlay'}
+              </div>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-full w-4/5 rounded-full bg-emerald-500" />
+            </div>
+          </div>
+
+          {/* Metric 3: Potential Savings */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-500">
+                <Trophy className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="text-[11px] font-semibold text-rose-500 tabular-nums">
+                {analysis.potentialSavingsPercent > 0
+                  ? `${formatPercent(analysis.potentialSavingsPercent)} spread`
+                  : 'Savings'}
+              </span>
+            </div>
+            <div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">
+                Max Potential Savings
+              </div>
+              <div className="mt-0.5 text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                {analysis.potentialSavings > 0 ? fmt(analysis.potentialSavings) : '—'}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] truncate">
+                {analysis.valuationSpreadPerSft > 0
+                  ? `${fmt(analysis.valuationSpreadPerSft)}/SFT rate spread`
+                  : 'Compare 2+ offers'}
+              </div>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-full w-1/2 rounded-full bg-rose-400" />
+            </div>
+          </div>
+
+          {/* Metric 4: Portfolio Snapshot */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-50 text-amber-500">
+                <Building2 className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="text-[11px] font-semibold text-amber-600 tabular-nums">
+                {analysis.comparedCount} Active
+              </span>
+            </div>
+            <div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">
+                Avg All-In Rate
+              </div>
+              <div className="mt-0.5 text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                {analysis.averageAllInclusivePerSft > 0
+                  ? `${fmt(analysis.averageAllInclusivePerSft)}/SFT`
+                  : '—'}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] truncate">
+                Across {allOffers.length} saved offer(s)
+              </div>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-full w-2/3 rounded-full bg-amber-400" />
             </div>
           </div>
         </div>
-      </section>
+      </Card>
+
+      {/* Row 2: Asymmetric Cost Overview Chart + Client Quote Studio Widget */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Left: Clean Metric Callouts + Rounded Pill Stacked Bar Chart */}
+        <Card className="lg:col-span-8 p-5 sm:p-6 flex flex-col justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                Cost Stack Overview
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                Unit &amp; Extras (A) vs Taxes (B) vs Handover Fees (C+D)
+              </p>
+            </div>
+            <Badge variant="primary" className="bg-indigo-50 text-[#5564e8] border-indigo-200/70">
+              {filteredAndSortedItems.length} Compared
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+            <div className="md:col-span-4 space-y-5">
+              <div className="border-l-[3px] border-[#5564e8] pl-3.5 space-y-0.5">
+                <div className="text-xl font-extrabold text-[var(--text-primary)] tabular-nums">
+                  {analysis.cheapestOption
+                    ? fmt(analysis.cheapestOption.breakdown.totalEstimatedPurchaseCost)
+                    : '—'}
+                </div>
+                <div className="text-xs text-[var(--text-muted)]">Lowest Final Outlay</div>
+              </div>
+              <div className="border-l-[3px] border-[#f59e0b] pl-3.5 space-y-0.5">
+                <div className="text-xl font-extrabold text-[var(--text-primary)] tabular-nums">
+                  {analysis.cheapestBasePerSftOption
+                    ? `${fmt(analysis.cheapestBasePerSftOption.basePerSft)}/SFT`
+                    : '—'}
+                </div>
+                <div className="text-xs text-[var(--text-muted)]">Lowest Net Base Rate</div>
+              </div>
+            </div>
+
+            <div className="md:col-span-8 h-52 w-full">
+              {chartRows.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartRows} barSize={18} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-subtle)" />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: '#94a3b8' }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v: number) =>
+                        v >= 10000000
+                          ? `${(v / 10000000).toFixed(1)}Cr`
+                          : v >= 100000
+                          ? `${(v / 100000).toFixed(0)}L`
+                          : `${v}`
+                      }
+                    />
+                    <Tooltip
+                      formatter={(val: unknown) => fmt(Number(val ?? 0))}
+                      contentStyle={{
+                        borderRadius: '14px',
+                        borderColor: 'var(--border-subtle)',
+                        boxShadow: '0 10px 25px -8px rgba(24,39,75,0.12)',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Bar dataKey="Handover / Addl (C+D)" stackId="cost" fill="#f59e0b" radius={[4, 4, 4, 4]} />
+                    <Bar dataKey="Taxes & Reg (B)" stackId="cost" fill="#38bdf8" radius={[4, 4, 4, 4]} />
+                    <Bar dataKey="Unit & Extras (A)" stackId="cost" fill="#5564e8" radius={[6, 6, 4, 4]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-xs text-[var(--text-muted)]">
+                  Add offers to view visual cost distribution.
+                </div>
+              )}
+            </div>
+          </div>
+        </Card>
+
+        {/* Right: Periwinkle-Indigo Feature Widget (Trade-X Support Center inspired Client Quote Studio) */}
+        <div className="lg:col-span-4 rounded-2xl bg-gradient-to-br from-[#5d6de8] to-[#4653d1] text-white p-5 sm:p-6 shadow-bento flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15">
+              <Send className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </span>
+            <h3 className="text-base font-bold">Client Quote Studio</h3>
+            <p className="text-xs text-indigo-100 leading-relaxed">
+              Capture buyer name &amp; mobile, apply custom /SFT discounts, and send an interactive WhatsApp quotation webpage.
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            {allOffers.length > 0 && (
+              <select
+                aria-label="Select offer for client quote"
+                value={selectedStudioOffer?.id ?? ''}
+                onChange={(e) => setStudioOfferId(e.target.value)}
+                className="h-10 w-full rounded-xl bg-white/15 border border-white/25 px-3 text-xs font-medium text-white placeholder:text-indigo-200 cursor-pointer"
+              >
+                {allOffers.map((o) => (
+                  <option key={o.id} value={o.id} className="text-slate-900">
+                    {getOfferDisplayName(o)}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Button
+              type="button"
+              disabled={!selectedStudioOffer}
+              onClick={() => selectedStudioOffer && setSharingOfferId(selectedStudioOffer.id)}
+              className="w-full rounded-xl bg-white text-[#4653d1] hover:bg-indigo-50 font-semibold shadow-sm"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              Send Live Quote Link
+            </Button>
+          </div>
+        </div>
+      </div>
 
       {/* Bigger-Flat / Split-Winner Alert or Incomplete Warning */}
       {analysis.incompleteProperties.length > 0 ? (
@@ -701,24 +857,40 @@ export function ComparisonView({
               return (
                 <Card
                   key={offer.id}
-                  className="overflow-hidden transition-shadow hover:shadow-md flex flex-col justify-between"
+                  className={`overflow-hidden transition-all hover:-translate-y-0.5 flex flex-col justify-between ${
+                    isCheapest
+                      ? 'ring-2 ring-[#5564e8]/30'
+                      : ''
+                  }`}
                 >
                   <div>
                     <div className={`h-1.5 w-full ${topBarClass}`} />
-                    <CardContent className="p-4 sm:p-5 space-y-4">
+                    <CardContent className="p-5 space-y-4">
                       {/* Title & Badges */}
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                            <Building2 className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
-                            <span className="truncate">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                              isCheapest
+                                ? 'bg-[#5564e8] text-white'
+                                : isBestValuation
+                                ? 'bg-sky-100 text-sky-700'
+                                : 'bg-indigo-50 text-[#5564e8]'
+                            }`}
+                          >
+                            {(offer.basicInfo.builderOrSellerName || 'O')
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-medium text-[var(--text-muted)] truncate">
                               {offer.basicInfo.projectName || offer.basicInfo.location || 'Residential Offer'}
-                            </span>
+                            </div>
+                            <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
+                              {offer.label ? `${offer.label} – ` : ''}
+                              {offer.basicInfo.builderOrSellerName || 'Unnamed Seller'}
+                            </h3>
                           </div>
-                          <h3 className="mt-0.5 text-base font-bold text-[var(--text-primary)] truncate">
-                            {offer.label ? `${offer.label} – ` : ''}
-                            {offer.basicInfo.builderOrSellerName || 'Unnamed Seller'}
-                          </h3>
                         </div>
                         <div className="flex flex-wrap justify-end gap-1 shrink-0">
                           {isCheapest && (
@@ -728,66 +900,81 @@ export function ComparisonView({
                             </Badge>
                           )}
                           {isBestValuation && (
-                            <Badge variant="primary">
+                            <Badge variant="primary" className="bg-indigo-50 text-[#5564e8] border-indigo-200/70">
                               <Scale className="h-3 w-3" aria-hidden="true" />
                               Best /SFT
                             </Badge>
                           )}
-                          <Badge variant={offer.pricingMode === 'all_inclusive' ? 'primary' : 'neutral'}>
-                            {offer.pricingMode === 'all_inclusive' ? 'Package' : 'Itemized'}
-                          </Badge>
                         </div>
                       </div>
 
                       {/* Unit Pill Specs */}
                       <div className="flex flex-wrap gap-1.5 text-[11px]">
+                        <span className="rounded-lg bg-[var(--surface-elevated)] px-2.5 py-1 font-medium text-[var(--text-secondary)]">
+                          {offer.pricingMode === 'all_inclusive' ? 'All-Inclusive' : 'Itemized'}
+                        </span>
                         {offer.basicInfo.configuration && (
-                          <span className="rounded-md bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-2 py-0.5 font-medium">
+                          <span className="rounded-lg bg-[var(--surface-elevated)] px-2.5 py-1 font-medium">
                             {offer.basicInfo.configuration}
                           </span>
                         )}
                         {offer.basicInfo.flatSizeSft > 0 && (
-                          <span className="rounded-md bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-2 py-0.5 font-medium tabular-nums">
+                          <span className="rounded-lg bg-[var(--surface-elevated)] px-2.5 py-1 font-medium tabular-nums">
                             {formatNumber(offer.basicInfo.flatSizeSft, numberingSystem)} SFT
                           </span>
                         )}
-                        <span className="rounded-md bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-2 py-0.5 font-medium">
-                          Floor {offer.basicInfo.floorNumber}/{offer.basicInfo.totalFloors}
-                        </span>
                         {offer.basicInfo.facing && (
-                          <span className="rounded-md bg-[var(--surface-elevated)] border border-[var(--border-subtle)] px-2 py-0.5 font-medium">
-                            {offer.basicInfo.facing}
+                          <span className="rounded-lg bg-[var(--surface-elevated)] px-2.5 py-1 font-medium">
+                            {offer.basicInfo.facing} · Fl {offer.basicInfo.floorNumber}
                           </span>
                         )}
                       </div>
 
-                      {/* Hero Total Cost & Rate */}
-                      <div className="rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-3.5 flex items-baseline justify-between gap-2">
+                      {/* Clean Price Highlight (Periwinkle Pill for Winner, Soft Elevated Card for others — Trade-X Appointments inspired) */}
+                      <div
+                        className={`rounded-2xl p-4 flex items-baseline justify-between gap-2 transition-colors ${
+                          isCheapest
+                            ? 'bg-gradient-to-r from-[#5564e8] to-[#6574f0] text-white shadow-sm'
+                            : 'bg-[var(--surface-elevated)]'
+                        }`}
+                      >
                         <div>
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                          <div
+                            className={`text-[10px] font-semibold uppercase tracking-wider ${
+                              isCheapest ? 'text-indigo-100' : 'text-[var(--text-muted)]'
+                            }`}
+                          >
                             Final Total Cost
                           </div>
                           <button
                             type="button"
                             onClick={() => onInspectBreakdown(offer.id)}
-                            className="text-xl font-extrabold text-[var(--brand-navy)] hover:text-[var(--brand-primary)] tabular-nums cursor-pointer"
+                            className={`text-xl font-extrabold tabular-nums cursor-pointer ${
+                              isCheapest
+                                ? 'text-white hover:text-indigo-100'
+                                : 'text-[var(--text-primary)] hover:text-[#5564e8]'
+                            }`}
                           >
                             {fmt(breakdown.totalEstimatedPurchaseCost)}
                           </button>
                         </div>
                         <div className="text-right">
-                          <div className="text-xs font-bold text-[var(--text-primary)] tabular-nums">
+                          <div
+                            className={`text-xs font-bold tabular-nums ${
+                              isCheapest ? 'text-white' : 'text-[var(--text-primary)]'
+                            }`}
+                          >
                             {offer.basicInfo.flatSizeSft > 0
                               ? `${fmt(breakdown.allInclusivePricePerSft)}/SFT`
                               : '—'}
                           </div>
                           <div className="text-[11px] tabular-nums">
                             {item.differenceFromCheapest === 0 ? (
-                              <span className="font-semibold text-[var(--status-success)]">
+                              <span className="font-semibold text-indigo-100">
                                 Best Total Offer
                               </span>
                             ) : (
-                              <span className="font-medium text-[var(--status-danger)]">
+                              <span className="font-medium text-rose-500">
                                 +{fmt(item.differenceFromCheapest)} ({formatPercent(item.percentAboveCheapest)})
                               </span>
                             )}
@@ -796,35 +983,35 @@ export function ComparisonView({
                       </div>
 
                       {/* Visual Cost Composition Bar */}
-                      <div className="space-y-1.5">
-                        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
+                      <div className="space-y-2">
+                        <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
                           <div
                             style={{ width: `${pctA}%` }}
-                            className="bg-[#1d4ed8]"
+                            className="bg-[#5564e8]"
                             title={`Unit & Extras (A): ${fmt(baseAndPkg)}`}
                           />
                           <div
                             style={{ width: `${pctB}%` }}
-                            className="bg-[#0ea5e9]"
+                            className="bg-sky-400"
                             title={`Taxes & Registration (B): ${fmt(taxPart)}`}
                           />
                           <div
                             style={{ width: `${pctCD}%` }}
-                            className="bg-[#f59e0b]"
+                            className="bg-amber-400"
                             title={`Handover & Addl (C+D): ${fmt(extrasPart)}`}
                           />
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
                           <span className="inline-flex items-center gap-1">
-                            <span className="h-2 w-2 rounded-full bg-[#1d4ed8]" />
-                            Base/Pkg: <strong className="tabular-nums">{fmt(baseInfo.basePerSft)}/SFT</strong>
+                            <span className="h-2 w-2 rounded-full bg-[#5564e8]" />
+                            Base: <strong className="tabular-nums">{fmt(baseInfo.basePerSft)}/SFT</strong>
                           </span>
                           <span className="inline-flex items-center gap-1">
-                            <span className="h-2 w-2 rounded-full bg-[#0ea5e9]" />
+                            <span className="h-2 w-2 rounded-full bg-sky-400" />
                             Tax: <strong className="tabular-nums">{fmt(taxPart)}</strong>
                           </span>
                           <span className="inline-flex items-center gap-1">
-                            <span className="h-2 w-2 rounded-full bg-[#f59e0b]" />
+                            <span className="h-2 w-2 rounded-full bg-amber-400" />
                             Addl: <strong className="tabular-nums">{fmt(extrasPart)}</strong>
                           </span>
                         </div>
@@ -903,57 +1090,6 @@ export function ComparisonView({
           )}
         </div>
       </section>
-
-      {/* Graphical Cost Stack Chart directly on Homepage */}
-      {chartRows.length > 0 && (
-        <Card className="overflow-hidden">
-          <CardHeader className="pb-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
-                <CardTitle className="text-sm sm:text-base">
-                  Visual Cost Stack Comparison
-                </CardTitle>
-              </div>
-              <CardDescription className="text-xs">
-                Unit &amp; Amenities (A) vs Taxes &amp; Registration (B) vs Handover &amp; Additional (C+D)
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartRows} margin={{ top: 8, right: 16, left: 8, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis
-                    tick={{ fontSize: 11 }}
-                    tickFormatter={(v: number) =>
-                      v >= 10000000
-                        ? `${(v / 10000000).toFixed(1)}Cr`
-                        : v >= 100000
-                        ? `${(v / 100000).toFixed(0)}L`
-                        : `${v}`
-                    }
-                  />
-                  <Tooltip
-                    formatter={(val: unknown) => fmt(Number(val ?? 0))}
-                    contentStyle={{
-                      borderRadius: '10px',
-                      borderColor: 'var(--border-subtle)',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Bar dataKey="Unit & Extras (A)" stackId="cost" fill="#1d4ed8" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="Taxes & Reg (B)" stackId="cost" fill="#0ea5e9" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="Handover / Addl (C+D)" stackId="cost" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Segmented Deep-Dive Workspace Tabs (keeps Spreadsheet & Tax Forms tidy) */}
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2 shadow-xs flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Deep Dive Tools">
