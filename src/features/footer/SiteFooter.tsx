@@ -3,7 +3,7 @@ import { appEnv } from '@/app/config/env';
 import {
   FOOTER_COLUMNS,
   type FooterLinkTarget,
-} from '@/features/footer/footerData';
+} from '@/features/footer/footerMeta';
 
 interface SiteFooterProps {
   onNavigateTarget: (target: FooterLinkTarget) => void;

@@ -29,4 +29,8 @@ npm run build      # Typecheck + production bundle build
 ## Documentation
 
 - [Architecture & Integration Guide](docs/ARCHITECTURE.md)
+- [Features Reference](docs/FEATURES.md)
+- [Performance & Bundle Report](docs/PERFORMANCE.md)
+- [Deployment & SEO Readiness](docs/DEPLOYMENT.md)
+- [Environment Variables Reference](docs/ENVIRONMENT.md)
 - [Advertising & Monetization Architecture](docs/ADS_MONETIZATION.md)

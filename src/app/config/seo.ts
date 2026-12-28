@@ -1,5 +1,5 @@
 import type { CompareSubView, SimpleTab } from '@/app/navigation';
-import { INFO_PAGE_CONTENT, type InfoPageId } from '@/features/footer/footerData';
+import { INFO_PAGE_SEO, type InfoPageId } from '@/features/footer/footerMeta';
 
 export interface SeoMetadata {
   title: string;
@@ -48,11 +48,11 @@ export function resolveSeoMetadata(params: {
     };
   }
 
-  if (params.infoPage && INFO_PAGE_CONTENT[params.infoPage]) {
-    const doc = INFO_PAGE_CONTENT[params.infoPage];
+  if (params.infoPage && INFO_PAGE_SEO[params.infoPage]) {
+    const meta = INFO_PAGE_SEO[params.infoPage];
     return {
-      title: `${doc.title} — PropValue`,
-      description: doc.subtitle,
+      title: `${meta.title} — PropValue`,
+      description: meta.description,
     };
   }
 
@@ -76,18 +76,24 @@ export function resolveSeoMetadata(params: {
   return TAB_SEO_METADATA[params.activeTab] ?? DEFAULT_SEO_METADATA;
 }
 
+function upsertMeta(attrName: 'name' | 'property', key: string, content: string): void {
+  let tag = document.querySelector(`meta[${attrName}="${key}"]`);
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.setAttribute(attrName, key);
+    document.head.appendChild(tag);
+  }
+  if (tag.getAttribute('content') !== content) {
+    tag.setAttribute('content', content);
+  }
+}
+
 export function applySeoMetadata(metadata: SeoMetadata): void {
   if (typeof document === 'undefined') return;
   if (document.title !== metadata.title) {
     document.title = metadata.title;
   }
-  let descTag = document.querySelector('meta[name="description"]');
-  if (!descTag) {
-    descTag = document.createElement('meta');
-    descTag.setAttribute('name', 'description');
-    document.head.appendChild(descTag);
-  }
-  if (descTag.getAttribute('content') !== metadata.description) {
-    descTag.setAttribute('content', metadata.description);
-  }
+  upsertMeta('name', 'description', metadata.description);
+  upsertMeta('property', 'og:title', metadata.title);
+  upsertMeta('property', 'og:description', metadata.description);
 }

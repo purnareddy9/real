@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import {
   FOOTER_COLUMNS,
-  INFO_PAGE_CONTENT,
   SiteFooter,
   isValidInfoPageId,
   type InfoPageId,
 } from '@/features/footer';
+import { INFO_PAGE_CONTENT } from '@/features/footer/footerData';
 import { InfoResourcePage } from '@/features/footer/InfoResourcePage';
 
 describe('Phase G: Site Footer & Informational Pages', () => {

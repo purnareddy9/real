@@ -1,13 +1,12 @@
 export {
   FOOTER_COLUMNS,
-  INFO_PAGE_CONTENT,
+  INFO_PAGE_SEO,
   VALID_INFO_PAGE_IDS,
   isValidInfoPageId,
   type FooterColumn,
   type FooterLinkItem,
   type FooterLinkTarget,
-  type InfoPageDocument,
   type InfoPageId,
-  type InfoPageSection,
-} from '@/features/footer/footerData';
+  type InfoPageSeoSummary,
+} from '@/features/footer/footerMeta';
 export { SiteFooter } from '@/features/footer/SiteFooter';
