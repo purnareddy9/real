@@ -22,11 +22,17 @@ import {
 } from '@/utils/theme';
 import { decodeSharedQuote, type SharedQuotePayload } from '@/services/quoteShareService';
 import {
+  resolveInfoPageFromLocation,
   resolveTabFromLocation,
   syncUrlWithTab,
   type CompareSubView,
   type SimpleTab,
 } from '@/app/navigation';
+import {
+  isValidInfoPageId,
+  type FooterLinkTarget,
+  type InfoPageId,
+} from '@/features/footer';
 import { applySeoMetadata, resolveSeoMetadata } from '@/app/config/seo';
 import { analytics } from '@/app/services/analytics';
 
@@ -51,6 +57,10 @@ export function useAppState() {
   );
 
   const [activeTab, setActiveTab] = React.useState<SimpleTab>(() => resolveTabFromLocation());
+  const [activeInfoPage, setActiveInfoPage] = React.useState<InfoPageId | null>(() => {
+    const raw = resolveInfoPageFromLocation();
+    return isValidInfoPageId(raw) ? raw : null;
+  });
   const [subView, setSubView] = React.useState<CompareSubView>('table');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [editingPropertyId, setEditingPropertyId] = React.useState<string | null>(null);
@@ -98,6 +108,8 @@ export function useAppState() {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
       setActiveTab(resolveTabFromLocation());
+      const rawInfo = resolveInfoPageFromLocation();
+      setActiveInfoPage(isValidInfoPageId(rawInfo) ? rawInfo : null);
       const token = new URLSearchParams(window.location.search).get('quote');
       setActiveCustomerQuote(token ? decodeSharedQuote(token) : null);
     };
@@ -122,21 +134,24 @@ export function useAppState() {
   }, [activePropertyIds]);
 
   React.useEffect(() => {
-    syncUrlWithTab(activeTab);
+    syncUrlWithTab(activeTab, activeInfoPage);
     const seoMeta = resolveSeoMetadata({
       activeTab,
       subView,
       hasCustomerQuote: Boolean(activeCustomerQuote),
       quoteCustomerName: activeCustomerQuote?.customerName,
+      infoPage: activeInfoPage,
     });
     applySeoMetadata(seoMeta);
     const routePath = activeCustomerQuote
       ? '/quote'
+      : activeInfoPage
+      ? `/info/${activeInfoPage}`
       : activeTab === 'home' && subView !== 'table'
       ? `/home/${subView}`
       : `/${activeTab}`;
     analytics.trackPageView(routePath, seoMeta.title);
-  }, [activeTab, subView, activeCustomerQuote]);
+  }, [activeTab, subView, activeCustomerQuote, activeInfoPage]);
 
   const activeOffers = React.useMemo(
     () => properties.filter((p) => activePropertyIds.includes(p.id)).slice(0, 10),
@@ -181,19 +196,50 @@ export function useAppState() {
   }, []);
 
   const handleSelectTab = React.useCallback((tab: SimpleTab) => {
+    setActiveInfoPage(null);
     setActiveTab(tab);
     if (tab === 'home') {
       setSubView('table');
     }
   }, []);
 
+  const handleNavigateFooterTarget = React.useCallback((target: FooterLinkTarget) => {
+    if (target.kind === 'info') {
+      setActiveInfoPage(target.pageId);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    setActiveInfoPage(null);
+    setActiveTab(target.tab);
+    if (target.tab === 'home') {
+      setSubView('table');
+    }
+
+    if (typeof window !== 'undefined') {
+      if (target.scrollToId) {
+        window.setTimeout(() => {
+          document
+            .getElementById(target.scrollToId!)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  }, []);
+
   const handleStartAddProperty = React.useCallback(() => {
+    setActiveInfoPage(null);
     setEditingPropertyId(null);
     setActiveTab('home');
     setSubView('form');
   }, []);
 
   const handleStartEditProperty = React.useCallback((id: string) => {
+    setActiveInfoPage(null);
     setEditingPropertyId(id);
     setActiveTab('home');
     setSubView('form');
@@ -294,6 +340,7 @@ export function useAppState() {
   }, []);
 
   const handleInspectBreakdown = React.useCallback((id: string) => {
+    setActiveInfoPage(null);
     setCalculatorOfferId(id);
     setActiveTab('home');
     setSubView('breakdown');
@@ -477,6 +524,8 @@ export function useAppState() {
     setSettings,
     activePropertyIds,
     activeTab,
+    activeInfoPage,
+    setActiveInfoPage,
     subView,
     setSubView,
     searchQuery,
@@ -499,6 +548,7 @@ export function useAppState() {
     handleChangeThemePreference,
     handleCurrencyChange,
     handleSelectTab,
+    handleNavigateFooterTarget,
     handleStartAddProperty,
     handleStartEditProperty,
     handleSaveProperty,

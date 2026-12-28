@@ -5,7 +5,14 @@ import { useAppState } from '@/app/state/useAppState';
 import { AppShell } from '@/components/layout/AppShell';
 import { HomeView } from '@/features/home';
 import { ComparisonView } from '@/features/comparison';
+import { SiteFooter } from '@/features/footer';
 import { Button, ConfirmDialog, ErrorBoundary, LoadingFallback } from '@/shared/ui';
+
+const LazyInfoResourcePage = React.lazy(() =>
+  import('@/features/footer/InfoResourcePage').then((m) => ({
+    default: m.InfoResourcePage,
+  }))
+);
 
 const LazyPropertyOfferForm = React.lazy(() =>
   import('@/features/property-offers/PropertyOfferForm').then((m) => ({
@@ -69,6 +76,8 @@ function AppContent() {
     setSettings,
     activePropertyIds,
     activeTab,
+    activeInfoPage,
+    setActiveInfoPage,
     subView,
     setSubView,
     searchQuery,
@@ -89,6 +98,7 @@ function AppContent() {
     handleChangeThemePreference,
     handleCurrencyChange,
     handleSelectTab,
+    handleNavigateFooterTarget,
     handleStartAddProperty,
     handleStartEditProperty,
     handleSaveProperty,
@@ -138,8 +148,25 @@ function AppContent() {
         propertiesCount={properties.length}
         hasSampleData={hasSampleData}
         onClearSampleData={() => setConfirmState({ kind: 'delete-sample' })}
+        footer={<SiteFooter onNavigateTarget={handleNavigateFooterTarget} />}
       >
-        {activeTab === 'home' && subView === 'table' && (
+        {activeInfoPage ? (
+          <FeatureBoundary
+            featureName="PropValue Information & Guides"
+            loadingLabel="Loading page..."
+          >
+            <LazyInfoResourcePage
+              pageId={activeInfoPage}
+              onSelectPage={setActiveInfoPage}
+              onNavigateTab={(tab, scrollToId) =>
+                handleNavigateFooterTarget({ kind: 'tab', tab, scrollToId })
+              }
+              onBack={() => setActiveInfoPage(null)}
+            />
+          </FeatureBoundary>
+        ) : (
+          <>
+            {activeTab === 'home' && subView === 'table' && (
           <HomeView
             analysis={comparisonAnalysis}
             currency={settings.currency}
@@ -269,6 +296,8 @@ function AppContent() {
               onClearAllData={() => setConfirmState({ kind: 'clear-all' })}
             />
           </FeatureBoundary>
+        )}
+          </>
         )}
       </AppShell>
 

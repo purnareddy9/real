@@ -1,4 +1,5 @@
 import type { CompareSubView, SimpleTab } from '@/app/navigation';
+import { INFO_PAGE_CONTENT, type InfoPageId } from '@/features/footer/footerData';
 
 export interface SeoMetadata {
   title: string;
@@ -35,6 +36,7 @@ export function resolveSeoMetadata(params: {
   subView: CompareSubView;
   hasCustomerQuote: boolean;
   quoteCustomerName?: string;
+  infoPage?: InfoPageId | null;
 }): SeoMetadata {
   if (params.hasCustomerQuote) {
     const suffix = params.quoteCustomerName?.trim()
@@ -43,6 +45,14 @@ export function resolveSeoMetadata(params: {
     return {
       title: `Property Cost Quotation${suffix} — PropValue`,
       description: 'Interactive itemized property cost quotation and upfront cash breakdown.',
+    };
+  }
+
+  if (params.infoPage && INFO_PAGE_CONTENT[params.infoPage]) {
+    const doc = INFO_PAGE_CONTENT[params.infoPage];
+    return {
+      title: `${doc.title} — PropValue`,
+      description: doc.subtitle,
     };
   }
 

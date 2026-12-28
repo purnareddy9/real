@@ -31,6 +31,7 @@ interface AppShellProps {
   propertiesCount: number;
   hasSampleData: boolean;
   onClearSampleData: () => void;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -47,6 +48,7 @@ export function AppShell({
   propertiesCount,
   hasSampleData,
   onClearSampleData,
+  footer,
   children,
 }: AppShellProps) {
   const effectiveScheme = getEffectiveScheme(themePreference);
@@ -191,7 +193,7 @@ export function AppShell({
   };
 
   return (
-    <div className="relative min-h-screen text-[var(--text-primary)]">
+    <div className="relative min-h-screen flex flex-col text-[var(--text-primary)]">
       {/* Static High-Rise Buildings Skyline Backdrop */}
       <HighRiseBackdrop />
 
@@ -504,7 +506,7 @@ export function AppShell({
       )}
 
       {/* Main Full-Width Content Container with Clean Top Clearance Below Floating Navbar */}
-      <main className="relative z-10 mx-auto w-full max-w-[1380px] px-4 pt-20 pb-8 sm:px-7 sm:pt-24">
+      <main className="relative z-10 flex-1 mx-auto w-full max-w-[1380px] px-4 pt-20 pb-8 sm:px-7 sm:pt-24">
         {hasSampleData && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/60 bg-amber-50/75 dark:bg-amber-950/55 backdrop-blur-md px-4 py-2.5 text-xs">
             <span className="text-[var(--text-primary)]">
@@ -518,6 +520,8 @@ export function AppShell({
         )}
         {children}
       </main>
+
+      {footer}
     </div>
   );
 }

@@ -43,7 +43,7 @@ export function LoanTaxPlannerSection({
   const [showAdvancedTaxRules, setShowAdvancedTaxRules] = React.useState(false);
 
   return (
-    <Card>
+    <Card id="loan-tax-planner" className="scroll-mt-24">
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>

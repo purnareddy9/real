@@ -89,15 +89,34 @@ export function resolveTabFromLocation(search?: string, hash?: string): SimpleTa
   return 'home';
 }
 
-export function syncUrlWithTab(tab: SimpleTab): void {
+export function resolveInfoPageFromLocation(search?: string): string | null {
+  if (typeof window === 'undefined' && search === undefined) {
+    return null;
+  }
+  const s = search ?? (typeof window !== 'undefined' ? window.location.search : '');
+  try {
+    const val = new URLSearchParams(s).get('info');
+    return val ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function syncUrlWithTab(tab: SimpleTab, infoPage?: string | null): void {
   if (typeof window === 'undefined' || !window.history?.replaceState) return;
   try {
     const url = new URL(window.location.href);
+    if (infoPage) {
+      url.searchParams.set('info', infoPage);
+      url.searchParams.delete('tab');
+      window.history.replaceState({}, '', url.toString());
+      return;
+    }
+
+    url.searchParams.delete('info');
     if (tab === 'home') {
-      if (!url.searchParams.has('tab')) return;
       url.searchParams.delete('tab');
     } else {
-      if (url.searchParams.get('tab') === tab) return;
       url.searchParams.set('tab', tab);
     }
     window.history.replaceState({}, '', url.toString());

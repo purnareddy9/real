@@ -11,6 +11,7 @@ export {
   FEATURE_NAV_REGISTRY,
   getNavigationTabs,
   isValidTab,
+  resolveInfoPageFromLocation,
   resolveTabFromLocation,
   syncUrlWithTab,
   type SimpleTab,
