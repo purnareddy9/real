@@ -508,6 +508,7 @@ export default function App() {
             onSaveComparisonGroup={handleSaveActiveComparisonGroup}
             onImportResult={handleImportResult}
             onPreviewCustomerQuote={setActiveCustomerQuote}
+            onOpenAccounts={() => handleSelectTab('accounts')}
           />
         )}
 

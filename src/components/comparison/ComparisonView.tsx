@@ -25,7 +25,6 @@ import {
   Trash2,
   Trophy,
   Upload,
-  Wallet,
 } from 'lucide-react';
 import {
   Bar,
@@ -59,7 +58,6 @@ import { HeadToHeadCard } from '@/components/comparison/HeadToHeadCard';
 import { ImportCsvModal } from '@/components/comparison/ImportCsvModal';
 import { NegotiationAndLoanPanel } from '@/components/comparison/NegotiationAndLoanPanel';
 import { WorkOrderComparisonPanel } from '@/components/comparison/WorkOrderComparisonPanel';
-import { AccountsBalanceView } from '@/components/comparison/AccountsBalanceView';
 import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
 import { ClientQuoteShareModal } from '@/components/property/ClientQuoteShareModal';
 import type { SharedQuotePayload } from '@/services/quoteShareService';
@@ -91,6 +89,7 @@ interface ComparisonViewProps {
   onSaveComparisonGroup: (name: string) => void;
   onImportResult: (result: CsvImportResult, replaceExisting: boolean) => void;
   onPreviewCustomerQuote?: (payload: SharedQuotePayload) => void;
+  onOpenAccounts?: () => void;
 }
 
 type SortKey =
@@ -129,6 +128,7 @@ export function ComparisonView({
   onSaveComparisonGroup,
   onImportResult,
   onPreviewCustomerQuote,
+  onOpenAccounts,
 }: ComparisonViewProps) {
   const [sortKey, setSortKey] = React.useState<SortKey>('total');
   const [sortDir, setSortDir] = React.useState<'ascending' | 'descending'>('ascending');
@@ -140,7 +140,7 @@ export function ComparisonView({
   const [sharingOfferId, setSharingOfferId] = React.useState<string | null>(null);
   const [studioOfferId, setStudioOfferId] = React.useState<string>('');
   const [deepDiveTab, setDeepDiveTab] = React.useState<
-    'head_to_head' | 'matrix' | 'negotiation' | 'work_order' | 'accounts'
+    'head_to_head' | 'matrix' | 'negotiation' | 'work_order'
   >('head_to_head');
   const [copiedCsv, setCopiedCsv] = React.useState(false);
 
@@ -1161,20 +1161,6 @@ export function ComparisonView({
           <Scale className="h-4 w-4" aria-hidden="true" />
           Work Order vs Full Reg (51/49)
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={deepDiveTab === 'accounts'}
-          onClick={() => setDeepDiveTab('accounts')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-            deepDiveTab === 'accounts'
-              ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Wallet className="h-4 w-4" aria-hidden="true" />
-          Account Balances &amp; Token
-        </button>
       </div>
 
       {/* Main Comparison Table (Tab 2) */}
@@ -1518,6 +1504,7 @@ export function ComparisonView({
           items={analysis.items}
           currency={currency}
           numberingSystem={numberingSystem}
+          onOpenAccounts={onOpenAccounts}
         />
       </div>
 
@@ -1526,14 +1513,7 @@ export function ComparisonView({
           items={analysis.items}
           currency={currency}
           numberingSystem={numberingSystem}
-        />
-      </div>
-
-      <div className={deepDiveTab === 'accounts' ? 'block' : 'hidden'}>
-        <AccountsBalanceView
-          analysis={analysis}
-          currency={currency}
-          numberingSystem={numberingSystem}
+          onOpenAccounts={onOpenAccounts}
         />
       </div>
 

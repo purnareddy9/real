@@ -11,7 +11,6 @@ import { resolveExpenseCostSheetSection } from '@/services/costSheetBuilder';
 import { computeOfferLoanEligibleBreakdown } from '@/engine/loanCalculator';
 import {
   CashReadinessBadge,
-  FundingAccountsSection,
   useFundingAccountsState,
 } from '@/components/comparison/FundingAccountsSection';
 import { formatCurrency, roundCurrency } from '@/utils/formatters';
@@ -39,7 +38,6 @@ export function CostBreakdownPanel({
     'a_gst_corpus_maint' | 'basic_a_gst' | 'basic_a' | 'a_gst_c' | 'grand_total'
   >('a_gst_corpus_maint');
   const [panelTab, setPanelTab] = React.useState<'summary' | 'audit' | 'loan'>('summary');
-  const [showAccountsEditor, setShowAccountsEditor] = React.useState(false);
   const { summary: accountsSummary } = useFundingAccountsState();
 
   const safeDpPct = Math.min(100, Math.max(0, downPaymentPct));
@@ -519,32 +517,6 @@ export function CostBreakdownPanel({
                 </>
               )}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowAccountsEditor((v) => !v)}
-                aria-expanded={showAccountsEditor}
-                className="text-[11px] font-semibold text-[#5564e8] hover:underline cursor-pointer"
-              >
-                {showAccountsEditor
-                  ? 'Hide My Account Balances'
-                  : accountsSummary.grossBalance > 0
-                  ? `Edit My Account Balances (${fmt(accountsSummary.usableCash)} ready)`
-                  : '+ Add My Account Balances to Check Cash Gap'}
-              </button>
-            </div>
-            {showAccountsEditor && (
-              <FundingAccountsSection
-                currency={currency}
-                numberingSystem={numberingSystem}
-                targets={[
-                  {
-                    label: 'Total Cash You Need',
-                    requiredCash: totalCashRequired,
-                  },
-                ]}
-              />
-            )}
             {currency === 'INR' && bankLoanAmount > 7500000 && safeDpPct < 25 && (
               <p className="text-[11px] text-[var(--status-warning)]">
                 Note: For loans above ₹75 lakh, banks commonly cap LTV at 75% (25% down payment).

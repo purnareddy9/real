@@ -24,7 +24,6 @@ import {
 import { formatCurrency, formatPercent, roundCurrency } from '@/utils/formatters';
 import {
   CashReadinessBadge,
-  FundingAccountsSection,
   useFundingAccountsState,
 } from '@/components/comparison/FundingAccountsSection';
 import {
@@ -43,12 +42,14 @@ interface WorkOrderComparisonPanelProps {
   items: ComparisonItem[];
   currency: CurrencyCode;
   numberingSystem: NumberingSystem;
+  onOpenAccounts?: () => void;
 }
 
 export function WorkOrderComparisonPanel({
   items,
   currency,
   numberingSystem,
+  onOpenAccounts,
 }: WorkOrderComparisonPanelProps) {
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
   const { summary: accountsSummary } = useFundingAccountsState();
@@ -824,21 +825,26 @@ export function WorkOrderComparisonPanel({
             </p>
           </div>
 
-          {/* Step 4: My Account Balances & Upfront Cash Readiness */}
-          <FundingAccountsSection
-            currency={currency}
-            numberingSystem={numberingSystem}
-            targets={[
-              {
-                label: `Option A · ${result.fullRegDownPaymentPercent}% Down (${fmt(result.fullRegBuilderDownPayment)}) + Reg (${fmt(result.fullRegUnfinancedTaxesAndExtras)})`,
-                requiredCash: result.fullRegUpfrontCash,
-              },
-              {
-                label: `Option B · ${result.splitDownPaymentPercent}% Down (${fmt(result.splitLoanBaseDownPayment)}) + Reg/Extras (${fmt(result.splitUnfinancedTaxesAndExtras)})`,
-                requiredCash: result.splitUpfrontCash,
-              },
-            ]}
-          />
+          {onOpenAccounts && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/60 px-3.5 py-2.5 text-xs">
+              <span className="text-[var(--text-secondary)]">
+                Cash readiness &amp; already-paid token amounts are synced from{' '}
+                <strong className="text-[var(--text-primary)]">My Account Balance</strong> (
+                {fmt(accountsSummary.usableCash)} usable ready
+                {accountsSummary.totalAlreadyPaid > 0
+                  ? ` · ${fmt(accountsSummary.totalAlreadyPaid)} paid`
+                  : ''}
+                ).
+              </span>
+              <button
+                type="button"
+                onClick={onOpenAccounts}
+                className="font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+              >
+                Edit in My Account Balance →
+              </button>
+            </div>
+          )}
 
           {/* Buyer-Side Tax & Legal Implications Checklist */}
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/65 p-4 space-y-2.5 text-xs">

@@ -22,7 +22,6 @@ import {
 import { formatCurrency, formatPercent, roundCurrency } from '@/utils/formatters';
 import {
   CashReadinessBadge,
-  FundingAccountsSection,
   useFundingAccountsState,
 } from '@/components/comparison/FundingAccountsSection';
 import {
@@ -41,12 +40,14 @@ interface NegotiationAndLoanPanelProps {
   items: ComparisonItem[];
   currency: CurrencyCode;
   numberingSystem: NumberingSystem;
+  onOpenAccounts?: () => void;
 }
 
 export function NegotiationAndLoanPanel({
   items,
   currency,
   numberingSystem,
+  onOpenAccounts,
 }: NegotiationAndLoanPanelProps) {
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
 
@@ -1139,7 +1140,7 @@ export function NegotiationAndLoanPanel({
                 />
                 {accountsSummary.grossBalance > 0 && (
                   <span className="block text-[10px] text-[#5564e8]">
-                    Synced from My Accounts below ({fmt(accountsSummary.grossBalance)})
+                    Synced from My Account Balance ({fmt(accountsSummary.grossBalance)})
                   </span>
                 )}
               </div>
@@ -1284,16 +1285,24 @@ export function NegotiationAndLoanPanel({
               </div>
             )}
 
-            <FundingAccountsSection
-              currency={currency}
-              numberingSystem={numberingSystem}
-              targets={[
-                {
-                  label: 'Loan Planner Total Upfront Cash Needed',
-                  requiredCash: loanResult.totalCashRequiredUpfront,
-                },
-              ]}
-            />
+            {onOpenAccounts && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/60 px-3 py-2 text-xs">
+                <span className="text-[var(--text-secondary)]">
+                  Balances &amp; paid token ({fmt(accountsSummary.usableCash)} ready
+                  {accountsSummary.totalAlreadyPaid > 0
+                    ? ` · ${fmt(accountsSummary.totalAlreadyPaid)} paid`
+                    : ''}
+                  ) sync live from <strong className="text-[var(--text-primary)]">My Account Balance</strong>.
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenAccounts}
+                  className="font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                >
+                  Manage Account Balances →
+                </button>
+              </div>
+            )}
           </CardContent>
         )}
       </Card>
