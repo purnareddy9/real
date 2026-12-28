@@ -34,6 +34,7 @@ import {
 import type { CsvImportResult } from '@/features/comparison/services/csvParser';
 import { formatCurrency } from '@/utils/formatters';
 import type { SharedQuotePayload } from '@/services/quoteShareService';
+import { AdSlot } from '@/features/ads';
 import {
   Button,
   Card,
@@ -670,6 +671,8 @@ export function ComparisonView({
           </CardContent>
         </Card>
       )}
+
+      <AdSlot slotId="comparison_inline" />
 
       {showImportModal && (
         <React.Suspense fallback={null}>

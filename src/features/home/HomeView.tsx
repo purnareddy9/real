@@ -10,6 +10,7 @@ import { useFundingAccountsState } from '@/components/comparison/FundingAccounts
 import type { SimpleTab } from '@/components/layout/AppShell';
 import { useCurrencyFormatter } from '@/shared/hooks/useCurrencyFormatter';
 import { Button } from '@/shared/ui';
+import { AdSlot } from '@/features/ads';
 import { HeroBanner } from '@/features/home/components/HeroBanner';
 import { QuickEstimatorCard } from '@/features/home/components/QuickEstimatorCard';
 import {
@@ -71,6 +72,8 @@ export function HomeView({
         onScrollToCompare={scrollToCompare}
       />
 
+      <AdSlot slotId="home_below_estimator" />
+
       {/* Live Snapshot of Compared Offers */}
       {(bestPerSftOffer || bestTotalOffer) && (
         <section aria-label="Live Offer Snapshot" className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -129,6 +132,8 @@ export function HomeView({
       )}
 
       <BenchmarkGapSection formatter={formatter} />
+
+      <AdSlot slotId="home_banner" />
 
       <WhyPropValueGrid
         onScrollToCompare={scrollToCompare}

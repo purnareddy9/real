@@ -27,6 +27,7 @@ import { LoanTaxPlannerSection } from '@/features/loan-calculator/LoanTaxPlanner
 import { LoanStrategiesCard } from '@/features/loan-calculator/LoanStrategiesCard';
 import { AmortizationTables } from '@/features/loan-calculator/AmortizationTables';
 import { LoanScenariosCompare } from '@/features/loan-calculator/LoanScenariosCompare';
+import { AdSlot } from '@/features/ads';
 
 const LazyLoanChartsPanel = React.lazy(() =>
   import('@/features/loan-calculator/LoanChartsPanel').then((m) => ({
@@ -266,6 +267,8 @@ export function LoanCalculatorView({
             fmt={fmt}
           />
 
+          <AdSlot slotId="loan_below_summary" />
+
           <PrepaymentManager
             activeScenario={activeScenario}
             currency={currency}
@@ -306,6 +309,8 @@ export function LoanCalculatorView({
             valuationSummary={valuationSummary}
             fmt={fmt}
           />
+
+          <AdSlot slotId="loan_results_footer" />
         </>
       )}
     </div>

@@ -19,6 +19,7 @@ import {
   Select,
 } from '@/shared/ui';
 import { CostBreakdownPanel } from '@/features/property-offers/CostBreakdownPanel';
+import { AdSlot } from '@/features/ads';
 
 const LazyCostSheetPrintModal = React.lazy(() =>
   import('@/features/property-offers/CostSheetPrintModal').then((m) => ({
@@ -169,6 +170,8 @@ export function StandaloneCalculatorView({
           />
         </CardContent>
       </Card>
+
+      <AdSlot slotId="calculator_results" />
 
       {showPrintSheet && (
         <React.Suspense fallback={null}>

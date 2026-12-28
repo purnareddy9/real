@@ -14,6 +14,7 @@ import {
 } from '@/features/account-balance/FundingAccountsSection';
 import { buildOfferCashReadinessRows } from '@/features/account-balance/accountReadinessAdapter';
 import { OfferCashCheckCard } from '@/features/account-balance/OfferCashCheckCard';
+import { AdSlot } from '@/features/ads';
 
 export interface AccountsBalanceViewProps {
   analysis: ComparisonAnalysis;
@@ -153,6 +154,8 @@ export function AccountsBalanceView({
           </div>
         )}
       </section>
+
+      <AdSlot slotId="accounts_footer" />
     </div>
   );
 }
