@@ -1,0 +1,12 @@
+export { LoanCalculatorView } from '@/features/loan-calculator/LoanCalculatorView';
+export type { LoanCalculatorViewProps } from '@/features/loan-calculator/LoanCalculatorView';
+export { LoanInputsPanel } from '@/features/loan-calculator/LoanInputsPanel';
+export { PropertyValuationCard } from '@/features/loan-calculator/PropertyValuationCard';
+export { LoanSummaryDashboard } from '@/features/loan-calculator/LoanSummaryDashboard';
+export { PrepaymentManager } from '@/features/loan-calculator/PrepaymentManager';
+export { LoanTaxPlannerSection } from '@/features/loan-calculator/LoanTaxPlannerSection';
+export { LoanStrategiesCard } from '@/features/loan-calculator/LoanStrategiesCard';
+export { AmortizationTables } from '@/features/loan-calculator/AmortizationTables';
+export { LoanScenariosCompare } from '@/features/loan-calculator/LoanScenariosCompare';
+export { computeScenarioComparisons } from '@/features/loan-calculator/utils/scenarioComparisons';
+export { formatDurationYearsMonths } from '@/features/loan-calculator/utils/loanFormatters';
