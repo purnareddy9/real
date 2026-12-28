@@ -258,6 +258,7 @@ export function createEmptyPropertyOffer(label = ''): PropertyOffer {
       udsUnit: 'sq_yds',
       landRatePerUnit: 0,
     },
+    loanLtvPercent: 80,
     createdAt: now,
     updatedAt: now,
   };
@@ -400,6 +401,7 @@ export function createSampleOffers(): PropertyOffer[] {
       udsUnit: 'sq_yds',
       landRatePerUnit: 75000,
     },
+    loanLtvPercent: 80,
     createdAt: now,
     updatedAt: now,
   };
@@ -411,6 +413,7 @@ export function createSampleOffers(): PropertyOffer[] {
     isSample: true,
     pricingMode: 'all_inclusive',
     taxMode: 'detailed',
+    loanLtvPercent: 75,
     basicInfo: {
       builderOrSellerName: 'Sample Investor Beta',
       projectName: 'Sample Residency',
@@ -549,6 +552,7 @@ export function createSampleOffers(): PropertyOffer[] {
     isSample: true,
     pricingMode: 'itemized',
     taxMode: 'detailed',
+    loanLtvPercent: 80,
     basicInfo: {
       builderOrSellerName: 'Sample Developer Gamma',
       projectName: 'Sample Crestview',

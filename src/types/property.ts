@@ -206,6 +206,7 @@ export interface PropertyOffer {
   customTaxes: CustomTaxItem[];
   additionalExpenses: AdditionalExpense[];
   uds?: UdsConfig;
+  loanLtvPercent?: number;
   createdAt: string;
   updatedAt: string;
 }

@@ -351,6 +351,7 @@ export function HomeView({
       ...baseOffer,
       pricingMode: 'itemized',
       taxMode: 'detailed',
+      loanLtvPercent: Math.min(100, Math.max(0, inputs.ltvPercent)),
       basicInfo: {
         ...baseOffer.basicInfo,
         builderOrSellerName: 'Quick Estimate',

@@ -529,6 +529,15 @@ export default function App() {
             analysis={comparisonAnalysis}
             currency={settings.currency}
             numberingSystem={settings.numberingSystem}
+            onUpdateOfferLtv={(offerId, ltvPercent) =>
+              setProperties((prev) =>
+                prev.map((p) =>
+                  p.id === offerId
+                    ? { ...p, loanLtvPercent: ltvPercent, updatedAt: new Date().toISOString() }
+                    : p
+                )
+              )
+            }
             onOpenComparison={() => {
               handleSelectTab('home');
               window.setTimeout(() => {

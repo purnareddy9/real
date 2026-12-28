@@ -841,6 +841,66 @@ export function PropertyOfferForm({
                 </Select>
               </div>
 
+              {/* Property-Specific Bank Loan Eligibility (LTV %) */}
+              <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Label htmlFor="offer-loan-ltv" className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+                      Bank Loan Eligibility (LTV %)
+                    </Label>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Set property-specific loan eligibility (e.g. 80% regular builder, 70%–75% resale / work-order) for your Upfront Cash Check.
+                    </p>
+                  </div>
+                  <Badge variant="primary">
+                    {roundCurrency(100 - Math.min(100, Math.max(0, Number(watchedValues?.loanLtvPercent ?? 80))))}% Down Payment
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Controller
+                    control={control}
+                    name="loanLtvPercent"
+                    render={({ field }) => {
+                      const activeLtv = Math.min(100, Math.max(0, Number(field.value ?? 80)));
+                      return (
+                        <>
+                          <NumericTextInput
+                            id="offer-loan-ltv"
+                            integer
+                            max={100}
+                            className="w-24 bg-[var(--surface-card)] font-mono-num"
+                            value={activeLtv}
+                            onValueChange={(v) =>
+                              setValue('loanLtvPercent', Math.min(100, Math.max(0, v)), {
+                                shouldDirty: true,
+                              })
+                            }
+                          />
+                          <div className="flex flex-wrap gap-1.5">
+                            {[70, 75, 80, 85].map((pct) => (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() =>
+                                  setValue('loanLtvPercent', pct, { shouldDirty: true })
+                                }
+                                className={`rounded-full px-2.5 py-1 text-xs font-semibold border cursor-pointer transition-colors ${
+                                  activeLtv === pct
+                                    ? 'border-[#1f242b] bg-[#1f242b] text-white'
+                                    : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {pct}% LTV
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      );
+                    }}
+                  />
+                </div>
+              </div>
+
               {/* UDS & Land Value */}
               <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

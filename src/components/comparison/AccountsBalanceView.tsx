@@ -22,6 +22,7 @@ interface AccountsBalanceViewProps {
   analysis: ComparisonAnalysis;
   currency: CurrencyCode;
   numberingSystem: NumberingSystem;
+  onUpdateOfferLtv?: (offerId: string, ltvPercent: number) => void;
   onOpenComparison?: () => void;
 }
 
@@ -29,17 +30,42 @@ export function AccountsBalanceView({
   analysis,
   currency,
   numberingSystem,
+  onUpdateOfferLtv,
   onOpenComparison,
 }: AccountsBalanceViewProps) {
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
   const { summary: accountsSummary } = useFundingAccountsState();
-  const [ltvPercent, setLtvPercent] = React.useState<number>(80);
+  const [localLtvOverrides, setLocalLtvOverrides] = React.useState<Record<string, number>>({});
+
+  const resolveOfferLtv = React.useCallback(
+    (offerId: string, savedLtv: number | undefined, isResale: boolean) => {
+      if (offerId in localLtvOverrides) {
+        return Math.min(100, Math.max(0, localLtvOverrides[offerId]));
+      }
+      if (typeof savedLtv === 'number' && Number.isFinite(savedLtv)) {
+        return Math.min(100, Math.max(0, savedLtv));
+      }
+      return isResale ? 75 : 80;
+    },
+    [localLtvOverrides]
+  );
+
+  const handlePropertyLtvChange = (offerId: string, rawPct: number) => {
+    const safePct = Math.min(100, Math.max(0, roundCurrency(rawPct)));
+    setLocalLtvOverrides((prev) => ({ ...prev, [offerId]: safePct }));
+    onUpdateOfferLtv?.(offerId, safePct);
+  };
 
   const offerCashRows = React.useMemo(() => {
-    const safeLtv = Math.min(100, Math.max(0, ltvPercent));
     return analysis.items.map((item) => {
+      const ltvPercent = resolveOfferLtv(
+        item.offer.id,
+        item.offer.loanLtvPercent,
+        item.offer.basicInfo.saleType === 'Resale'
+      );
+      const downPct = roundCurrency(100 - ltvPercent);
       const elig = computeOfferLoanEligibleBreakdown(item.offer, item.breakdown);
-      const bankLoan = roundCurrency(elig.eligibleLoanBase * (safeLtv / 100));
+      const bankLoan = roundCurrency(elig.eligibleLoanBase * (ltvPercent / 100));
       const builderDown = roundCurrency(elig.eligibleLoanBase - bankLoan);
       const totalUpfrontCash = roundCurrency(builderDown + elig.nonFinancedExtras);
       const readiness = computeCashReadiness(
@@ -50,6 +76,8 @@ export function AccountsBalanceView({
       return {
         id: item.offer.id,
         name: getOfferDisplayName(item.offer),
+        ltvPercent,
+        downPct,
         totalCost: item.breakdown.totalEstimatedPurchaseCost,
         loanBase: elig.eligibleLoanBase,
         bankLoan,
@@ -59,9 +87,13 @@ export function AccountsBalanceView({
         readiness,
       };
     });
-  }, [analysis.items, ltvPercent, accountsSummary.usableCash, accountsSummary.totalAlreadyPaid]);
+  }, [
+    analysis.items,
+    resolveOfferLtv,
+    accountsSummary.usableCash,
+    accountsSummary.totalAlreadyPaid,
+  ]);
 
-  const downPct = roundCurrency(100 - Math.min(100, Math.max(0, ltvPercent)));
   const isSingleOffer = offerCashRows.length === 1;
   const gridClass =
     offerCashRows.length <= 1
@@ -130,7 +162,7 @@ export function AccountsBalanceView({
         title="My Bank Accounts, Investments & Token"
       />
 
-      {/* Offer-by-Offer Upfront Cash Readiness Check */}
+      {/* Offer-by-Offer Upfront Cash Readiness Check (Per-Property Loan Eligibility) */}
       <section className="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -144,51 +176,20 @@ export function AccountsBalanceView({
               </span>
             </h3>
             <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Checks {downPct}% Builder Down + non-loanable Registration &amp; Fees minus your Paid Token against {fmt(accountsSummary.usableCash)} usable cash.
+              Each property uses its own bank loan eligibility (LTV %) &amp; down payment, checked against your {fmt(accountsSummary.usableCash)} usable cash.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1.5 text-xs shadow-2xs">
-              <Label htmlFor="acct-ltv-pct" className="text-[11px] font-semibold text-[var(--text-secondary)] whitespace-nowrap">
-                Loan LTV %
-              </Label>
-              <NumericTextInput
-                id="acct-ltv-pct"
-                max={100}
-                className="w-12 min-h-7 h-7 py-0 px-1.5 text-xs font-mono-num font-bold text-center rounded-lg bg-[var(--surface-elevated)]"
-                value={ltvPercent}
-                onValueChange={setLtvPercent}
-              />
-              <div className="flex gap-1">
-                {[75, 80, 85].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => setLtvPercent(pct)}
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors ${
-                      ltvPercent === pct
-                        ? 'bg-[#1f242b] text-white'
-                        : 'bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {pct}%
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {onOpenComparison && (
-              <button
-                type="button"
-                onClick={onOpenComparison}
-                className="btn-pill-animated inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] cursor-pointer whitespace-nowrap"
-              >
-                <Scale className="h-3.5 w-3.5 text-[#4f5ce3]" aria-hidden="true" />
-                Compare Offers
-              </button>
-            )}
-          </div>
+          {onOpenComparison && (
+            <button
+              type="button"
+              onClick={onOpenComparison}
+              className="btn-pill-animated inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] cursor-pointer whitespace-nowrap"
+            >
+              <Scale className="h-3.5 w-3.5 text-[#4f5ce3]" aria-hidden="true" />
+              Compare Offers
+            </button>
+          )}
         </div>
 
         {offerCashRows.length === 0 ? (
@@ -208,6 +209,7 @@ export function AccountsBalanceView({
               );
               const usablePct = Math.min(100 - paidPct, (usableApplied / safeReq) * 100);
               const gapPct = Math.max(0, 100 - paidPct - usablePct);
+              const ltvInputId = `acct-ltv-${row.id}`;
 
               return (
                 <div
@@ -218,7 +220,7 @@ export function AccountsBalanceView({
                       : 'space-y-4'
                   }`}
                 >
-                  {/* Column A (or top in grid): Title + Readiness Meter + Verdict */}
+                  {/* Column A (or top in grid): Title + Per-Property LTV + Coverage Meter + Verdict */}
                   <div className={isSingleOffer ? 'lg:col-span-6 space-y-4' : 'space-y-3'}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -243,6 +245,44 @@ export function AccountsBalanceView({
                           {row.readiness.canManage ? 'Manageable' : 'Extra Needed'}
                         </span>
                       )}
+                    </div>
+
+                    {/* Per-Property Loan Eligibility Selector */}
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]/75 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <Label
+                          htmlFor={ltvInputId}
+                          className="font-semibold text-[var(--text-secondary)]"
+                        >
+                          Property Loan Eligibility (LTV %)
+                        </Label>
+                        <span className="font-mono-num font-semibold text-[#4f5ce3]">
+                          {row.downPct}% Down
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <NumericTextInput
+                          id={ltvInputId}
+                          max={100}
+                          className="w-14 min-h-7 h-7 py-0 px-1.5 text-xs font-mono-num font-bold text-center rounded-lg bg-[var(--surface-elevated)]"
+                          value={row.ltvPercent}
+                          onValueChange={(val) => handlePropertyLtvChange(row.id, val)}
+                        />
+                        {[70, 75, 80, 85].map((pct) => (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() => handlePropertyLtvChange(row.id, pct)}
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors ${
+                              row.ltvPercent === pct
+                                ? 'bg-[#1f242b] text-white'
+                                : 'bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {pct}%
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     {/* Visual Upfront Cash Coverage Progress Bar */}
@@ -328,13 +368,13 @@ export function AccountsBalanceView({
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>Bank Loan ({ltvPercent}% LTV)</span>
+                      <span>Bank Loan ({row.ltvPercent}% LTV)</span>
                       <span className="font-mono-num font-semibold text-[#4f5ce3]">
                         {fmt(row.bankLoan)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>{downPct}% Builder Down Payment</span>
+                      <span>{row.downPct}% Builder Down Payment</span>
                       <span className="font-mono-num font-semibold text-[var(--text-primary)]">
                         {fmt(row.builderDown)}
                       </span>

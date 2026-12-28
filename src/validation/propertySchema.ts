@@ -165,6 +165,7 @@ export const propertyOfferSchema = z.object({
       landRatePerUnit: nonNegativeNumber,
     })
     .optional(),
+  loanLtvPercent: percentageNumber.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
