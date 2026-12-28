@@ -82,12 +82,15 @@ export function StandaloneCalculatorView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--brand-navy)]">
-            Cost Calculator &amp; Audit Trail
+          <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+            — Detailed Cost Sheet Breakdown
+          </span>
+          <h1 className="font-editorial text-2xl sm:text-3xl font-medium tracking-tight text-[var(--brand-navy)] mt-0.5">
+            Cost Calculator &amp; <em className="italic text-[var(--brand-primary)]">Audit Trail</em>
           </h1>
-          <p className="text-sm text-[var(--text-secondary)]">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
             Inspect every formula, included-in-quote flag, tax base, and manual override for an offer.
           </p>
         </div>

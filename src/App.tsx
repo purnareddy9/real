@@ -15,22 +15,20 @@ import {
 import { compareProperties, getOfferDisplayName } from '@/engine/comparisonEngine';
 import { dataRepository } from '@/services/storageService';
 import type { CsvImportResult } from '@/services/csvImportService';
-import { CURRENCY_CONFIG } from '@/utils/formatters';
+import { CURRENCY_CONFIG, useFxRates } from '@/utils/formatters';
 import {
   applyThemePreference,
   getStoredThemePreference,
   toggleThemeTwoState,
 } from '@/utils/theme';
 import { AppShell, type SimpleTab } from '@/components/layout/AppShell';
-import { DashboardView } from '@/components/dashboard/DashboardView';
 import { ComparisonView } from '@/components/comparison/ComparisonView';
 import { PropertyOfferForm } from '@/components/property/PropertyOfferForm';
 import { StandaloneCalculatorView } from '@/components/calculator/StandaloneCalculatorView';
-import { SavedComparisonsView } from '@/components/saved/SavedComparisonsView';
 import { SettingsView } from '@/components/settings/SettingsView';
 import { LoanCalculatorView } from '@/components/loan/LoanCalculatorView';
 import { AccountsBalanceView } from '@/components/comparison/AccountsBalanceView';
-import { TradeSplitView } from '@/components/tradesplit/TradeSplitView';
+import { HomeView } from '@/components/home/HomeView';
 import { CustomerQuoteView } from '@/components/property/CustomerQuoteView';
 import { decodeSharedQuote, type SharedQuotePayload } from '@/services/quoteShareService';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -47,6 +45,7 @@ type CompareSubView = 'table' | 'form' | 'breakdown';
 
 export default function App() {
   const initial = React.useMemo(() => dataRepository.loadInitialState(), []);
+  const fxRates = useFxRates();
 
   const [properties, setProperties] = React.useState<PropertyOffer[]>(initial.properties);
   const [comparisons, setComparisons] = React.useState<SavedComparisonGroup[]>(
@@ -57,7 +56,7 @@ export default function App() {
     initial.activePropertyIds
   );
 
-  const [activeTab, setActiveTab] = React.useState<SimpleTab>('compare');
+  const [activeTab, setActiveTab] = React.useState<SimpleTab>('home');
   const [subView, setSubView] = React.useState<CompareSubView>('table');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [editingPropertyId, setEditingPropertyId] = React.useState<string | null>(null);
@@ -127,7 +126,7 @@ export default function App() {
         numberingSystem: settings.numberingSystem,
         includeOptionalExpensesInTotal: settings.includeOptionalExpensesInTotal,
       }),
-    [activeOffers, settings]
+    [activeOffers, settings, fxRates]
   );
 
   const hasSampleData = React.useMemo(
@@ -160,20 +159,20 @@ export default function App() {
 
   const handleSelectTab = (tab: SimpleTab) => {
     setActiveTab(tab);
-    if (tab === 'compare') {
+    if (tab === 'home') {
       setSubView('table');
     }
   };
 
   const handleStartAddProperty = () => {
     setEditingPropertyId(null);
-    setActiveTab('compare');
+    setActiveTab('home');
     setSubView('form');
   };
 
   const handleStartEditProperty = (id: string) => {
     setEditingPropertyId(id);
-    setActiveTab('compare');
+    setActiveTab('home');
     setSubView('form');
   };
 
@@ -191,8 +190,11 @@ export default function App() {
     });
     setCalculatorOfferId(saved.id);
     setEditingPropertyId(null);
-    setActiveTab('compare');
+    setActiveTab('home');
     setSubView('table');
+    window.setTimeout(() => {
+      document.getElementById('home-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   };
 
   const handleSaveQuotedOffer = (quotedOffer: PropertyOffer, quoteKey: string) => {
@@ -257,7 +259,7 @@ export default function App() {
 
   const handleInspectBreakdown = (id: string) => {
     setCalculatorOfferId(id);
-    setActiveTab('compare');
+    setActiveTab('home');
     setSubView('breakdown');
   };
 
@@ -295,53 +297,6 @@ export default function App() {
     setCalculatorOfferId(imported[0].id);
   };
 
-  const handleCreateComparisonGroup = (
-    groupData: Omit<SavedComparisonGroup, 'id' | 'createdAt' | 'updatedAt'>
-  ) => {
-    const now = new Date().toISOString();
-    const newGroup: SavedComparisonGroup = {
-      ...groupData,
-      id: createId('cmp'),
-      createdAt: now,
-      updatedAt: now,
-    };
-    setComparisons((prev) => [newGroup, ...prev]);
-  };
-
-  const handleSaveActiveComparisonGroup = (name: string) => {
-    handleCreateComparisonGroup({
-      name,
-      description: `Saved comparison of ${activeOffers.length} property offer(s).`,
-      propertyIds: activeOffers.map((o) => o.id),
-    });
-    setActiveTab('saved');
-  };
-
-  const handleDuplicateComparisonGroup = (id: string) => {
-    const src = comparisons.find((c) => c.id === id);
-    if (!src) return;
-    const now = new Date().toISOString();
-    setComparisons((prev) => [
-      {
-        ...src,
-        id: createId('cmp'),
-        name: `${src.name} (Copy)`,
-        createdAt: now,
-        updatedAt: now,
-      },
-      ...prev,
-    ]);
-  };
-
-  const handleLoadComparisonGroup = (group: SavedComparisonGroup) => {
-    const validIds = group.propertyIds.filter((pid) =>
-      properties.some((p) => p.id === pid)
-    );
-    setActivePropertyIds(validIds.slice(0, 10));
-    setActiveTab('compare');
-    setSubView('table');
-  };
-
   const handleRestoreSampleData = () => {
     const sampleOffers = createSampleOffers();
     const sampleGroup = createSampleSavedComparison();
@@ -355,7 +310,7 @@ export default function App() {
     });
     setActivePropertyIds(sampleOffers.map((s) => s.id));
     setCalculatorOfferId(sampleOffers[0].id);
-    setActiveTab('compare');
+    setActiveTab('home');
     setSubView('table');
   };
 
@@ -479,40 +434,53 @@ export default function App() {
         themePreference={themePreference}
         onToggleTheme={handleToggleTheme}
         propertiesCount={properties.length}
-        savedCount={comparisons.length}
         hasSampleData={hasSampleData}
         onClearSampleData={() => setConfirmState({ kind: 'delete-sample' })}
       >
-        {activeTab === 'compare' && subView === 'table' && (
-          <ComparisonView
-            allOffers={properties}
-            activePropertyIds={activePropertyIds}
+        {activeTab === 'home' && subView === 'table' && (
+          <HomeView
             analysis={comparisonAnalysis}
-            searchQuery={searchQuery}
             currency={settings.currency}
             numberingSystem={settings.numberingSystem}
-            onTogglePropertyInComparison={handleTogglePropertyInComparison}
-            onAddProperty={handleStartAddProperty}
-            onEditProperty={handleStartEditProperty}
-            onDuplicateProperty={handleDuplicateProperty}
-            onDeleteProperty={(id) => {
-              const target = properties.find((p) => p.id === id);
-              if (!target) return;
-              setConfirmState({
-                kind: 'delete-property',
-                id,
-                name: getOfferDisplayName(target),
-              });
+            onNavigateTab={handleSelectTab}
+            onAddOfferFromEstimate={(offer) => {
+              setProperties((prev) => [offer, ...prev]);
+              setActivePropertyIds((prev) =>
+                prev.includes(offer.id) ? prev : [offer.id, ...prev].slice(0, 10)
+              );
             }}
-            onInspectBreakdown={handleInspectBreakdown}
-            onSaveComparisonGroup={handleSaveActiveComparisonGroup}
-            onImportResult={handleImportResult}
-            onPreviewCustomerQuote={setActiveCustomerQuote}
-            onOpenAccounts={() => handleSelectTab('accounts')}
+            onOpenNewOffer={handleStartAddProperty}
+            comparisonNode={
+              <ComparisonView
+                allOffers={properties}
+                activePropertyIds={activePropertyIds}
+                analysis={comparisonAnalysis}
+                searchQuery={searchQuery}
+                currency={settings.currency}
+                numberingSystem={settings.numberingSystem}
+                onTogglePropertyInComparison={handleTogglePropertyInComparison}
+                onAddProperty={handleStartAddProperty}
+                onEditProperty={handleStartEditProperty}
+                onDuplicateProperty={handleDuplicateProperty}
+                onDeleteProperty={(id) => {
+                  const target = properties.find((p) => p.id === id);
+                  if (!target) return;
+                  setConfirmState({
+                    kind: 'delete-property',
+                    id,
+                    name: getOfferDisplayName(target),
+                  });
+                }}
+                onInspectBreakdown={handleInspectBreakdown}
+                onImportResult={handleImportResult}
+                onPreviewCustomerQuote={setActiveCustomerQuote}
+                onOpenAccounts={() => handleSelectTab('accounts')}
+              />
+            }
           />
         )}
 
-        {activeTab === 'compare' && subView === 'form' && (
+        {activeTab === 'home' && subView === 'form' && (
           <PropertyOfferForm
             initialOffer={editingProperty}
             allOffers={properties}
@@ -528,11 +496,11 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'compare' && subView === 'breakdown' && (
+        {activeTab === 'home' && subView === 'breakdown' && (
           <div className="space-y-4">
             <Button variant="outline" size="sm" onClick={() => setSubView('table')}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Comparison
+              Back to Home &amp; Comparison
             </Button>
             <StandaloneCalculatorView
               offers={properties}
@@ -549,17 +517,6 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'charts' && (
-          <DashboardView
-            analysis={comparisonAnalysis}
-            currency={settings.currency}
-            numberingSystem={settings.numberingSystem}
-            onAddProperty={handleStartAddProperty}
-            onOpenComparison={() => handleSelectTab('compare')}
-            onEditProperty={handleStartEditProperty}
-          />
-        )}
-
         {activeTab === 'loan' && (
           <LoanCalculatorView
             currency={settings.currency}
@@ -572,41 +529,14 @@ export default function App() {
             analysis={comparisonAnalysis}
             currency={settings.currency}
             numberingSystem={settings.numberingSystem}
-            onOpenComparison={() => handleSelectTab('compare')}
-          />
-        )}
-
-        {activeTab === 'tradesplit' && (
-          <TradeSplitView
-            currency={settings.currency}
-            numberingSystem={settings.numberingSystem}
-          />
-        )}
-
-        {activeTab === 'saved' && (
-          <SavedComparisonsView
-            comparisons={comparisons}
-            allOffers={properties}
-            currency={settings.currency}
-            numberingSystem={settings.numberingSystem}
-            includeOptionalExpensesInTotal={settings.includeOptionalExpensesInTotal}
-            onCreateComparison={handleCreateComparisonGroup}
-            onUpdateComparison={(updated) =>
-              setComparisons((prev) =>
-                prev.map((c) => (c.id === updated.id ? updated : c))
-              )
-            }
-            onDuplicateComparison={handleDuplicateComparisonGroup}
-            onDeleteComparison={(id) => {
-              const target = comparisons.find((c) => c.id === id);
-              if (!target) return;
-              setConfirmState({
-                kind: 'delete-comparison',
-                id,
-                name: target.name,
-              });
+            onOpenComparison={() => {
+              handleSelectTab('home');
+              window.setTimeout(() => {
+                document
+                  .getElementById('home-compare')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 60);
             }}
-            onLoadComparison={handleLoadComparisonGroup}
           />
         )}
 

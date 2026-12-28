@@ -1,4 +1,4 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import { CheckCircle2, Plus, Trash2, Wallet } from 'lucide-react';
 import type { CurrencyCode, NumberingSystem } from '@/types/property';
 import {
@@ -70,7 +70,7 @@ export function CashReadinessBadge({
   return (
     <div className="mt-0.5 space-y-0.5 text-[10px] tabular-nums">
       {readiness.alreadyPaid > 0 && (
-        <span className="block text-[#5564e8] font-medium">
+        <span className="block text-[#4f5ce3] font-medium">
           Paid {fmt(readiness.alreadyPaid)} · To pay: {fmt(readiness.remainingCashToPay)}
         </span>
       )}
@@ -188,10 +188,10 @@ export function FundingAccountsSection({
   };
 
   return (
-    <div className="rounded-2xl border border-[#5564e8]/25 bg-[var(--surface-card)] p-4 space-y-3.5 shadow-2xs">
+    <div className="rounded-2xl border border-[#4f5ce3]/25 bg-[var(--surface-card)] p-4 space-y-3.5 shadow-2xs">
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="flex items-start gap-2">
-          <Wallet className="h-4 w-4 text-[#5564e8] mt-0.5 shrink-0" aria-hidden="true" />
+          <Wallet className="h-4 w-4 text-[#4f5ce3] mt-0.5 shrink-0" aria-hidden="true" />
           <div>
             <h4 className="text-sm font-bold text-[var(--text-primary)]">{title}</h4>
             <p className="text-[11px] text-[var(--text-secondary)]">
@@ -297,7 +297,7 @@ export function FundingAccountsSection({
       </div>
 
       {/* Already Paid Amounts (Token, Booking & Advances) */}
-      <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/30 dark:bg-indigo-950/15 p-3 space-y-2">
+      <div className="rounded-xl border border-[#4f5ce3]/25 bg-[#4f5ce3]/8 dark:bg-[#4f5ce3]/12 p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-xs font-bold text-[var(--text-primary)] block">
@@ -417,7 +417,7 @@ export function FundingAccountsSection({
             <span className="text-[11px] text-[var(--text-muted)] block">
               Usable Cash Ready
             </span>
-            <strong className="text-base font-extrabold tabular-nums text-[#5564e8]">
+            <strong className="text-base font-extrabold tabular-nums text-[#4f5ce3]">
               {fmt(summary.usableCash)}
             </strong>
           </div>

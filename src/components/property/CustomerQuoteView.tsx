@@ -60,9 +60,9 @@ export function CustomerQuoteView({
     .reduce((s, e) => s + e.amount, 0);
 
   const chartData = [
-    { name: 'Property Consideration (A)', value: sheet.subtotalA, color: '#5564e8' },
-    { name: 'Taxes & Reg (B)', value: sheet.subtotalB, color: '#38bdf8' },
-    { name: 'Corpus, Maint & Doc (C)', value: secC, color: '#f59e0b' },
+    { name: 'Property Consideration (A)', value: sheet.subtotalA, color: '#1f3a5f' },
+    { name: 'Taxes & Reg (B)', value: sheet.subtotalB, color: '#4f5ce3' },
+    { name: 'Corpus, Maint & Doc (C)', value: secC, color: '#7fd4e8' },
     { name: 'Water & Utilities (D)', value: secD, color: '#10b981' },
   ].filter((d) => d.value > 0);
 
@@ -79,9 +79,9 @@ export function CustomerQuoteView({
   const totalCashNeeded = roundCurrency(downPaymentAmt + unfinancedAmt);
 
   return (
-    <div className="min-h-screen bg-[#e6ecf6] text-slate-900 pb-12">
+    <div className="min-h-screen bg-[#ebeef3] text-[#1f242b] pb-12">
       {/* Executive Header Banner */}
-      <div className="no-print bg-gradient-to-br from-[#5564e8] via-[#5d6be9] to-[#4351cf] text-white shadow-bento">
+      <div className="no-print slate-hero-surface text-white shadow-bento">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {onExitPreview && (

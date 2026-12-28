@@ -74,12 +74,12 @@ export function AccountsBalanceView({
     <div className="space-y-5">
       {/* Top KPI Summary Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card className="bg-[var(--surface-card)]">
+        <Card>
           <CardContent className="p-4">
             <span className="text-xs font-medium text-[var(--text-secondary)] block">
               Total Balance ({accountsSummary.includedCount} Accounts)
             </span>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
+            <p className="mt-1 font-mono-num text-2xl font-extrabold text-[var(--text-primary)]">
               {fmt(accountsSummary.grossBalance)}
             </p>
             <span className="text-[11px] text-[var(--text-muted)]">
@@ -88,12 +88,12 @@ export function AccountsBalanceView({
           </CardContent>
         </Card>
 
-        <Card className="bg-[var(--surface-card)] border-indigo-200/70">
+        <Card>
           <CardContent className="p-4">
-            <span className="text-xs font-medium text-[#5564e8] block">
+            <span className="text-xs font-medium text-[#4f5ce3] block">
               Usable Cash Ready for Flat
             </span>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#5564e8]">
+            <p className="mt-1 font-mono-num text-2xl font-extrabold text-[#4f5ce3]">
               {fmt(accountsSummary.usableCash)}
             </p>
             <span className="text-[11px] text-[var(--text-muted)]">
@@ -102,12 +102,12 @@ export function AccountsBalanceView({
           </CardContent>
         </Card>
 
-        <Card className="bg-[var(--surface-card)] border-emerald-200/70">
+        <Card>
           <CardContent className="p-4">
-            <span className="text-xs font-medium text-emerald-700 block">
+            <span className="text-xs font-medium text-[var(--status-success)] block">
               Already Paid (Token &amp; Advances)
             </span>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-700">
+            <p className="mt-1 font-mono-num text-2xl font-extrabold text-[var(--status-success)]">
               {fmt(accountsSummary.totalAlreadyPaid)}
             </p>
             <span className="text-[11px] text-[var(--text-muted)]">
@@ -116,19 +116,17 @@ export function AccountsBalanceView({
           </CardContent>
         </Card>
 
-        <Card className="bg-[var(--surface-card)]">
-          <CardContent className="p-4">
-            <span className="text-xs font-medium text-[var(--text-secondary)] block">
-              Total Cash Power (Ready + Paid)
-            </span>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
-              {fmt(accountsSummary.usableCash + accountsSummary.totalAlreadyPaid)}
-            </p>
-            <span className="text-[11px] text-[var(--text-muted)]">
-              Synced live across Work Order, Loan Room &amp; Breakdown
-            </span>
-          </CardContent>
-        </Card>
+        <div className="slate-dark-summary rounded-2xl p-4">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block">
+            Total Cash Power (Ready + Paid)
+          </span>
+          <p className="mt-1 font-editorial text-2xl font-semibold tabular-nums text-white">
+            {fmt(accountsSummary.usableCash + accountsSummary.totalAlreadyPaid)}
+          </p>
+          <span className="text-[11px] text-slate-300">
+            Synced live across Work Order, Loan Room &amp; Breakdown
+          </span>
+        </div>
       </div>
 
       {/* Main Editable Accounts & Already Paid Section */}
@@ -171,7 +169,7 @@ export function AccountsBalanceView({
                       onClick={() => setLtvPercent(pct)}
                       className={`rounded px-1.5 py-0.5 text-[10px] border cursor-pointer ${
                         ltvPercent === pct
-                          ? 'border-[#5564e8] bg-indigo-50 text-[#5564e8] font-semibold'
+                          ? 'border-[#1f242b] bg-[#1f242b] text-white font-semibold'
                           : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
                       }`}
                     >
@@ -236,7 +234,7 @@ export function AccountsBalanceView({
                       </div>
                       <div className="flex justify-between">
                         <span className="text-[var(--text-secondary)]">Bank Loan ({ltvPercent}% LTV)</span>
-                        <strong className="text-[#5564e8]">{fmt(row.bankLoan)}</strong>
+                        <strong className="text-[#4f5ce3]">{fmt(row.bankLoan)}</strong>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-[var(--text-secondary)]">{downPct}% Builder Down</span>
@@ -251,7 +249,7 @@ export function AccountsBalanceView({
                         <strong className="text-sm">{fmt(row.totalUpfrontCash)}</strong>
                       </div>
                       {row.readiness.alreadyPaid > 0 && (
-                        <div className="flex justify-between text-[#5564e8]">
+                        <div className="flex justify-between text-[#4f5ce3]">
                           <span>Less Already Paid (Token/Adv.)</span>
                           <strong>−{fmt(row.readiness.alreadyPaid)}</strong>
                         </div>

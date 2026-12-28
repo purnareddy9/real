@@ -18,10 +18,15 @@ describe('UI render smoke tests', () => {
   it('renders App root without throwing', () => {
     const html = renderToString(<App />);
     expect(html.length).toBeGreaterThan(100);
+    expect(html).toContain('Your dream flat costs');
+    expect(html).toContain('Cost Estimator');
     expect(html).toContain('Cheaper by Valuation');
     expect(html).toContain('Cheaper by Total Amount');
     expect(html).toContain('Home Loan Calculator');
     expect(html).toContain('My Account Balance');
+    expect(html).not.toContain('TradeSplit (F&amp;O)');
+    expect(html).not.toContain('Charts &amp; Insights');
+    expect(html).not.toContain('Saved Groups');
   });
 
   it('renders DashboardView without throwing', () => {

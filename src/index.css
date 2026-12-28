@@ -5,21 +5,21 @@
 :root {
   color-scheme: light;
 
-  --surface-canvas: #e6ecf6;
+  --surface-canvas: #dfe4ec;
   --surface-card: #ffffff;
-  --surface-elevated: #f6f8fc;
-  --surface-muted: #edf1f8;
+  --surface-elevated: #f3f6fb;
+  --surface-muted: #eaeff7;
 
-  --text-primary: #1e293b;
-  --text-secondary: #64748b;
-  --text-muted: #94a3b8;
+  --text-primary: #3b4452;
+  --text-secondary: #5c687a;
+  --text-muted: #7b8798;
 
-  --border-subtle: #e8edf5;
-  --border-strong: #d5deed;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
 
-  --brand-navy: #1e293b;
-  --brand-primary: #5564e8;
-  --brand-primary-hover: #4453d6;
+  --brand-navy: #3b4452;
+  --brand-primary: #4f5ce3;
+  --brand-primary-hover: #3f4cd4;
 
   --status-success: #047857;
   --status-success-bg: #ecfdf5;
@@ -69,11 +69,117 @@ body {
   margin: 0;
   background-color: var(--surface-canvas);
   color: var(--text-primary);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: 'Plus Jakarta Sans', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overflow-x: clip;
   line-height: 1.5;
+}
+
+.font-editorial {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-optical-sizing: auto;
+  text-wrap: balance;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.text-pretty-copy {
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+.glass-panel {
+  background: linear-gradient(180deg, rgba(236, 241, 249, 0.86) 0%, rgba(226, 232, 243, 0.74) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.96),
+    0 18px 46px -18px rgba(31, 40, 52, 0.16),
+    0 2px 8px -2px rgba(31, 40, 52, 0.06);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+}
+
+:where(.dark, .dark *, :root:has(> head > meta[name="color-scheme"][content="dark"])) .glass-panel {
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.82) 0%, rgba(17, 24, 39, 0.68) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 46px -18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+}
+
+.glass-tile {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(249, 251, 254, 0.86) 100%);
+  border: 1px solid rgba(203, 213, 225, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 28px -14px rgba(31, 40, 52, 0.10);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+
+.effective-cost-card {
+  background: linear-gradient(135deg, rgba(79, 92, 227, 0.10) 0%, rgba(255, 255, 255, 0.96) 52%, rgba(127, 212, 232, 0.16) 100%);
+  border: 1px solid rgba(79, 92, 227, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 12px 30px -16px rgba(79, 92, 227, 0.22);
+}
+
+:where(.dark, .dark *, :root:has(> head > meta[name="color-scheme"][content="dark"])) .effective-cost-card {
+  background: linear-gradient(135deg, rgba(79, 92, 227, 0.24) 0%, rgba(17, 24, 39, 0.88) 55%, rgba(56, 189, 248, 0.16) 100%);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+}
+
+:where(.dark, .dark *, :root:has(> head > meta[name="color-scheme"][content="dark"])) .glass-tile {
+  background: linear-gradient(180deg, rgba(24, 34, 53, 0.72) 0%, rgba(17, 24, 39, 0.54) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 28px -14px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(16px) saturate(125%);
+  -webkit-backdrop-filter: blur(16px) saturate(125%);
+}
+
+.slate-hero-surface {
+  background:
+    radial-gradient(circle at 82% 18%, rgba(127, 212, 232, 0.22), transparent 42%),
+    radial-gradient(circle at 14% 84%, rgba(85, 100, 232, 0.24), transparent 46%),
+    linear-gradient(135deg, rgba(27, 34, 44, 0.88) 0%, rgba(42, 52, 66, 0.84) 52%, rgba(31, 40, 52, 0.88) 100%);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+}
+
+.slate-dark-summary {
+  background: linear-gradient(160deg, rgba(33, 40, 50, 0.90) 0%, rgba(52, 63, 78, 0.86) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  box-shadow: 0 20px 44px -16px rgba(15, 23, 42, 0.42);
+}
+
+.hero-display-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(2.1rem, 1.3rem + 3vw, 3.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.section-editorial-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(1.5rem, 1.15rem + 1.35vw, 2.35rem);
+  line-height: 1.16;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 button,
@@ -122,6 +228,52 @@ dialog::backdrop {
   overscroll-behavior: contain;
   background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(2px);
+}
+
+@keyframes estimatorTabReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.estimator-tab-panel {
+  animation: estimatorTabReveal 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.btn-pill-animated {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.btn-pill-animated:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -10px rgba(31, 36, 43, 0.28);
+}
+
+.btn-pill-animated:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .estimator-tab-panel {
+    animation: none;
+  }
+  .btn-pill-animated {
+    transition: none;
+  }
+  .btn-pill-animated:hover:not(:disabled),
+  .btn-pill-animated:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 :focus-visible {

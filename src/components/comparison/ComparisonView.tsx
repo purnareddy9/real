@@ -86,7 +86,7 @@ interface ComparisonViewProps {
   onDuplicateProperty: (id: string) => void;
   onDeleteProperty: (id: string) => void;
   onInspectBreakdown: (id: string) => void;
-  onSaveComparisonGroup: (name: string) => void;
+  onSaveComparisonGroup?: (name: string) => void;
   onImportResult: (result: CsvImportResult, replaceExisting: boolean) => void;
   onPreviewCustomerQuote?: (payload: SharedQuotePayload) => void;
   onOpenAccounts?: () => void;
@@ -267,7 +267,7 @@ export function ComparisonView({
     e.preventDefault();
     const trimmed = saveName.trim();
     if (!trimmed) return;
-    onSaveComparisonGroup(trimmed);
+    onSaveComparisonGroup?.(trimmed);
     setSaveName('');
     setShowSaveBar(false);
   };
@@ -366,7 +366,7 @@ export function ComparisonView({
           {/* Metric 1: Cheaper by Valuation */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-50 text-[#5564e8]">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1f242b] text-white">
                 <Scale className="h-4 w-4" aria-hidden="true" />
               </span>
               <button
@@ -376,7 +376,7 @@ export function ComparisonView({
                   setSortDir('ascending');
                   setSortAnnouncement('Sorted by All-In / SFT, ascending');
                 }}
-                className="text-[11px] font-semibold text-[#5564e8] hover:underline cursor-pointer"
+                className="text-[11px] font-semibold text-[#4f5ce3] hover:underline cursor-pointer"
               >
                 Sort /SFT
               </button>
@@ -396,8 +396,8 @@ export function ComparisonView({
                   : 'Add size & rate'}
               </div>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div className="h-full w-3/4 rounded-full bg-[#5564e8]" />
+            <div className="h-1.5 w-full rounded-full bg-slate-200/70 dark:bg-slate-700 overflow-hidden">
+              <div className="h-full w-3/4 rounded-full bg-[#4f5ce3]" />
             </div>
           </div>
 
@@ -512,14 +512,14 @@ export function ComparisonView({
                 Unit &amp; Extras (A) vs Taxes (B) vs Handover Fees (C+D)
               </p>
             </div>
-            <Badge variant="primary" className="bg-indigo-50 text-[#5564e8] border-indigo-200/70">
+            <Badge variant="primary">
               {filteredAndSortedItems.length} Compared
             </Badge>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
             <div className="md:col-span-4 space-y-5">
-              <div className="border-l-[3px] border-[#5564e8] pl-3.5 space-y-0.5">
+              <div className="border-l-[3px] border-[#1f3a5f] pl-3.5 space-y-0.5">
                 <div className="text-xl font-extrabold text-[var(--text-primary)] tabular-nums">
                   {analysis.cheapestOption
                     ? fmt(analysis.cheapestOption.breakdown.totalEstimatedPurchaseCost)
@@ -572,9 +572,9 @@ export function ComparisonView({
                       }}
                     />
                     <Legend wrapperStyle={{ fontSize: '11px' }} />
-                    <Bar dataKey="Unit & Extras (A)" stackId="cost" fill="#5564e8" stroke="#ffffff" strokeWidth={1.5} radius={[0, 0, 4, 4]} />
-                    <Bar dataKey="Taxes & Reg (B)" stackId="cost" fill="#f59e0b" stroke="#ffffff" strokeWidth={1.5} radius={[0, 0, 0, 0]} />
-                    <Bar dataKey="Handover / Addl (C+D)" stackId="cost" fill="#10b981" stroke="#ffffff" strokeWidth={1.5} radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="Unit & Extras (A)" stackId="cost" fill="#1f3a5f" stroke="#ffffff" strokeWidth={1.5} radius={[0, 0, 4, 4]} />
+                    <Bar dataKey="Taxes & Reg (B)" stackId="cost" fill="#4f5ce3" stroke="#ffffff" strokeWidth={1.5} radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="Handover / Addl (C+D)" stackId="cost" fill="#7fd4e8" stroke="#ffffff" strokeWidth={1.5} radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
@@ -586,14 +586,14 @@ export function ComparisonView({
           </div>
         </Card>
 
-        {/* Right: Periwinkle-Indigo Feature Widget (Trade-X Support Center inspired Client Quote Studio) */}
-        <div className="lg:col-span-4 rounded-2xl bg-gradient-to-br from-[#5d6de8] to-[#4653d1] text-white p-5 sm:p-6 shadow-bento flex flex-col justify-between gap-4">
+        {/* Right: Slate Charcoal Feature Widget (Client Quote Studio matching Home Estimator) */}
+        <div className="lg:col-span-4 slate-dark-summary rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-2">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15">
-              <Send className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10">
+              <Send className="h-4.5 w-4.5 text-[#7fd4e8]" aria-hidden="true" />
             </span>
-            <h3 className="text-base font-bold">Client Quote Studio</h3>
-            <p className="text-xs text-indigo-100 leading-relaxed">
+            <h3 className="font-editorial text-lg font-medium text-white">Client Quote Studio</h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
               Capture buyer name &amp; mobile, apply custom /SFT discounts, and send an interactive WhatsApp quotation webpage.
             </p>
           </div>
@@ -604,7 +604,7 @@ export function ComparisonView({
                 aria-label="Select offer for client quote"
                 value={selectedStudioOffer?.id ?? ''}
                 onChange={(e) => setStudioOfferId(e.target.value)}
-                className="h-10 w-full rounded-xl bg-white/15 border border-white/25 px-3 text-xs font-medium text-white placeholder:text-indigo-200 cursor-pointer"
+                className="h-10 w-full rounded-xl bg-white/10 border border-white/20 px-3 text-xs font-medium text-white placeholder:text-slate-300 cursor-pointer"
               >
                 {allOffers.map((o) => (
                   <option key={o.id} value={o.id} className="text-slate-900">
@@ -617,7 +617,7 @@ export function ComparisonView({
               type="button"
               disabled={!selectedStudioOffer}
               onClick={() => selectedStudioOffer && setSharingOfferId(selectedStudioOffer.id)}
-              className="w-full rounded-xl bg-white text-[#4653d1] hover:bg-indigo-50 font-semibold shadow-sm"
+              className="w-full rounded-full bg-white text-[#1f242b] hover:bg-slate-100 font-bold shadow-sm"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               Send Live Quote Link
@@ -762,15 +762,17 @@ export function ComparisonView({
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
             Import CSV
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={analysis.items.length < 2}
-            onClick={() => setShowSaveBar((v) => !v)}
-          >
-            <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            Save
-          </Button>
+          {onSaveComparisonGroup && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={analysis.items.length < 2}
+              onClick={() => setShowSaveBar((v) => !v)}
+            >
+              <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              Save
+            </Button>
+          )}
           <Button size="sm" onClick={onAddProperty}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add Offer
@@ -857,19 +859,19 @@ export function ComparisonView({
               const pctCD = Math.max(0, 100 - pctA - pctB);
 
               const topBarClass = isCheapest
-                ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                ? 'bg-gradient-to-r from-[#1f242b] to-[#4f5ce3]'
                 : isBestValuation
-                ? 'bg-gradient-to-r from-[#5564e8] to-sky-400'
+                ? 'bg-gradient-to-r from-[#1f3a5f] to-[#7fd4e8]'
                 : isHighest
                 ? 'bg-gradient-to-r from-rose-500 to-amber-400'
-                : 'bg-gradient-to-r from-indigo-400 to-slate-300';
+                : 'bg-gradient-to-r from-slate-400 to-slate-300';
 
               return (
                 <Card
                   key={offer.id}
                   className={`overflow-hidden transition-all hover:-translate-y-0.5 flex flex-col justify-between ${
                     isCheapest
-                      ? 'ring-2 ring-[#5564e8]/30'
+                      ? 'ring-2 ring-[#1f242b]/25 dark:ring-[#4f5ce3]/40'
                       : ''
                   }`}
                 >
@@ -886,7 +888,7 @@ export function ComparisonView({
                             </Badge>
                           )}
                           {isBestValuation && (
-                            <Badge variant="primary" className="bg-indigo-50 text-[#5564e8] border-indigo-200/70">
+                            <Badge variant="primary">
                               <Scale className="h-3 w-3" aria-hidden="true" />
                               Best /SFT
                             </Badge>
@@ -899,10 +901,10 @@ export function ComparisonView({
                         <span
                           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                             isCheapest
-                              ? 'bg-[#5564e8] text-white'
+                              ? 'bg-[#1f242b] text-white'
                               : isBestValuation
-                              ? 'bg-sky-100 text-sky-700'
-                              : 'bg-indigo-50 text-[#5564e8]'
+                              ? 'bg-[#1f3a5f] text-white'
+                              : 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
                           }`}
                         >
                           {(offer.basicInfo.builderOrSellerName || 'O')
@@ -942,18 +944,18 @@ export function ComparisonView({
                         )}
                       </div>
 
-                      {/* Clean Price Highlight (Periwinkle Pill for Winner, Soft Elevated Card for others — Trade-X Appointments inspired) */}
+                      {/* Price Highlight (Charcoal Dark Summary for Winner, Frosted Tile for others) */}
                       <div
                         className={`rounded-2xl p-4 flex items-baseline justify-between gap-2 transition-colors ${
                           isCheapest
-                            ? 'bg-gradient-to-r from-[#5564e8] to-[#6574f0] text-white shadow-sm'
+                            ? 'slate-dark-summary text-white'
                             : 'bg-[var(--surface-elevated)]'
                         }`}
                       >
                         <div>
                           <div
                             className={`text-[10px] font-semibold uppercase tracking-wider ${
-                              isCheapest ? 'text-indigo-100' : 'text-[var(--text-muted)]'
+                              isCheapest ? 'text-slate-300' : 'text-[var(--text-muted)]'
                             }`}
                           >
                             Final Total Cost
@@ -961,10 +963,10 @@ export function ComparisonView({
                           <button
                             type="button"
                             onClick={() => onInspectBreakdown(offer.id)}
-                            className={`text-xl font-extrabold tabular-nums cursor-pointer ${
+                            className={`font-editorial text-xl font-semibold tabular-nums cursor-pointer ${
                               isCheapest
-                                ? 'text-white hover:text-indigo-100'
-                                : 'text-[var(--text-primary)] hover:text-[#5564e8]'
+                                ? 'text-white hover:text-[#7fd4e8]'
+                                : 'text-[var(--text-primary)] hover:text-[#4f5ce3]'
                             }`}
                           >
                             {fmt(breakdown.totalEstimatedPurchaseCost)}
@@ -982,7 +984,7 @@ export function ComparisonView({
                           </div>
                           <div className="text-[11px] tabular-nums">
                             {item.differenceFromCheapest === 0 ? (
-                              <span className="font-semibold text-indigo-100">
+                              <span className="font-semibold text-[#7fd4e8]">
                                 Best Total Offer
                               </span>
                             ) : (
@@ -999,23 +1001,23 @@ export function ComparisonView({
                         <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
                           <div
                             style={{ width: `${pctA}%` }}
-                            className="bg-[#5564e8]"
+                            className="bg-[#1f3a5f]"
                             title={`Unit & Extras (A): ${fmt(baseAndPkg)}`}
                           />
                           <div
                             style={{ width: `${pctB}%` }}
-                            className="bg-sky-400"
+                            className="bg-[#4f5ce3]"
                             title={`Taxes & Registration (B): ${fmt(taxPart)}`}
                           />
                           <div
                             style={{ width: `${pctCD}%` }}
-                            className="bg-amber-400"
+                            className="bg-[#7fd4e8]"
                             title={`Handover & Addl (C+D): ${fmt(extrasPart)}`}
                           />
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
                           <span className="inline-flex items-center gap-1">
-                            <span className="h-2 w-2 rounded-full bg-[#5564e8]" />
+                            <span className="h-2 w-2 rounded-full bg-[#1f3a5f]" />
                             Base: <strong className="tabular-nums">{fmt(baseInfo.basePerSft)}/SFT</strong>
                           </span>
                           <span className="inline-flex items-center gap-1">
@@ -1110,9 +1112,9 @@ export function ComparisonView({
           role="tab"
           aria-selected={deepDiveTab === 'head_to_head'}
           onClick={() => setDeepDiveTab('head_to_head')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             deepDiveTab === 'head_to_head'
-              ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+              ? 'bg-[#1f242b] text-white shadow-xs'
               : 'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]'
           }`}
         >
@@ -1124,9 +1126,9 @@ export function ComparisonView({
           role="tab"
           aria-selected={deepDiveTab === 'matrix'}
           onClick={() => setDeepDiveTab('matrix')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             deepDiveTab === 'matrix'
-              ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+              ? 'bg-[#1f242b] text-white shadow-xs'
               : 'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]'
           }`}
         >
@@ -1138,9 +1140,9 @@ export function ComparisonView({
           role="tab"
           aria-selected={deepDiveTab === 'negotiation'}
           onClick={() => setDeepDiveTab('negotiation')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             deepDiveTab === 'negotiation'
-              ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+              ? 'bg-[#1f242b] text-white shadow-xs'
               : 'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]'
           }`}
         >
@@ -1152,9 +1154,9 @@ export function ComparisonView({
           role="tab"
           aria-selected={deepDiveTab === 'work_order'}
           onClick={() => setDeepDiveTab('work_order')}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
             deepDiveTab === 'work_order'
-              ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+              ? 'bg-[#1f242b] text-white shadow-xs'
               : 'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]'
           }`}
         >

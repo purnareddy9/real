@@ -1,4 +1,4 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import {
   Check,
   Copy,
@@ -26,7 +26,13 @@ import {
   type CsvImportResult,
 } from '@/services/csvImportService';
 import { ImportCsvModal } from '@/components/comparison/ImportCsvModal';
-import { CURRENCY_CONFIG } from '@/utils/formatters';
+import {
+  CURRENCY_CONFIG,
+  FX_RATE_LAST_UPDATED,
+  resetFxRates,
+  updateFxRate,
+  useFxRates,
+} from '@/utils/formatters';
 import { getSystemResolvedScheme } from '@/utils/theme';
 import {
   Button,
@@ -71,6 +77,7 @@ export function SettingsView({
 }: SettingsViewProps) {
   const [showImportModal, setShowImportModal] = React.useState(false);
   const [copiedCsv, setCopiedCsv] = React.useState(false);
+  const fxRates = useFxRates();
 
   const handleCopyCsv = async () => {
     if (allOffers.length === 0) return;
@@ -171,6 +178,47 @@ export function SettingsView({
             </div>
           </div>
 
+          {/* Monthly Exchange Rates (INR Base) */}
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/65 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Currency Conversion Rates (Base: INR · {FX_RATE_LAST_UPDATED} Reference)
+                </h4>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  All property &amp; loan figures are stored in INR and converted live when viewing in USD, EUR, GBP, AED, or SGD.
+                </p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={resetFxRates}>
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Reset {FX_RATE_LAST_UPDATED} Rates
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              {(['USD', 'EUR', 'GBP', 'AED', 'SGD'] as const).map((code) => (
+                <div key={code} className="space-y-1">
+                  <Label htmlFor={`fx-rate-${code}`} className="text-xs">
+                    1 {code} = ₹ INR
+                  </Label>
+                  <Input
+                    id={`fx-rate-${code}`}
+                    type="number"
+                    min="0.01"
+                    step="0.05"
+                    value={fxRates[code]}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (Number.isFinite(val) && val > 0) {
+                        updateFxRate(code, val);
+                      }
+                    }}
+                    className="min-h-9 text-xs font-mono-num"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
           <label className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] p-4 cursor-pointer">
             <input
               type="checkbox"
@@ -212,7 +260,7 @@ export function SettingsView({
                 aria-pressed={themePreference === 'system'}
                 className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                   themePreference === 'system'
-                    ? 'border-[#5564e8] bg-indigo-50/50 ring-2 ring-[#5564e8]/15 dark:bg-indigo-950/30'
+                    ? 'border-[#4f5ce3] bg-[#4f5ce3]/8 ring-2 ring-[#4f5ce3]/15 dark:bg-[#4f5ce3]/15'
                     : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
@@ -231,7 +279,7 @@ export function SettingsView({
                 aria-pressed={themePreference === 'light'}
                 className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                   themePreference === 'light'
-                    ? 'border-[#5564e8] bg-indigo-50/50 ring-2 ring-[#5564e8]/15 dark:bg-indigo-950/30'
+                    ? 'border-[#4f5ce3] bg-[#4f5ce3]/8 ring-2 ring-[#4f5ce3]/15 dark:bg-[#4f5ce3]/15'
                     : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
@@ -250,11 +298,11 @@ export function SettingsView({
                 aria-pressed={themePreference === 'dark'}
                 className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
                   themePreference === 'dark'
-                    ? 'border-[#5564e8] bg-indigo-50/50 ring-2 ring-[#5564e8]/15 dark:bg-indigo-950/30'
+                    ? 'border-[#4f5ce3] bg-[#4f5ce3]/8 ring-2 ring-[#4f5ce3]/15 dark:bg-[#4f5ce3]/15'
                     : 'border-[var(--border-subtle)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
-                <Moon className="h-5 w-5 text-indigo-400" aria-hidden="true" />
+                <Moon className="h-5 w-5 text-[#4f5ce3]" aria-hidden="true" />
                 <div>
                   <span className="block text-sm font-semibold">Dark</span>
                   <span className="block text-xs text-[var(--text-secondary)]">

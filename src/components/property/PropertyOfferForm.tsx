@@ -1,4 +1,4 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -483,7 +483,7 @@ export function PropertyOfferForm({
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3.5 sm:px-5 shadow-bento">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-[#5564e8]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4f5ce3]/10 text-[#4f5ce3]">
               <Building className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
@@ -493,7 +493,7 @@ export function PropertyOfferForm({
                     watchedValues?.basicInfo?.builderOrSellerName?.trim() ||
                     (initialOffer ? 'Edit Property Offer' : 'Configure New Property Quote')}
                 </h2>
-                <Badge variant="primary" className="bg-indigo-50 text-[#5564e8] border-indigo-200/70">
+                <Badge variant="primary" className="bg-[#4f5ce3]/10 text-[#4f5ce3] border-[#4f5ce3]/25">
                   {pricingMode === 'all_inclusive' ? 'Package' : 'Builder Sheet'}
                 </Badge>
               </div>
@@ -516,7 +516,7 @@ export function PropertyOfferForm({
               variant="outline"
               size="sm"
               onClick={() => setShowShareModal(true)}
-              className="rounded-xl border-indigo-200 bg-indigo-50/70 text-[#5564e8] hover:bg-indigo-100"
+              className="rounded-xl border-[#4f5ce3]/25 bg-[#4f5ce3]/10 text-[#4f5ce3] hover:bg-[#4f5ce3]/15"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               Send Quote Link
@@ -604,20 +604,20 @@ export function PropertyOfferForm({
               aria-pressed={pricingMode === 'itemized'}
               className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
                 pricingMode === 'itemized'
-                  ? 'border-[#5564e8] bg-indigo-50/45 shadow-bento ring-2 ring-[#5564e8]/15'
+                  ? 'border-[#4f5ce3] bg-[#4f5ce3]/8 shadow-bento ring-2 ring-[#4f5ce3]/15'
                   : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-elevated)]'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-                    pricingMode === 'itemized' ? 'bg-[#5564e8] text-white' : 'bg-indigo-50 text-[#5564e8]'
+                    pricingMode === 'itemized' ? 'bg-[#1f242b] text-white' : 'bg-[#4f5ce3]/10 text-[#4f5ce3]'
                   }`}
                 >
                   <Building className="h-4 w-4" aria-hidden="true" />
                 </span>
                 {pricingMode === 'itemized' && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#5564e8] px-2 py-0.5 text-[10px] font-semibold text-white">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#4f5ce3] px-2 py-0.5 text-[10px] font-semibold text-white">
                     <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                     Selected
                   </span>
@@ -637,7 +637,7 @@ export function PropertyOfferForm({
               aria-pressed={pricingMode === 'all_inclusive'}
               className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
                 pricingMode === 'all_inclusive'
-                  ? 'border-[#5564e8] bg-indigo-50/45 shadow-bento ring-2 ring-[#5564e8]/15'
+                  ? 'border-[#4f5ce3] bg-[#4f5ce3]/8 shadow-bento ring-2 ring-[#4f5ce3]/15'
                   : 'border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-elevated)]'
               }`}
             >
@@ -645,14 +645,14 @@ export function PropertyOfferForm({
                 <span
                   className={`flex h-9 w-9 items-center justify-center rounded-xl ${
                     pricingMode === 'all_inclusive'
-                      ? 'bg-[#5564e8] text-white'
+                      ? 'bg-[#1f242b] text-white'
                       : 'bg-emerald-50 text-emerald-600'
                   }`}
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                 </span>
                 {pricingMode === 'all_inclusive' && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#5564e8] px-2 py-0.5 text-[10px] font-semibold text-white">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#4f5ce3] px-2 py-0.5 text-[10px] font-semibold text-white">
                     <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                     Selected
                   </span>
@@ -1451,7 +1451,7 @@ export function PropertyOfferForm({
                   aria-pressed={floorRiseApplicable}
                   className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                     floorRiseApplicable
-                      ? 'border-[#5564e8] bg-indigo-50/70 text-[#5564e8]'
+                      ? 'border-[#4f5ce3] bg-[#4f5ce3]/10 text-[#4f5ce3]'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]'
                   }`}
                 >
@@ -1616,7 +1616,7 @@ export function PropertyOfferForm({
                   aria-pressed={facingApplicable}
                   className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
                     facingApplicable
-                      ? 'border-[#5564e8] bg-indigo-50/70 text-[#5564e8]'
+                      ? 'border-[#4f5ce3] bg-[#4f5ce3]/10 text-[#4f5ce3]'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]'
                   }`}
                 >
@@ -1768,7 +1768,7 @@ export function PropertyOfferForm({
                               ? opt.val === 'included'
                                 ? 'bg-emerald-500 text-white shadow-xs'
                                 : opt.val === 'additional'
-                                ? 'bg-[#5564e8] text-white shadow-xs'
+                                ? 'bg-[#1f242b] text-white shadow-xs'
                                 : 'bg-slate-600 text-white shadow-xs'
                               : 'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]'
                           }`}
@@ -1830,7 +1830,7 @@ export function PropertyOfferForm({
                   aria-pressed={taxMode === 'simplified'}
                   className={`text-left rounded-2xl border p-3.5 transition-all cursor-pointer ${
                     taxMode === 'simplified'
-                      ? 'border-[#5564e8] bg-indigo-50/45 ring-2 ring-[#5564e8]/15'
+                      ? 'border-[#4f5ce3] bg-[#4f5ce3]/8 ring-2 ring-[#4f5ce3]/15'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-card)]'
                   }`}
                 >
@@ -1839,7 +1839,7 @@ export function PropertyOfferForm({
                       Simplified (12.5% Combined)
                     </span>
                     {taxMode === 'simplified' && (
-                      <CheckCircle2 className="h-4 w-4 text-[#5564e8]" aria-hidden="true" />
+                      <CheckCircle2 className="h-4 w-4 text-[#4f5ce3]" aria-hidden="true" />
                     )}
                   </div>
                   <span className="mt-1 block text-xs text-[var(--text-secondary)]">
@@ -1853,7 +1853,7 @@ export function PropertyOfferForm({
                   aria-pressed={taxMode === 'detailed'}
                   className={`text-left rounded-2xl border p-3.5 transition-all cursor-pointer ${
                     taxMode === 'detailed'
-                      ? 'border-[#5564e8] bg-indigo-50/45 ring-2 ring-[#5564e8]/15'
+                      ? 'border-[#4f5ce3] bg-[#4f5ce3]/8 ring-2 ring-[#4f5ce3]/15'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-card)]'
                   }`}
                 >
@@ -1862,7 +1862,7 @@ export function PropertyOfferForm({
                       Detailed (Custom Bases &amp; Stamp Duty)
                     </span>
                     {taxMode === 'detailed' && (
-                      <CheckCircle2 className="h-4 w-4 text-[#5564e8]" aria-hidden="true" />
+                      <CheckCircle2 className="h-4 w-4 text-[#4f5ce3]" aria-hidden="true" />
                     )}
                   </div>
                   <span className="mt-1 block text-xs text-[var(--text-secondary)]">
@@ -2691,7 +2691,7 @@ export function PropertyOfferForm({
                           })
                         )
                       }
-                      className="rounded-lg border border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-[#5564e8] transition-colors cursor-pointer"
+                      className="rounded-lg border border-dashed border-[#4f5ce3]/35 bg-[#4f5ce3]/8 hover:bg-[#4f5ce3]/10 px-2.5 py-1 text-[11px] font-semibold text-[#4f5ce3] transition-colors cursor-pointer"
                     >
                       {q.label}
                     </button>

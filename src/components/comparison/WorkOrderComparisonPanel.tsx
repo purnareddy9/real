@@ -1,4 +1,4 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -203,7 +203,7 @@ export function WorkOrderComparisonPanel({
 
         <CardContent className="space-y-4">
           {/* Who Executes the 49% Work Order? */}
-          <div className="rounded-2xl border border-[#5564e8]/25 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-2.5">
+          <div className="rounded-2xl border border-[#4f5ce3]/25 bg-[#4f5ce3]/8 dark:bg-[#4f5ce3]/12 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
                 Who Handles the {result.workOrderSharePercent}% Work Order?
@@ -220,17 +220,17 @@ export function WorkOrderComparisonPanel({
                 aria-pressed={executionParty === 'buyer_side'}
                 className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
                   executionParty === 'buyer_side'
-                    ? 'border-[#5564e8] bg-[var(--surface-card)] shadow-xs ring-1 ring-[#5564e8]/30'
+                    ? 'border-[#4f5ce3] bg-[var(--surface-card)] shadow-xs ring-1 ring-[#4f5ce3]/30'
                     : 'border-[var(--border-subtle)] bg-[var(--surface-card)]/70 hover:border-[var(--border-strong)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-                    <UserCheck className="h-4 w-4 text-[#5564e8]" aria-hidden="true" />
+                    <UserCheck className="h-4 w-4 text-[#4f5ce3]" aria-hidden="true" />
                     Buyer-Side Work Order (Builder Refuses on Company Side)
                   </span>
                   {executionParty === 'buyer_side' && (
-                    <CheckCircle2 className="h-4 w-4 text-[#5564e8]" aria-hidden="true" />
+                    <CheckCircle2 className="h-4 w-4 text-[#4f5ce3]" aria-hidden="true" />
                   )}
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
@@ -244,17 +244,17 @@ export function WorkOrderComparisonPanel({
                 aria-pressed={executionParty === 'builder_side'}
                 className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
                   executionParty === 'builder_side'
-                    ? 'border-[#5564e8] bg-[var(--surface-card)] shadow-xs ring-1 ring-[#5564e8]/30'
+                    ? 'border-[#4f5ce3] bg-[var(--surface-card)] shadow-xs ring-1 ring-[#4f5ce3]/30'
                     : 'border-[var(--border-subtle)] bg-[var(--surface-card)]/70 hover:border-[var(--border-strong)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-                    <Building2 className="h-4 w-4 text-[#5564e8]" aria-hidden="true" />
+                    <Building2 className="h-4 w-4 text-[#4f5ce3]" aria-hidden="true" />
                     Builder / Company-Side Work Order Split
                   </span>
                   {executionParty === 'builder_side' && (
-                    <CheckCircle2 className="h-4 w-4 text-[#5564e8]" aria-hidden="true" />
+                    <CheckCircle2 className="h-4 w-4 text-[#4f5ce3]" aria-hidden="true" />
                   )}
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
@@ -350,7 +350,7 @@ export function WorkOrderComparisonPanel({
                       onClick={() => setWorkOrderGstPercent(rate)}
                       className={`rounded px-1.5 py-0.5 border cursor-pointer ${
                         workOrderGstPercent === rate
-                          ? 'border-[#5564e8] bg-indigo-50 text-[#5564e8] font-semibold'
+                          ? 'border-[#4f5ce3] bg-[#4f5ce3]/10 text-[#4f5ce3] font-semibold'
                           : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
                       }`}
                     >
@@ -511,7 +511,7 @@ export function WorkOrderComparisonPanel({
                       onValueChange={(v) => setWorkOrderLtvPercent(Math.min(75, Math.max(0, v)))}
                       aria-label="Work Order max LTV percent"
                     />
-                    <span className="text-[11px] font-semibold text-[#5564e8]">% (75% max)</span>
+                    <span className="text-[11px] font-semibold text-[#4f5ce3]">% (75% max)</span>
                   </div>
                 )}
               </div>
@@ -592,7 +592,7 @@ export function WorkOrderComparisonPanel({
                           {fmt(result.fullRegBuilderDownPayment)}
                         </strong>
                         {accountsSummary.totalAlreadyPaid > 0 && (
-                          <span className="text-[#5564e8]">
+                          <span className="text-[#4f5ce3]">
                             {' '}(Bal. {fmt(Math.max(0, result.fullRegBuilderDownPayment - accountsSummary.totalAlreadyPaid))})
                           </span>
                         )}
@@ -737,7 +737,7 @@ export function WorkOrderComparisonPanel({
                           {fmt(result.splitLoanBaseDownPayment)}
                         </strong>
                         {accountsSummary.totalAlreadyPaid > 0 && (
-                          <span className="text-[#5564e8]">
+                          <span className="text-[#4f5ce3]">
                             {' '}(Bal. {fmt(Math.max(0, result.splitLoanBaseDownPayment - accountsSummary.totalAlreadyPaid))})
                           </span>
                         )}
@@ -894,7 +894,7 @@ export function WorkOrderComparisonPanel({
 
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 space-y-1">
                 <span className="font-semibold text-[var(--text-primary)] block flex items-center gap-1.5">
-                  <Banknote className="h-3.5 w-3.5 text-[#5564e8]" aria-hidden="true" />
+                  <Banknote className="h-3.5 w-3.5 text-[#4f5ce3]" aria-hidden="true" />
                   4. Loan LTV, Resale Capital Gains &amp; RERA Warranty
                 </span>
                 <p className="text-[11px] text-[var(--text-secondary)]">

@@ -1,4 +1,4 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import {
   Bar,
   BarChart,
@@ -340,7 +340,7 @@ export function LoanChartsPanel({
                       type="monotone"
                       dataKey="totalCostWithInterest"
                       name="All-In Cost (Prop + Reg + Cum. Interest)"
-                      stroke="#5564e8"
+                      stroke="#4f5ce3"
                       strokeWidth={2}
                       strokeDasharray="5 4"
                       dot={false}

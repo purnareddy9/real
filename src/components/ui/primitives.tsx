@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-[var(--brand-primary)] text-white hover:bg-[var(--brand-primary-hover)] shadow-xs',
+          'bg-[#1f242b] text-white hover:bg-[#333c48] dark:bg-[var(--brand-primary)] dark:hover:bg-[var(--brand-primary-hover)] shadow-xs',
         secondary:
           'bg-[var(--surface-muted)] text-[var(--text-primary)] hover:bg-[var(--border-subtle)] border border-[var(--border-subtle)]',
         outline:
@@ -63,7 +63,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] shadow-bento',
+        'glass-tile rounded-2xl text-[var(--text-primary)]',
         className
       )}
       {...props}
@@ -122,7 +122,7 @@ const badgeVariants = cva(
         neutral:
           'bg-[var(--surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
         primary:
-          'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
+          'bg-[#4f5ce3]/10 text-[#4f5ce3] border-[#4f5ce3]/25 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
         success:
           'bg-[var(--status-success-bg)] text-[var(--status-success)] border-emerald-500/30',
         warning:
@@ -302,7 +302,7 @@ export function Label({
   return (
     <label
       className={cn(
-        'text-sm font-medium text-[var(--text-primary)] leading-snug',
+        'text-sm font-medium text-[var(--text-secondary)] leading-snug',
         className
       )}
       {...props}

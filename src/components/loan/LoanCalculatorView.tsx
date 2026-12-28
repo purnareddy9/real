@@ -1,4 +1,4 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -516,7 +516,7 @@ export function LoanCalculatorView({
 
       {/* Saved Scenarios Side-by-Side Comparison View (standalone, no editing fields shown) */}
       {showScenariosComparison && (
-        <Card className="border-[#5564e8]/30 bg-indigo-50/20">
+        <Card className="border-[#4f5ce3]/30 bg-[#4f5ce3]/5">
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -591,7 +591,7 @@ export function LoanCalculatorView({
                   <Card
                     key={scenario.id}
                     className={`p-4 flex flex-col justify-between gap-3 ${
-                      isActive ? 'ring-2 ring-[#5564e8]/45 border-[#5564e8]' : ''
+                      isActive ? 'ring-2 ring-[#4f5ce3]/45 border-[#4f5ce3]' : ''
                     }`}
                   >
                     <div className="space-y-3">
@@ -656,8 +656,8 @@ export function LoanCalculatorView({
                           </div>
 
                           {(calc.monthsSaved > 0 || calc.interestSaved > 0) && (
-                            <div className="rounded-xl bg-indigo-50/70 border border-indigo-200/80 p-3 text-[11px] space-y-1.5 text-[var(--text-primary)]">
-                              <div className="font-semibold text-[#5564e8]">
+                            <div className="rounded-xl bg-[#4f5ce3]/10 border border-[#4f5ce3]/25 p-3 text-[11px] space-y-1.5 text-[var(--text-primary)]">
+                              <div className="font-semibold text-[#4f5ce3]">
                                 By paying {fmt(calc.totalExtraPayments)} in prepayments:
                               </div>
                               <div className="flex items-center justify-between gap-2 tabular-nums">
@@ -668,7 +668,7 @@ export function LoanCalculatorView({
                               </div>
                               <div className="flex items-center justify-between gap-2 tabular-nums">
                                 <span className="text-[var(--text-secondary)]">2. Total Prepaid Extra:</span>
-                                <span className="font-bold text-[#5564e8]">
+                                <span className="font-bold text-[#4f5ce3]">
                                   {fmt(calc.totalExtraPayments)} paid extra
                                 </span>
                               </div>
@@ -678,7 +678,7 @@ export function LoanCalculatorView({
                                   {formatDurationYearsMonths(calc.monthsSaved)} ({calc.monthsSaved}m) · {fmt(calc.interestSaved)} interest
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between gap-2 tabular-nums pt-1 border-t border-indigo-200/60 font-bold">
+                              <div className="flex items-center justify-between gap-2 tabular-nums pt-1 border-t border-[#4f5ce3]/25 font-bold">
                                 <span>4. New Loan Closure:</span>
                                 <span>
                                   {formatDurationYearsMonths(calc.actualTenureMonths)} ({calc.actualTenureMonths}m) · {fmt(calc.totalRepayment)}
@@ -813,7 +813,7 @@ export function LoanCalculatorView({
                         Extra Prepayment Paid
                       </td>
                       {scenarioComparisons.rows.map(({ scenario, calc, extraCount, isValid }) => (
-                        <td key={scenario.id} className="px-3.5 py-2 tabular-nums font-semibold text-[#5564e8]">
+                        <td key={scenario.id} className="px-3.5 py-2 tabular-nums font-semibold text-[#4f5ce3]">
                           {!isValid
                             ? '—'
                             : calc.totalExtraPayments > 0 || extraCount > 0
@@ -1162,7 +1162,7 @@ export function LoanCalculatorView({
                   <span className="block text-[11px] text-[var(--text-muted)]">
                     Break-Even @ Closure (+ Interest)
                   </span>
-                  <span className="text-sm font-bold tabular-nums text-[#5564e8]">
+                  <span className="text-sm font-bold tabular-nums text-[#4f5ce3]">
                     {fmt(valuationSummary.breakEvenValueAtClosure)}
                   </span>
                 </div>
@@ -1458,7 +1458,7 @@ export function LoanCalculatorView({
                 onClick={() => updateTaxCfg({ taxMethod: 'official_slabs' })}
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
                   (activeTaxCfg.taxMethod ?? 'official_slabs') === 'official_slabs'
-                    ? 'bg-[#5564e8] text-white shadow-xs'
+                    ? 'bg-[#1f242b] text-white shadow-xs'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
@@ -1469,7 +1469,7 @@ export function LoanCalculatorView({
                 onClick={() => updateTaxCfg({ taxMethod: 'flat_rate' })}
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
                   activeTaxCfg.taxMethod === 'flat_rate'
-                    ? 'bg-[#5564e8] text-white shadow-xs'
+                    ? 'bg-[#1f242b] text-white shadow-xs'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
@@ -1597,7 +1597,7 @@ export function LoanCalculatorView({
                       aria-pressed={activeTaxCfg.coBorrowersCount === cnt}
                       className={`rounded-lg px-2 text-xs font-semibold transition-all cursor-pointer ${
                         activeTaxCfg.coBorrowersCount === cnt
-                          ? 'bg-[#5564e8] text-white shadow-xs'
+                          ? 'bg-[#1f242b] text-white shadow-xs'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -1676,7 +1676,7 @@ export function LoanCalculatorView({
                           <span className="text-xs font-semibold text-[var(--text-primary)]">
                             1. Home Loan Interest (24b) &amp; Principal (80C)
                           </span>
-                          <span className="text-xs font-bold tabular-nums text-[#5564e8]">
+                          <span className="text-xs font-bold tabular-nums text-[#4f5ce3]">
                             {fmt((yr1RowPreview?.eligible24bDeduction ?? 0) + (yr1RowPreview?.eligible80cDeduction ?? 0))} / yr
                           </span>
                         </div>
@@ -1832,7 +1832,7 @@ export function LoanCalculatorView({
                                       aria-pressed={isMetro === Boolean(metroFlag)}
                                       className={`rounded-lg px-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
                                         isMetro === Boolean(metroFlag)
-                                          ? 'bg-[#5564e8] text-white shadow-xs'
+                                          ? 'bg-[#1f242b] text-white shadow-xs'
                                           : 'text-[var(--text-secondary)]'
                                       }`}
                                     >
@@ -1895,7 +1895,7 @@ export function LoanCalculatorView({
                                       annualHraReceived: Math.round(gross * 0.5 * (isMetro ? 0.5 : 0.4)),
                                     })
                                   }
-                                  className="text-[11px] font-semibold text-[#5564e8] hover:underline cursor-pointer"
+                                  className="text-[11px] font-semibold text-[#4f5ce3] hover:underline cursor-pointer"
                                 >
                                   Auto-fill 50% Basic &amp; HRA
                                 </button>
@@ -1937,7 +1937,7 @@ export function LoanCalculatorView({
                                   (activeTaxCfg.extraOldRegimeDeductions ?? 0) + 25000,
                               })
                             }
-                            className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#5564e8] hover:border-[#5564e8] cursor-pointer"
+                            className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#4f5ce3] hover:border-[#4f5ce3] cursor-pointer"
                           >
                             +₹25k Self 80D
                           </button>
@@ -1949,7 +1949,7 @@ export function LoanCalculatorView({
                                   (activeTaxCfg.extraOldRegimeDeductions ?? 0) + 50000,
                               })
                             }
-                            className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#5564e8] hover:border-[#5564e8] cursor-pointer"
+                            className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#4f5ce3] hover:border-[#4f5ce3] cursor-pointer"
                           >
                             +₹50k Sr. Parents 80D
                           </button>
@@ -1961,7 +1961,7 @@ export function LoanCalculatorView({
                                   (activeTaxCfg.extraOldRegimeDeductions ?? 0) + 50000,
                               })
                             }
-                            className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#5564e8] hover:border-[#5564e8] cursor-pointer"
+                            className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#4f5ce3] hover:border-[#4f5ce3] cursor-pointer"
                           >
                             +₹50k NPS 80CCD(1B)
                           </button>
@@ -1989,11 +1989,11 @@ export function LoanCalculatorView({
                   </div>
 
                   {/* RIGHT CARD: NEW TAX REGIME FACTORS & EXCLUSIONS */}
-                  <div className="rounded-2xl border border-[#5564e8]/30 bg-[var(--surface-card)] p-4 flex flex-col justify-between space-y-3.5 shadow-2xs">
+                  <div className="rounded-2xl border border-[#4f5ce3]/30 bg-[var(--surface-card)] p-4 flex flex-col justify-between space-y-3.5 shadow-2xs">
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
                         <div>
-                          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#5564e8]">
+                          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#4f5ce3]">
                             <Landmark className="h-4 w-4" aria-hidden="true" />
                             New Tax Regime (Default) · Eligible Factors
                           </span>
@@ -2012,7 +2012,7 @@ export function LoanCalculatorView({
                           <span className="text-xs font-semibold text-[var(--text-primary)]">
                             1. Salaried Standard Deduction (Automatic)
                           </span>
-                          <span className="text-xs font-bold tabular-nums text-[#5564e8]">
+                          <span className="text-xs font-bold tabular-nums text-[#4f5ce3]">
                             {fmt(activeRuleSet.newRegime.standardDeductionSalaried)} / yr
                           </span>
                         </div>
@@ -2051,7 +2051,7 @@ export function LoanCalculatorView({
                               onClick={() =>
                                 updateTaxCfg({ employerNps80ccd2: Math.round(empNpsBasicBase * 0.1) })
                               }
-                              className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#5564e8] hover:border-[#5564e8] cursor-pointer"
+                              className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#4f5ce3] hover:border-[#4f5ce3] cursor-pointer"
                             >
                               10% Basic ({fmt(empNpsBasicBase * 0.1)})
                             </button>
@@ -2060,7 +2060,7 @@ export function LoanCalculatorView({
                               onClick={() =>
                                 updateTaxCfg({ employerNps80ccd2: Math.round(empNpsBasicBase * 0.14) })
                               }
-                              className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#5564e8] hover:border-[#5564e8] cursor-pointer"
+                              className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-semibold text-[#4f5ce3] hover:border-[#4f5ce3] cursor-pointer"
                             >
                               14% New Cap ({fmt(empNpsBasicBase * 0.14)})
                             </button>
@@ -2115,11 +2115,11 @@ export function LoanCalculatorView({
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-indigo-50/75 border border-indigo-200 px-3 py-2 flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#5564e8]">
+                    <div className="rounded-xl bg-[#4f5ce3]/10 border border-[#4f5ce3]/25 px-3 py-2 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[#4f5ce3]">
                         Total New Regime Tax Cuts (Yr 1):
                       </span>
-                      <span className="font-extrabold tabular-nums text-[#5564e8]">
+                      <span className="font-extrabold tabular-nums text-[#4f5ce3]">
                         {fmt(newTotalSeg)} / yr
                       </span>
                     </div>
@@ -2168,12 +2168,12 @@ export function LoanCalculatorView({
                     </div>
 
                     {/* Card 2: Yearly Tax With Home Loan (Old Regime) */}
-                    <div className="rounded-2xl border border-[#5564e8]/30 bg-indigo-50/40 p-4 space-y-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5564e8]">
+                    <div className="rounded-2xl border border-[#4f5ce3]/30 bg-[#4f5ce3]/8 p-4 space-y-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#4f5ce3]">
                         2. Tax With Home Loan (Old Regime)
                       </span>
                       <div>
-                        <div className="text-lg font-extrabold tabular-nums text-[#5564e8]">
+                        <div className="text-lg font-extrabold tabular-nums text-[#4f5ce3]">
                           {fmt(taxSummary.year1OldRegimeTaxWithLoan)} / yr
                         </div>
                         <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
@@ -2182,7 +2182,7 @@ export function LoanCalculatorView({
                         </span>
                       </div>
                       {yr1Row && (
-                        <div className="pt-1.5 border-t border-indigo-200/70 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                        <div className="pt-1.5 border-t border-[#4f5ce3]/25 text-[11px] text-[var(--text-secondary)] tabular-nums">
                           Claimed Year 1: 80C <strong>{fmt(yr1Row.eligible80cDeduction)}</strong> + 24(b){' '}
                           <strong>{fmt(yr1Row.eligible24bDeduction)}</strong>
                           {taxSummary.year1HraExemption > 0 && (
@@ -2249,7 +2249,7 @@ export function LoanCalculatorView({
                           {taxSummary.yearsWhereOldWins > 0 && taxSummary.yearsWhereNewWins > 0 ? (
                             <>
                               <strong>Old Regime + Home Loan</strong> is cheaper in{' '}
-                              <strong className="text-[#5564e8]">{taxSummary.yearsWhereOldWins} yrs</strong> (early high-interest years), and{' '}
+                              <strong className="text-[#4f5ce3]">{taxSummary.yearsWhereOldWins} yrs</strong> (early high-interest years), and{' '}
                               <strong>New Regime</strong> is cheaper in{' '}
                               <strong className="text-emerald-700">{taxSummary.yearsWhereNewWins} yrs</strong> as interest tapers.
                             </>
@@ -2424,7 +2424,7 @@ export function LoanCalculatorView({
                   aria-pressed={activeTaxCfg.includeStampDutyInCompletionYear}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     activeTaxCfg.includeStampDutyInCompletionYear
-                      ? 'border-[#5564e8] bg-indigo-50/70 text-[#5564e8]'
+                      ? 'border-[#4f5ce3] bg-[#4f5ce3]/10 text-[#4f5ce3]'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)]'
                   }`}
                 >
@@ -2446,7 +2446,7 @@ export function LoanCalculatorView({
                   aria-pressed={activeTaxCfg.underConstructionMode}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     activeTaxCfg.underConstructionMode
-                      ? 'border-[#5564e8] bg-indigo-50/70 text-[#5564e8]'
+                      ? 'border-[#4f5ce3] bg-[#4f5ce3]/10 text-[#4f5ce3]'
                       : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)]'
                   }`}
                 >
@@ -2513,7 +2513,7 @@ export function LoanCalculatorView({
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] overflow-hidden">
-                    <div className="px-2.5 py-1.5 font-semibold bg-indigo-50/70 text-[#5564e8] border-b border-[var(--border-subtle)]">
+                    <div className="px-2.5 py-1.5 font-semibold bg-[#4f5ce3]/10 text-[#4f5ce3] border-b border-[var(--border-subtle)]">
                       New Tax Regime (u/s 115BAC Default)
                     </div>
                     <table className="w-full">
@@ -2577,7 +2577,7 @@ export function LoanCalculatorView({
                       <td className="py-2 px-3 text-right tabular-nums">
                         {fmt(row.interestPaidThisYear)}
                         {row.preConstructionOneFifthAdded > 0 && (
-                          <span className="block text-[10px] text-[#5564e8]">
+                          <span className="block text-[10px] text-[#4f5ce3]">
                             +{fmt(row.preConstructionOneFifthAdded)} (1/5th)
                           </span>
                         )}
@@ -2834,7 +2834,7 @@ export function LoanCalculatorView({
                               <td className="py-2.5 px-3 text-right tabular-nums text-[var(--text-secondary)]">
                                 {fmt(valRow.cumulativeInterestPaid)}
                               </td>
-                              <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#5564e8]">
+                              <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#4f5ce3]">
                                 {fmt(valRow.totalOutlayAndInterest)}
                               </td>
                               <td className="py-2.5 px-3 text-right tabular-nums font-bold text-[var(--text-primary)]">

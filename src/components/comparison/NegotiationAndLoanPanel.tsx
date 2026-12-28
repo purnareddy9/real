@@ -1,4 +1,4 @@
-import * as React from 'react';
+﻿import * as React from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -1139,7 +1139,7 @@ export function NegotiationAndLoanPanel({
                   disabled={accountsSummary.grossBalance > 0}
                 />
                 {accountsSummary.grossBalance > 0 && (
-                  <span className="block text-[10px] text-[#5564e8]">
+                  <span className="block text-[10px] text-[#4f5ce3]">
                     Synced from My Account Balance ({fmt(accountsSummary.grossBalance)})
                   </span>
                 )}
