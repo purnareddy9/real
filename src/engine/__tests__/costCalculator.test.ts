@@ -13,6 +13,8 @@ import {
   calculateAgreementNegotiationPlan,
   calculateAgreementTaxArbitrage,
   calculateLoanPlan,
+  compareFullRegistrationVsWorkOrder,
+  computeOfferLoanEligibleBreakdown,
 } from '@/engine/loanCalculator';
 import {
   createEmptyCustomTax,
@@ -1043,8 +1045,8 @@ describe('calculatePropertyCost', () => {
     expect(sheet.totalAfterC).toBe(sheet.totalBeforeHandover + 203000);
     expect(sheet.grandTotalRow.label).toBe('Grand Total (A + B + C + D)');
     expect(sheet.grandTotal).toBe(updatedBd.totalEstimatedPurchaseCost);
-    // Default 20% Down Payment on Eligible Project Cost (A + GST) + Unfinanced Reg/C/D
-    const eligibleProjectCost = sheet.subtotalA + updatedBd.gst.amount;
+    // Default 20% Down Payment on Eligible Loan Cost (A + GST + Corpus + Maintenance) + Unfinanced Doc/D
+    const eligibleProjectCost = sheet.subtotalA + updatedBd.gst.amount + 75000 + 108000;
     expect(sheet.downPaymentAmount).toBe(Math.round(eligibleProjectCost * 0.2 * 100) / 100);
     expect(sheet.remainingAmount).toBe(
       Math.round((eligibleProjectCost - sheet.downPaymentAmount) * 100) / 100
@@ -1138,5 +1140,191 @@ describe('calculatePropertyCost', () => {
     expect(decoded?.customerMobile).toBe('9876543210');
     expect(decoded?.discountApplied).toBe(910000);
     expect(decoded?.offer.basicInfo.projectName).toBe('Skyline Heights');
+  });
+
+  it('compares Full Registration (100%) vs 51% Registration + 49% Work Order @ 18% GST and buyer-side compliance rules', () => {
+    // 1) ₹1,00,00,000 flat: 5% GST + 7.5% Reg (12.5% = ₹12,50,000) vs 51% @ 12.5% + 49% @ 18% (15.195% = ₹15,19,500)
+    const default18 = compareFullRegistrationVsWorkOrder({
+      totalPropertyValue: 10000000,
+      executionParty: 'buyer_side',
+      fullRegGstPercent: 5,
+      fullRegStampDutyPercent: 7.5,
+      registrationSharePercent: 51,
+      splitRegGstPercent: 5,
+      splitRegStampDutyPercent: 7.5,
+      workOrderGstPercent: 18,
+      ltvPercent: 80,
+    });
+
+    expect(default18.fullRegTotalTaxes).toBe(1250000);
+    expect(default18.splitRegBase).toBe(5100000);
+    expect(default18.splitWorkOrderBase).toBe(4900000);
+    expect(default18.splitRegGst).toBe(255000);
+    expect(default18.splitRegStampDuty).toBe(382500);
+    expect(default18.splitWorkOrderGst).toBe(882000);
+    expect(default18.splitTotalDirectTaxes).toBe(1519500);
+    expect(default18.taxDeltaWorkOrderMinusFull).toBe(269500); // Work order costs ₹2,69,500 MORE!
+    expect(default18.recommendedApproach).toBe('full_registration');
+    expect(default18.breakEvenWorkOrderTotalTaxPercent).toBe(12.5);
+    expect(default18.lostLoanEligibility).toBe(3920000); // 80L vs 40.8L
+    expect(default18.splitSection194MTds).toBe(0); // ₹49L <= ₹50L threshold
+
+    // 2) Buyer-side on ₹1,10,00,000 where 49% = ₹53,90,000 (> ₹50L triggers Sec 194M 2% TDS) + SRO circle value gap triggers Sec 56(2)(x)
+    const withSroAnd194M = compareFullRegistrationVsWorkOrder({
+      totalPropertyValue: 11000000,
+      executionParty: 'buyer_side',
+      fullRegGstPercent: 5,
+      fullRegStampDutyPercent: 7.5,
+      registrationSharePercent: 51,
+      splitRegGstPercent: 5,
+      splitRegStampDutyPercent: 7.5,
+      workOrderGstPercent: 18,
+      sroGuidelineValue: 6500000, // > 110% of 56,10,000 (61,71,000)
+      buyerMarginalTaxSlabPercent: 31.2,
+    });
+
+    expect(withSroAnd194M.splitSection194MTds).toBe(Math.round(5390000 * 0.02));
+    expect(withSroAnd194M.section56ExposureBase).toBe(6500000 - 5610000);
+    expect(withSroAnd194M.section56EstimatedTax).toBe(Math.round(890000 * 0.312));
+    expect(withSroAnd194M.splitRegStampDuty).toBe(Math.round(6500000 * 0.075));
+
+    // 3) If Work Order GST were 5% (< 12.5% break-even), Work Order saves ₹3,67,500 on ₹1 Cr
+    const lowerRate5 = compareFullRegistrationVsWorkOrder({
+      totalPropertyValue: 10000000,
+      executionParty: 'builder_side',
+      fullRegGstPercent: 5,
+      fullRegStampDutyPercent: 7.5,
+      registrationSharePercent: 51,
+      splitRegGstPercent: 5,
+      splitRegStampDutyPercent: 7.5,
+      workOrderGstPercent: 5,
+    });
+
+    expect(lowerRate5.splitTotalDirectTaxes).toBe(255000 + 382500 + 245000); // 8,82,500
+    expect(lowerRate5.taxDeltaWorkOrderMinusFull).toBe(-367500); // Saves ₹3,67,500
+    expect(lowerRate5.recommendedApproach).toBe('work_order');
+  });
+
+  it('calculates loan percentage on Basic Cost (A) + GST + Corpus Fund + Maintenance (~₹1.06 Cr on Aravindam B6/603)', () => {
+    const offer = createEmptyPropertyOffer('Aravindam/B6/603');
+    offer.basicInfo.flatSizeSft = 1350;
+    offer.basicPrice = { pricePerSft: 6760, totalBasicPrice: 9126000, lastEditedField: 'per_sft' };
+    offer.floorRise = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'per_sft',
+      startingFloor: 6,
+      selectedFloor: 6,
+      rate: 50,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    offer.facingCharges = {
+      applicable: true,
+      includedInQuotedPrice: false,
+      calculationType: 'per_sft',
+      rate: 100,
+      manualOverrideEnabled: false,
+      manualOverrideAmount: 0,
+    };
+    offer.amenitiesAndParking.amenities = { inclusion: 'additional', amount: 600000 };
+    offer.taxMode = 'simplified';
+    offer.gst.applicable = true;
+    offer.gst.percentage = 5;
+    offer.gst.calculationMethod = 'percentage_basic_amenities_floor_facing';
+    offer.registration.applicable = false;
+    offer.additionalExpenses = [
+      createEmptyExpense({
+        id: 'corpus',
+        name: 'Corpus Fund',
+        category: 'Corpus & Maintenance',
+        calculationType: 'per_sft',
+        ratePerSft: 50,
+        amount: 67500,
+      }),
+      createEmptyExpense({
+        id: 'maint',
+        name: 'Maintenance Charges',
+        category: 'Corpus & Maintenance',
+        calculationType: 'per_sft_months',
+        ratePerSft: 3,
+        months: 24,
+        amount: 97200,
+      }),
+      createEmptyExpense({
+        id: 'doc',
+        name: 'Documentation Fee',
+        category: 'Legal & Documentation',
+        calculationType: 'fixed',
+        amount: 20000,
+      }),
+    ];
+
+    const bd = calculatePropertyCost(offer);
+    expect(bd.gst.amount).toBe(496425); // 5% of 99,28,500
+    expect(bd.totalEstimatedPurchaseCost).toBe(10609625); // Grand Total ₹1,06,09,625
+
+    const elig = computeOfferLoanEligibleBreakdown(offer, bd);
+    expect(elig.basicCostA).toBe(9928500);
+    expect(elig.countedGst).toBe(496425);
+    expect(elig.corpusFund).toBe(67500);
+    expect(elig.maintenanceCharges).toBe(97200);
+    expect(elig.eligibleLoanBase).toBe(10589625); // ₹1,05,89,625 (~₹1.06 Cr)
+    expect(elig.nonFinancedExtras).toBe(20000); // Documentation Fee
+
+    const sheet = buildCostSheetData(offer, bd, 'INR', 'indian', { downPaymentPercent: 20 });
+    expect(sheet.downPaymentAmount).toBe(2117925); // 20% of 1,05,89,625
+    expect(sheet.remainingAmount).toBe(8471700); // 80% Loan = ₹84,71,700
+
+    // Compare Option A (80% LTV on A + GST + Corpus + Maint = ₹1,05,89,625)
+    // vs Option B Work Order (max 75% LTV cap on Reg + Work Order Cost = ₹99,28,500)
+    const woCap75 = compareFullRegistrationVsWorkOrder({
+      totalPropertyValue: 9928500,
+      executionParty: 'buyer_side',
+      fullRegGstPercent: 5,
+      fullRegStampDutyPercent: 7.5,
+      registrationSharePercent: 51,
+      splitRegGstPercent: 5,
+      splitRegStampDutyPercent: 7.5,
+      workOrderGstPercent: 18,
+      ltvPercent: 80,
+      additionalLoanEligibleCharges: 164700,
+      includeGstAndExtrasInOptionALoan: true,
+      workOrderIncludesCostInLoan: true,
+      workOrderLtvPercent: 85, // Should strictly clamp at 75% max
+    });
+
+    expect(woCap75.fullRegLoanBase).toBe(10589625);
+    expect(woCap75.fullRegEligibleLoan).toBe(8471700);
+    // Option B Loan Base = 51% Reg (50,63,535) + 5% GST (2,53,176.75) + 49% WO (48,64,965) + 18% WO GST (8,75,693.70) + Corpus+Maint (1,64,700)
+    expect(woCap75.splitLoanBase).toBe(11222070.45);
+    expect(woCap75.splitAppliedLtvPercent).toBe(75);
+    expect(woCap75.splitEligibleLoan).toBe(8416552.84); // 75% of 1,12,22,070.45
+    expect(woCap75.lostLoanEligibility).toBe(55147.16);
+
+    // 85% LTV case (15% Builder Down + 7.5% Reg & Stamp):
+    const wo85 = compareFullRegistrationVsWorkOrder({
+      totalPropertyValue: 9928500,
+      executionParty: 'buyer_side',
+      fullRegGstPercent: 5,
+      fullRegStampDutyPercent: 7.5,
+      registrationSharePercent: 51,
+      splitRegGstPercent: 5,
+      splitRegStampDutyPercent: 7.5,
+      workOrderGstPercent: 18,
+      ltvPercent: 85,
+      additionalLoanEligibleCharges: 164700,
+      includeGstAndExtrasInOptionALoan: true,
+      workOrderIncludesCostInLoan: true,
+      workOrderLtvPercent: 75,
+    });
+    expect(wo85.fullRegDownPaymentPercent).toBe(15);
+    expect(wo85.fullRegEligibleLoan).toBe(Math.round(10589625 * 0.85 * 100) / 100); // ₹90,01,181.25
+    expect(wo85.fullRegBuilderDownPayment).toBe(Math.round(10589625 * 0.15 * 100) / 100); // ₹15,88,443.75
+    expect(wo85.fullRegUnfinancedTaxesAndExtras).toBe(Math.round(9928500 * 0.075 * 100) / 100); // ₹7,44,637.50
+    expect(
+      Math.round((wo85.fullRegBuilderDownPayment + wo85.fullRegUnfinancedTaxesAndExtras) * 100) /
+        100
+    ).toBe(wo85.fullRegUpfrontCash);
   });
 });

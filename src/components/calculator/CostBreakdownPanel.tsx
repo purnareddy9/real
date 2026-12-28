@@ -8,6 +8,12 @@ import type {
   PropertyOffer,
 } from '@/types/property';
 import { resolveExpenseCostSheetSection } from '@/services/costSheetBuilder';
+import { computeOfferLoanEligibleBreakdown } from '@/engine/loanCalculator';
+import {
+  CashReadinessBadge,
+  FundingAccountsSection,
+  useFundingAccountsState,
+} from '@/components/comparison/FundingAccountsSection';
 import { formatCurrency, roundCurrency } from '@/utils/formatters';
 import { Badge, Card, CardContent, CardHeader, CardTitle, Label, NumericTextInput, Select } from '@/components/ui/primitives';
 
@@ -29,18 +35,17 @@ export function CostBreakdownPanel({
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
   const imp = breakdown.impliedPackage;
   const [downPaymentPct, setDownPaymentPct] = React.useState<number>(20);
-  const [dpBasis, setDpBasis] = React.useState<'basic_a_gst' | 'basic_a' | 'a_gst_c' | 'grand_total'>('basic_a_gst');
+  const [dpBasis, setDpBasis] = React.useState<
+    'a_gst_corpus_maint' | 'basic_a_gst' | 'basic_a' | 'a_gst_c' | 'grand_total'
+  >('a_gst_corpus_maint');
   const [panelTab, setPanelTab] = React.useState<'summary' | 'audit' | 'loan'>('summary');
+  const [showAccountsEditor, setShowAccountsEditor] = React.useState(false);
+  const { summary: accountsSummary } = useFundingAccountsState();
 
   const safeDpPct = Math.min(100, Math.max(0, downPaymentPct));
-  const basicA = roundCurrency(
-    (offer.pricingMode === 'all_inclusive' ? breakdown.quotedPackagePrice : breakdown.basicPrice) +
-      breakdown.floorRise.amount +
-      breakdown.facingCharges.amount +
-      breakdown.amenities.totalAdded +
-      breakdown.parking.totalAdded
-  );
-  const countedGstForLoan = breakdown.gst.includedInPackage ? 0 : breakdown.gst.amount;
+  const loanEligible = computeOfferLoanEligibleBreakdown(offer, breakdown);
+  const basicA = loanEligible.basicCostA;
+  const countedGstForLoan = loanEligible.countedGst;
   const secCForLoan = breakdown.otherExpenses.items
     .filter(
       (e) =>
@@ -54,6 +59,8 @@ export function CostBreakdownPanel({
       ? basicA
       : dpBasis === 'basic_a_gst'
       ? roundCurrency(basicA + countedGstForLoan)
+      : dpBasis === 'a_gst_corpus_maint'
+      ? loanEligible.eligibleLoanBase
       : dpBasis === 'a_gst_c'
       ? roundCurrency(basicA + countedGstForLoan + secCForLoan)
       : breakdown.totalEstimatedPurchaseCost;
@@ -435,17 +442,29 @@ export function CostBreakdownPanel({
                   value={dpBasis}
                   onChange={(e) =>
                     setDpBasis(
-                      e.target.value as 'basic_a_gst' | 'basic_a' | 'a_gst_c' | 'grand_total'
+                      e.target.value as
+                        | 'a_gst_corpus_maint'
+                        | 'basic_a_gst'
+                        | 'basic_a'
+                        | 'a_gst_c'
+                        | 'grand_total'
                     )
                   }
                 >
-                  <option value="basic_a_gst">A + GST (Bank Project Cost)</option>
+                  <option value="a_gst_corpus_maint">A + GST + Corpus + Maint.</option>
+                  <option value="basic_a_gst">A + GST (Excl. Corpus/Maint.)</option>
                   <option value="basic_a">Basic (A) only (Excl. GST)</option>
-                  <option value="a_gst_c">A + GST + Sec C (If lender allows)</option>
+                  <option value="a_gst_c">A + GST + Sec C (Incl. Doc Fee)</option>
                   <option value="grand_total">of Grand Total</option>
                 </Select>
               </div>
             </div>
+            <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              Loan Base: <strong className="text-[var(--text-primary)]">{fmt(dpTargetAmount)}</strong>
+              {dpBasis === 'a_gst_corpus_maint' && loanEligible.corpusAndMaintenance > 0 && (
+                <> (Basic A {fmt(basicA)} + GST {fmt(countedGstForLoan)} + Corpus/Maint {fmt(loanEligible.corpusAndMaintenance)})</>
+              )}
+            </p>
             <div className="grid grid-cols-2 gap-2.5 text-xs pt-1">
               <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-2.5">
                 <span className="block text-[var(--text-secondary)]">
@@ -454,6 +473,15 @@ export function CostBreakdownPanel({
                 <span className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
                   {fmt(downPaymentAmount)}
                 </span>
+                {nonLoanableExtras === 0 && (
+                  <CashReadinessBadge
+                    requiredCash={downPaymentAmount}
+                    usableCash={accountsSummary.usableCash}
+                    grossBalance={accountsSummary.grossBalance}
+                    alreadyPaid={accountsSummary.totalAlreadyPaid}
+                    fmt={fmt}
+                  />
+                )}
               </div>
               <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)] p-2.5">
                 <span className="block text-[var(--text-secondary)]">
@@ -480,10 +508,43 @@ export function CostBreakdownPanel({
                     <span className="text-sm font-bold tabular-nums text-amber-950 dark:text-amber-100">
                       {fmt(totalCashRequired)}
                     </span>
+                    <CashReadinessBadge
+                      requiredCash={totalCashRequired}
+                      usableCash={accountsSummary.usableCash}
+                      grossBalance={accountsSummary.grossBalance}
+                      alreadyPaid={accountsSummary.totalAlreadyPaid}
+                      fmt={fmt}
+                    />
                   </div>
                 </>
               )}
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowAccountsEditor((v) => !v)}
+                aria-expanded={showAccountsEditor}
+                className="text-[11px] font-semibold text-[#5564e8] hover:underline cursor-pointer"
+              >
+                {showAccountsEditor
+                  ? 'Hide My Account Balances'
+                  : accountsSummary.grossBalance > 0
+                  ? `Edit My Account Balances (${fmt(accountsSummary.usableCash)} ready)`
+                  : '+ Add My Account Balances to Check Cash Gap'}
+              </button>
+            </div>
+            {showAccountsEditor && (
+              <FundingAccountsSection
+                currency={currency}
+                numberingSystem={numberingSystem}
+                targets={[
+                  {
+                    label: 'Total Cash You Need',
+                    requiredCash: totalCashRequired,
+                  },
+                ]}
+              />
+            )}
             {currency === 'INR' && bankLoanAmount > 7500000 && safeDpPct < 25 && (
               <p className="text-[11px] text-[var(--status-warning)]">
                 Note: For loans above ₹75 lakh, banks commonly cap LTV at 75% (25% down payment).

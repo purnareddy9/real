@@ -2,6 +2,75 @@ import type { PropertyCostBreakdown, PropertyOffer } from '@/types/property';
 import { calculatePropertyCost, type CalculationOptions } from '@/engine/costCalculator';
 import { roundCurrency } from '@/utils/formatters';
 
+export interface OfferLoanEligibleBreakdown {
+  basicCostA: number;
+  countedGst: number;
+  corpusFund: number;
+  maintenanceCharges: number;
+  corpusAndMaintenance: number;
+  eligibleLoanBase: number; // Basic Cost (A) + GST + Corpus Fund + Maintenance Charges
+  nonFinancedExtras: number; // Documentation fee, Reg/Stamp, Utilities & Other
+}
+
+function isCorpusExpense(item: { name?: string }): boolean {
+  return /corpus/i.test(item.name || '');
+}
+
+function isMaintenanceExpense(item: { name?: string }): boolean {
+  return /maint/i.test(item.name || '');
+}
+
+/**
+ * Computes the bank-loan-eligible project base for an offer:
+ * Basic Cost (A) + GST + Corpus Fund + Maintenance Charges,
+ * keeping Documentation fees, Registration/Stamp Duty, and utility charges separate.
+ */
+export function computeOfferLoanEligibleBreakdown(
+  offer: PropertyOffer,
+  breakdown: PropertyCostBreakdown
+): OfferLoanEligibleBreakdown {
+  const basicCostA = roundCurrency(
+    (offer.pricingMode === 'all_inclusive'
+      ? breakdown.quotedPackagePrice
+      : breakdown.basicPrice) +
+      (breakdown.floorRise.includedInPackage ? 0 : breakdown.floorRise.amount) +
+      (breakdown.facingCharges.includedInPackage ? 0 : breakdown.facingCharges.amount) +
+      breakdown.amenities.totalAdded +
+      breakdown.parking.totalAdded
+  );
+
+  const countedGst = breakdown.gst.includedInPackage ? 0 : breakdown.gst.amount;
+
+  let corpusFund = 0;
+  let maintenanceCharges = 0;
+  for (const item of breakdown.otherExpenses.items) {
+    if (!item.countedInTotal || item.includedInQuotedPrice) continue;
+    if (isCorpusExpense(item)) {
+      corpusFund += item.amount;
+    } else if (isMaintenanceExpense(item) || item.category === 'Corpus & Maintenance') {
+      maintenanceCharges += item.amount;
+    }
+  }
+  corpusFund = roundCurrency(corpusFund);
+  maintenanceCharges = roundCurrency(maintenanceCharges);
+  const corpusAndMaintenance = roundCurrency(corpusFund + maintenanceCharges);
+
+  const eligibleLoanBase = roundCurrency(basicCostA + countedGst + corpusAndMaintenance);
+  const nonFinancedExtras = roundCurrency(
+    Math.max(0, breakdown.totalEstimatedPurchaseCost - eligibleLoanBase)
+  );
+
+  return {
+    basicCostA,
+    countedGst,
+    corpusFund,
+    maintenanceCharges,
+    corpusAndMaintenance,
+    eligibleLoanBase,
+    nonFinancedExtras,
+  };
+}
+
 export interface NegotiationScenarioRow {
   targetPackagePrice: number;
   totalPurchaseCost: number;
@@ -480,5 +549,281 @@ export function calculateAgreementTaxArbitrage(
     negotiableReductionFromTaxOnly,
     negotiableReductionTotal,
     fairTiers,
+  };
+}
+
+export type WorkOrderExecutionParty = 'builder_side' | 'buyer_side';
+
+export interface WorkOrderComparisonInput {
+  totalPropertyValue: number;
+  executionParty: WorkOrderExecutionParty;
+  fullRegGstPercent: number;
+  fullRegStampDutyPercent: number;
+  registrationSharePercent: number; // e.g. 51
+  splitRegGstPercent: number; // e.g. 5
+  splitRegStampDutyPercent: number; // e.g. 7.5
+  workOrderGstPercent: number; // e.g. 18
+  workOrderStampDutyPercent?: number; // e.g. 0 or 0.5
+  sroGuidelineValue?: number; // Optional Govt circle value check
+  ltvPercent?: number; // e.g. 80
+  additionalLoanEligibleCharges?: number; // e.g. Corpus Fund + Maintenance Charges
+  includeGstAndExtrasInOptionALoan?: boolean; // Bank LTV on Basic + GST + Corpus + Maint
+  workOrderIncludesCostInLoan?: boolean; // Bank funds (Reg + Work Order Cost) up to 75% max
+  workOrderLtvPercent?: number; // Default 75 (capped at 75% max)
+  bankFinancesBuilderWorkOrder?: boolean; // Legacy alias for builder_side composite loan
+  buyerMarginalTaxSlabPercent?: number; // e.g. 31.2 for Sec 56(2)(x) risk
+}
+
+export interface WorkOrderComparisonResult {
+  totalPropertyValue: number;
+  registrationSharePercent: number;
+  workOrderSharePercent: number;
+
+  // Option A: Full 100% Registration
+  fullRegBase: number;
+  fullRegGst: number;
+  fullRegStampDuty: number;
+  fullRegTotalTaxes: number;
+  fullRegEffectiveTaxPercent: number;
+  fullRegGrandTotal: number;
+  fullRegLoanBase: number;
+  fullRegDownPaymentPercent: number;
+  fullRegBuilderDownPayment: number;
+  fullRegUnfinancedTaxesAndExtras: number;
+  fullRegEligibleLoan: number;
+  fullRegUpfrontCash: number;
+  fullRegSection194IaTds: number;
+
+  // Option B: Split Registration + Work Order
+  splitRegBase: number;
+  splitWorkOrderBase: number;
+  stampDutyAssessmentBase: number;
+  splitRegGst: number;
+  splitRegStampDuty: number;
+  splitWorkOrderGst: number;
+  splitWorkOrderStampDuty: number;
+  splitTotalDirectTaxes: number;
+  section56ExposureBase: number;
+  section56EstimatedTax: number;
+  splitTotalTaxesInclRisk: number;
+  splitEffectiveTaxPercent: number;
+  splitGrandTotal: number;
+  splitLoanBase: number;
+  splitAppliedLtvPercent: number;
+  splitDownPaymentPercent: number;
+  splitLoanBaseDownPayment: number;
+  splitUnfinancedTaxesAndExtras: number;
+  splitEligibleLoan: number;
+  splitUpfrontCash: number;
+  splitSection194IaTds: number;
+  splitSection194MTds: number;
+
+  // Comparison & Break-even
+  taxDeltaWorkOrderMinusFull: number; // >0 means Work Order costs MORE; <0 means Work Order SAVES
+  directTaxDeltaOnly: number;
+  extraCashRequiredForWorkOrder: number;
+  lostLoanEligibility: number;
+  breakEvenWorkOrderTotalTaxPercent: number;
+  recommendedApproach: 'full_registration' | 'work_order' | 'tie';
+  verdictHeadline: string;
+  verdictReason: string;
+}
+
+/**
+ * Compares 100% Full Registration vs a Split Registration + Work Order structure
+ * (e.g., 51% Registration + 49% Work Order @ 18% GST), distributing all GST, Stamp Duty,
+ * Section 56(2)(x) circle-rate income tax risk, Section 194-IA/194M TDS obligations, and
+ * home loan LTV / upfront cash implications.
+ */
+export function compareFullRegistrationVsWorkOrder(
+  input: WorkOrderComparisonInput
+): WorkOrderComparisonResult {
+  const totalVal = Math.max(0, roundCurrency(input.totalPropertyValue || 0));
+  const regSharePct = Math.max(1, Math.min(99, Number(input.registrationSharePercent || 51)));
+  const woSharePct = Math.round((100 - regSharePct) * 100) / 100;
+
+  const fullGstPct = Math.max(0, Number(input.fullRegGstPercent || 0));
+  const fullRegPct = Math.max(0, Number(input.fullRegStampDutyPercent || 0));
+  const splitGstPct = Math.max(0, Number(input.splitRegGstPercent || 0));
+  const splitRegPct = Math.max(0, Number(input.splitRegStampDutyPercent || 0));
+  const woGstPct = Math.max(0, Number(input.workOrderGstPercent || 0));
+  const woStampPct = Math.max(0, Number(input.workOrderStampDutyPercent || 0));
+  const ltvPct = Math.max(0, Math.min(100, Number(input.ltvPercent ?? 80)));
+  const sroVal = Math.max(0, roundCurrency(input.sroGuidelineValue || 0));
+  const buyerSlabPct = Math.max(0, Math.min(60, Number(input.buyerMarginalTaxSlabPercent ?? 31.2)));
+
+  // Option A: Full 100% Registration
+  const fullRegGst = roundCurrency(totalVal * (fullGstPct / 100));
+  const fullRegStampDuty = roundCurrency(totalVal * (fullRegPct / 100));
+  const fullRegTotalTaxes = roundCurrency(fullRegGst + fullRegStampDuty);
+  const fullRegEffectiveTaxPercent =
+    totalVal > 0 ? Math.round((fullRegTotalTaxes / totalVal) * 100000) / 1000 : 0;
+  const corpusAndMaint = Math.max(0, roundCurrency(input.additionalLoanEligibleCharges || 0));
+  const fullRegGrandTotal = roundCurrency(totalVal + corpusAndMaint + fullRegTotalTaxes);
+  const fullRegLoanBase = input.includeGstAndExtrasInOptionALoan
+    ? roundCurrency(totalVal + fullRegGst + corpusAndMaint)
+    : totalVal;
+  const fullRegEligibleLoan = roundCurrency(fullRegLoanBase * (ltvPct / 100));
+  const fullRegDownPaymentPercent = roundCurrency(100 - ltvPct);
+  const fullRegBuilderDownPayment = roundCurrency(fullRegLoanBase - fullRegEligibleLoan);
+  const fullRegUnfinancedTaxesAndExtras = roundCurrency(
+    Math.max(0, fullRegGrandTotal - fullRegLoanBase)
+  );
+  const fullRegUpfrontCash = roundCurrency(
+    fullRegBuilderDownPayment + fullRegUnfinancedTaxesAndExtras
+  );
+  const fullRegSection194IaTds =
+    totalVal >= 5000000 ? roundCurrency(totalVal * 0.01) : 0;
+
+  // Option B: Split Registration (e.g. 51%) + Work Order (e.g. 49%)
+  const splitRegBase = roundCurrency(totalVal * (regSharePct / 100));
+  const splitWorkOrderBase = roundCurrency(totalVal - splitRegBase);
+  const stampDutyAssessmentBase = Math.max(splitRegBase, sroVal);
+
+  const splitRegGst = roundCurrency(splitRegBase * (splitGstPct / 100));
+  const splitRegStampDuty = roundCurrency(stampDutyAssessmentBase * (splitRegPct / 100));
+  const splitWorkOrderGst = roundCurrency(splitWorkOrderBase * (woGstPct / 100));
+  const splitWorkOrderStampDuty = roundCurrency(splitWorkOrderBase * (woStampPct / 100));
+  const splitTotalDirectTaxes = roundCurrency(
+    splitRegGst + splitRegStampDuty + splitWorkOrderGst + splitWorkOrderStampDuty
+  );
+
+  // Sec 56(2)(x) Income Tax trigger when SRO Guideline Value > 110% of Registered Price (diff > ₹50k)
+  const safeHarborThreshold = roundCurrency(splitRegBase * 1.1);
+  const section56ExposureBase =
+    sroVal > 0 && sroVal > safeHarborThreshold && sroVal - splitRegBase > 50000
+      ? roundCurrency(sroVal - splitRegBase)
+      : 0;
+  const section56EstimatedTax =
+    section56ExposureBase > 0
+      ? roundCurrency(section56ExposureBase * (buyerSlabPct / 100))
+      : 0;
+
+  const splitTotalTaxesInclRisk = roundCurrency(splitTotalDirectTaxes + section56EstimatedTax);
+  const splitEffectiveTaxPercent =
+    totalVal > 0 ? Math.round((splitTotalTaxesInclRisk / totalVal) * 100000) / 1000 : 0;
+  const splitGrandTotal = roundCurrency(totalVal + corpusAndMaint + splitTotalTaxesInclRisk);
+
+  const woLtvPct = Math.max(0, Math.min(75, Number(input.workOrderLtvPercent ?? 75)));
+  const financeCompositeWo =
+    Boolean(input.workOrderIncludesCostInLoan) ||
+    (input.executionParty === 'builder_side' && Boolean(input.bankFinancesBuilderWorkOrder));
+  const splitLoanBase = financeCompositeWo
+    ? input.includeGstAndExtrasInOptionALoan
+      ? roundCurrency(totalVal + splitRegGst + splitWorkOrderGst + corpusAndMaint)
+      : totalVal
+    : input.includeGstAndExtrasInOptionALoan
+    ? roundCurrency(splitRegBase + splitRegGst + corpusAndMaint)
+    : splitRegBase;
+  const splitAppliedLtvPercent = financeCompositeWo ? woLtvPct : ltvPct;
+  const splitEligibleLoan = roundCurrency(splitLoanBase * (splitAppliedLtvPercent / 100));
+  const splitDownPaymentPercent = roundCurrency(100 - splitAppliedLtvPercent);
+  const splitLoanBaseDownPayment = roundCurrency(splitLoanBase - splitEligibleLoan);
+  const splitUnfinancedTaxesAndExtras = roundCurrency(
+    Math.max(0, splitGrandTotal - splitLoanBase)
+  );
+  const splitUpfrontCash = roundCurrency(
+    splitLoanBaseDownPayment + splitUnfinancedTaxesAndExtras
+  );
+
+  const splitSection194IaTds =
+    splitRegBase >= 5000000 ? roundCurrency(splitRegBase * 0.01) : 0;
+  // Sec 194M: 2% TDS when an individual/HUF pays > ₹50L in a FY to a contractor
+  const splitSection194MTds =
+    input.executionParty === 'buyer_side' && splitWorkOrderBase > 5000000
+      ? roundCurrency(splitWorkOrderBase * 0.02)
+      : 0;
+
+  const directTaxDeltaOnly = roundCurrency(splitTotalDirectTaxes - fullRegTotalTaxes);
+  const taxDeltaWorkOrderMinusFull = roundCurrency(splitTotalTaxesInclRisk - fullRegTotalTaxes);
+  const extraCashRequiredForWorkOrder = roundCurrency(splitUpfrontCash - fullRegUpfrontCash);
+  const lostLoanEligibility = roundCurrency(fullRegEligibleLoan - splitEligibleLoan);
+
+  const fullCombinedPct = fullGstPct + fullRegPct;
+  const splitRegCombinedPct = splitGstPct + splitRegPct;
+  // Break-even Work Order total % where Option B tax == Option A tax
+  const breakEvenWorkOrderTotalTaxPercent =
+    woSharePct > 0
+      ? Math.max(
+          0,
+          Math.round(
+            ((fullCombinedPct - (regSharePct / 100) * splitRegCombinedPct) / (woSharePct / 100)) *
+              100
+          ) / 100
+        )
+      : 0;
+
+  let recommendedApproach: WorkOrderComparisonResult['recommendedApproach'] = 'tie';
+  let verdictHeadline = 'Both Options Have Identical Total Taxes';
+  let verdictReason =
+    'Direct taxes are equal across both structures; compare home loan eligibility and documentation safety.';
+
+  const roundedDeltaText = `₹${Math.round(Math.abs(taxDeltaWorkOrderMinusFull)).toLocaleString('en-IN')}`;
+  if (taxDeltaWorkOrderMinusFull > 0) {
+    recommendedApproach = 'full_registration';
+    verdictHeadline = 'Go With Full 100% Registration Value';
+    verdictReason =
+      input.executionParty === 'buyer_side'
+        ? `Full registration saves you ${roundedDeltaText} in taxes vs buyer-side Work Order (${woGstPct}% works-contract GST exceeds ${fullCombinedPct}% combined GST+Reg), keeps higher bank loan eligibility, and avoids Sec 194M / 56(2)(x) compliance risk.`
+        : `Full registration saves you ${roundedDeltaText} in direct taxes because ${woGstPct}% Work Order GST is higher than ${fullCombinedPct}% combined builder GST + Stamp Duty.`;
+  } else if (taxDeltaWorkOrderMinusFull < 0) {
+    recommendedApproach = 'work_order';
+    verdictHeadline =
+      input.executionParty === 'buyer_side'
+        ? 'Work Order Saves Tax Only On Paper — Check Cash & Risk'
+        : 'Work Order Split Saves Direct Taxes';
+    verdictReason =
+      input.executionParty === 'buyer_side'
+        ? `At ${woGstPct}% Work Order rate (< ${breakEvenWorkOrderTotalTaxPercent}% break-even), taxes are lower by ${roundedDeltaText}, but a buyer-side work order still lowers bank loan eligibility (${splitAppliedLtvPercent}% cap / no GST-corpus funding), requires extra upfront cash, and mandates contractor GST invoices.`
+        : `At ${woGstPct}% Work Order GST (< ${breakEvenWorkOrderTotalTaxPercent}% break-even), the ${regSharePct}/${woSharePct} split saves ${roundedDeltaText} in direct taxes.`;
+  }
+
+  return {
+    totalPropertyValue: totalVal,
+    registrationSharePercent: regSharePct,
+    workOrderSharePercent: woSharePct,
+    fullRegBase: totalVal,
+    fullRegGst,
+    fullRegStampDuty,
+    fullRegTotalTaxes,
+    fullRegEffectiveTaxPercent,
+    fullRegGrandTotal,
+    fullRegLoanBase,
+    fullRegDownPaymentPercent,
+    fullRegBuilderDownPayment,
+    fullRegUnfinancedTaxesAndExtras,
+    fullRegEligibleLoan,
+    fullRegUpfrontCash,
+    fullRegSection194IaTds,
+    splitRegBase,
+    splitWorkOrderBase,
+    stampDutyAssessmentBase,
+    splitRegGst,
+    splitRegStampDuty,
+    splitWorkOrderGst,
+    splitWorkOrderStampDuty,
+    splitTotalDirectTaxes,
+    section56ExposureBase,
+    section56EstimatedTax,
+    splitTotalTaxesInclRisk,
+    splitEffectiveTaxPercent,
+    splitGrandTotal,
+    splitLoanBase,
+    splitAppliedLtvPercent,
+    splitDownPaymentPercent,
+    splitLoanBaseDownPayment,
+    splitUnfinancedTaxesAndExtras,
+    splitEligibleLoan,
+    splitUpfrontCash,
+    splitSection194IaTds,
+    splitSection194MTds,
+    taxDeltaWorkOrderMinusFull,
+    directTaxDeltaOnly,
+    extraCashRequiredForWorkOrder,
+    lostLoanEligibility,
+    breakEvenWorkOrderTotalTaxPercent,
+    recommendedApproach,
+    verdictHeadline,
+    verdictReason,
   };
 }

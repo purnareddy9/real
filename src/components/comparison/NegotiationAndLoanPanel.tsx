@@ -16,9 +16,15 @@ import {
   buildNegotiationScenarios,
   calculateAgreementTaxArbitrage,
   calculateLoanPlan,
+  computeOfferLoanEligibleBreakdown,
   type FullTaxBasisMode,
 } from '@/engine/loanCalculator';
 import { formatCurrency, formatPercent, roundCurrency } from '@/utils/formatters';
+import {
+  CashReadinessBadge,
+  FundingAccountsSection,
+  useFundingAccountsState,
+} from '@/components/comparison/FundingAccountsSection';
 import {
   Badge,
   Button,
@@ -280,23 +286,11 @@ export function NegotiationAndLoanPanel({
 
   const loanItem = items.find((i) => i.offer.id === loanOfferId) ?? items[0];
 
-  const defaultPropVal = loanItem
-    ? loanItem.offer.pricingMode === 'all_inclusive'
-      ? loanItem.breakdown.quotedPackagePrice
-      : roundCurrency(
-          loanItem.breakdown.basicPrice +
-            loanItem.breakdown.floorRise.amount +
-            loanItem.breakdown.facingCharges.amount +
-            loanItem.breakdown.amenities.totalAdded +
-            loanItem.breakdown.parking.totalAdded
-        )
-    : 0;
-
-  const defaultNonFinanced = loanItem
-    ? roundCurrency(
-        loanItem.breakdown.totalEstimatedPurchaseCost - defaultPropVal
-      )
-    : 0;
+  const loanEligible = loanItem
+    ? computeOfferLoanEligibleBreakdown(loanItem.offer, loanItem.breakdown)
+    : null;
+  const defaultPropVal = loanEligible ? loanEligible.eligibleLoanBase : 0;
+  const defaultNonFinanced = loanEligible ? loanEligible.nonFinancedExtras : 0;
 
   const [eligiblePropertyValue, setEligiblePropertyValue] = React.useState<number>(defaultPropVal);
   const [nonFinancedCashExtras, setNonFinancedCashExtras] = React.useState<number>(defaultNonFinanced);
@@ -306,25 +300,23 @@ export function NegotiationAndLoanPanel({
   const [annualInterestRatePercent, setAnnualInterestRatePercent] = React.useState<number>(8.5);
   const [tenureYears, setTenureYears] = React.useState<number>(25);
   const [monthlyNetIncome, setMonthlyNetIncome] = React.useState<number>(125000);
+  const { summary: accountsSummary } = useFundingAccountsState();
+
+  const effectiveTotalSavings =
+    accountsSummary.grossBalance > 0 ? accountsSummary.grossBalance : totalSavingsAvailable;
+  const effectiveReserve =
+    accountsSummary.grossBalance > 0
+      ? accountsSummary.emergencyReserve
+      : emergencyReserveToKeep;
 
   // Sync property value & cash extras when user switches selected offer
   const handleSelectLoanOffer = (id: string) => {
     setLoanOfferId(id);
     const found = items.find((i) => i.offer.id === id);
     if (!found) return;
-    const pv =
-      found.offer.pricingMode === 'all_inclusive'
-        ? found.breakdown.quotedPackagePrice
-        : roundCurrency(
-            found.breakdown.basicPrice +
-              found.breakdown.floorRise.amount +
-              found.breakdown.facingCharges.amount +
-              found.breakdown.amenities.totalAdded +
-              found.breakdown.parking.totalAdded
-          );
-    const extras = roundCurrency(Math.max(0, found.breakdown.totalEstimatedPurchaseCost - pv));
-    setEligiblePropertyValue(pv);
-    setNonFinancedCashExtras(extras);
+    const elig = computeOfferLoanEligibleBreakdown(found.offer, found.breakdown);
+    setEligiblePropertyValue(elig.eligibleLoanBase);
+    setNonFinancedCashExtras(elig.nonFinancedExtras);
   };
 
   const loanResult = React.useMemo(
@@ -333,8 +325,8 @@ export function NegotiationAndLoanPanel({
         eligiblePropertyValue,
         nonFinancedCashExtras,
         maxLtvPercent,
-        totalSavingsAvailable,
-        emergencyReserveToKeep,
+        totalSavingsAvailable: effectiveTotalSavings,
+        emergencyReserveToKeep: effectiveReserve,
         annualInterestRatePercent,
         tenureYears,
         monthlyNetIncome,
@@ -343,8 +335,8 @@ export function NegotiationAndLoanPanel({
       eligiblePropertyValue,
       nonFinancedCashExtras,
       maxLtvPercent,
-      totalSavingsAvailable,
-      emergencyReserveToKeep,
+      effectiveTotalSavings,
+      effectiveReserve,
       annualInterestRatePercent,
       tenureYears,
       monthlyNetIncome,
@@ -1101,7 +1093,7 @@ export function NegotiationAndLoanPanel({
 
               <div className="space-y-1">
                 <Label htmlFor="loan-prop-val" className="text-xs">
-                  Bank-Eligible Property Value ({currency})
+                  Loan-Eligible Base (A + GST + Corpus + Maint., {currency})
                 </Label>
                 <NumericTextInput
                   id="loan-prop-val"
@@ -1135,22 +1127,33 @@ export function NegotiationAndLoanPanel({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="loan-savings" className="text-xs">Total Savings Available ({currency})</Label>
+                <Label htmlFor="loan-savings" className="text-xs">
+                  Total Savings Available ({currency})
+                </Label>
                 <NumericTextInput
                   id="loan-savings"
                   className="min-h-9"
-                  value={totalSavingsAvailable}
+                  value={effectiveTotalSavings}
                   onValueChange={setTotalSavingsAvailable}
+                  disabled={accountsSummary.grossBalance > 0}
                 />
+                {accountsSummary.grossBalance > 0 && (
+                  <span className="block text-[10px] text-[#5564e8]">
+                    Synced from My Accounts below ({fmt(accountsSummary.grossBalance)})
+                  </span>
+                )}
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="loan-reserve" className="text-xs">Emergency Reserve to Keep ({currency})</Label>
+                <Label htmlFor="loan-reserve" className="text-xs">
+                  Emergency Reserve to Keep ({currency})
+                </Label>
                 <NumericTextInput
                   id="loan-reserve"
                   className="min-h-9"
-                  value={emergencyReserveToKeep}
+                  value={effectiveReserve}
                   onValueChange={setEmergencyReserveToKeep}
+                  disabled={accountsSummary.grossBalance > 0}
                 />
               </div>
 
@@ -1200,36 +1203,54 @@ export function NegotiationAndLoanPanel({
               <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3">
                 <span className="text-xs text-[var(--text-secondary)]">Total Upfront Cash Needed</span>
                 <p className="mt-1 text-lg font-bold tabular-nums">{fmt(loanResult.totalCashRequiredUpfront)}</p>
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  Down {fmt(loanResult.minimumDownPayment)} + Extras {fmt(loanResult.nonFinancedCashExtras)}
+                <span className="block text-[11px] text-[var(--text-muted)]">
+                  {roundCurrency(100 - maxLtvPercent)}% Builder Down {fmt(loanResult.minimumDownPayment)} + Reg/Extras {fmt(loanResult.nonFinancedCashExtras)}
                 </span>
+                <CashReadinessBadge
+                  requiredCash={loanResult.totalCashRequiredUpfront}
+                  usableCash={accountsSummary.usableCash}
+                  grossBalance={accountsSummary.grossBalance}
+                  alreadyPaid={accountsSummary.totalAlreadyPaid}
+                  fmt={fmt}
+                />
               </div>
 
-              <div
-                className={`rounded-lg border p-3 ${
-                  loanResult.cashSurplusOrShortfall < 0
-                    ? 'border-red-500/30 bg-[var(--status-danger-bg)]'
-                    : 'border-emerald-500/30 bg-[var(--status-success-bg)]'
-                }`}
-              >
-                <span className="text-xs font-medium">
-                  {loanResult.cashSurplusOrShortfall < 0 ? 'Cash Shortfall' : 'Cash Surplus After Reserve'}
-                </span>
-                <p
-                  className={`mt-1 text-lg font-bold tabular-nums ${
-                    loanResult.cashSurplusOrShortfall < 0
-                      ? 'text-[var(--status-danger)]'
-                      : 'text-[var(--status-success)]'
-                  }`}
-                >
-                  {loanResult.cashSurplusOrShortfall < 0
-                    ? `−${fmt(Math.abs(loanResult.cashSurplusOrShortfall))}`
-                    : `+${fmt(loanResult.cashSurplusOrShortfall)}`}
-                </p>
-                <span className="text-[11px] text-[var(--text-secondary)]">
-                  Usable savings: {fmt(loanResult.usableOwnContribution)}
-                </span>
-              </div>
+              {(() => {
+                const netRemainingToPay = Math.max(
+                  0,
+                  roundCurrency(loanResult.totalCashRequiredUpfront - accountsSummary.totalAlreadyPaid)
+                );
+                const netSurplusOrShortfall = roundCurrency(
+                  loanResult.usableOwnContribution - netRemainingToPay
+                );
+                return (
+                  <div
+                    className={`rounded-lg border p-3 ${
+                      netSurplusOrShortfall < 0
+                        ? 'border-red-500/30 bg-[var(--status-danger-bg)]'
+                        : 'border-emerald-500/30 bg-[var(--status-success-bg)]'
+                    }`}
+                  >
+                    <span className="text-xs font-medium">
+                      {netSurplusOrShortfall < 0 ? 'Cash Shortfall' : 'Cash Surplus After Reserve'}
+                    </span>
+                    <p
+                      className={`mt-1 text-lg font-bold tabular-nums ${
+                        netSurplusOrShortfall < 0
+                          ? 'text-[var(--status-danger)]'
+                          : 'text-[var(--status-success)]'
+                      }`}
+                    >
+                      {netSurplusOrShortfall < 0
+                        ? `−${fmt(Math.abs(netSurplusOrShortfall))}`
+                        : `+${fmt(netSurplusOrShortfall)}`}
+                    </p>
+                    <span className="text-[11px] text-[var(--text-secondary)]">
+                      Usable savings: {fmt(loanResult.usableOwnContribution)}
+                    </span>
+                  </div>
+                );
+              })()}
 
               <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3">
                 <span className="text-xs text-[var(--text-secondary)]">Estimated Monthly EMI</span>
@@ -1242,14 +1263,37 @@ export function NegotiationAndLoanPanel({
               </div>
             </div>
 
-            {loanResult.cashSurplusOrShortfall < 0 && (
+            {roundCurrency(
+              loanResult.usableOwnContribution -
+                Math.max(0, loanResult.totalCashRequiredUpfront - accountsSummary.totalAlreadyPaid)
+            ) < 0 && (
               <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
-                  Your usable savings ({fmt(loanResult.usableOwnContribution)}) fall short of the required upfront cash ({fmt(loanResult.totalCashRequiredUpfront)}) by {fmt(Math.abs(loanResult.cashSurplusOrShortfall))}. Adjust LTV %, emergency reserve, or negotiate a lower purchase price.
+                  Your usable savings ({fmt(loanResult.usableOwnContribution)}) fall short of the remaining cash needed ({fmt(Math.max(0, roundCurrency(loanResult.totalCashRequiredUpfront - accountsSummary.totalAlreadyPaid)))}) by{' '}
+                  {fmt(
+                    Math.abs(
+                      roundCurrency(
+                        loanResult.usableOwnContribution -
+                          Math.max(0, loanResult.totalCashRequiredUpfront - accountsSummary.totalAlreadyPaid)
+                      )
+                    )
+                  )}
+                  . Adjust LTV %, emergency reserve, paid advances, or negotiate a lower purchase price.
                 </span>
               </div>
             )}
+
+            <FundingAccountsSection
+              currency={currency}
+              numberingSystem={numberingSystem}
+              targets={[
+                {
+                  label: 'Loan Planner Total Upfront Cash Needed',
+                  requiredCash: loanResult.totalCashRequiredUpfront,
+                },
+              ]}
+            />
           </CardContent>
         )}
       </Card>

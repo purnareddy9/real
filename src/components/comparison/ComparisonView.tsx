@@ -57,6 +57,7 @@ import { formatCurrency, formatNumber, formatPercent } from '@/utils/formatters'
 import { HeadToHeadCard } from '@/components/comparison/HeadToHeadCard';
 import { ImportCsvModal } from '@/components/comparison/ImportCsvModal';
 import { NegotiationAndLoanPanel } from '@/components/comparison/NegotiationAndLoanPanel';
+import { WorkOrderComparisonPanel } from '@/components/comparison/WorkOrderComparisonPanel';
 import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
 import { ClientQuoteShareModal } from '@/components/property/ClientQuoteShareModal';
 import type { SharedQuotePayload } from '@/services/quoteShareService';
@@ -136,9 +137,9 @@ export function ComparisonView({
   const [printingOfferId, setPrintingOfferId] = React.useState<string | null>(null);
   const [sharingOfferId, setSharingOfferId] = React.useState<string | null>(null);
   const [studioOfferId, setStudioOfferId] = React.useState<string>('');
-  const [deepDiveTab, setDeepDiveTab] = React.useState<'head_to_head' | 'matrix' | 'negotiation'>(
-    'head_to_head'
-  );
+  const [deepDiveTab, setDeepDiveTab] = React.useState<
+    'head_to_head' | 'matrix' | 'negotiation' | 'work_order'
+  >('head_to_head');
   const [copiedCsv, setCopiedCsv] = React.useState(false);
 
   const selectedStudioOffer = React.useMemo(
@@ -1144,6 +1145,20 @@ export function ComparisonView({
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           Negotiation, Lower Agreement &amp; Loan Room
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={deepDiveTab === 'work_order'}
+          onClick={() => setDeepDiveTab('work_order')}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+            deepDiveTab === 'work_order'
+              ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Scale className="h-4 w-4" aria-hidden="true" />
+          Work Order vs Full Reg (51/49)
+        </button>
       </div>
 
       {/* Main Comparison Table (Tab 2) */}
@@ -1484,6 +1499,14 @@ export function ComparisonView({
       {/* Negotiation Target Simulator & Loan Planner (Tab 3) */}
       <div className={deepDiveTab === 'negotiation' ? 'block' : 'hidden'}>
         <NegotiationAndLoanPanel
+          items={analysis.items}
+          currency={currency}
+          numberingSystem={numberingSystem}
+        />
+      </div>
+
+      <div className={deepDiveTab === 'work_order' ? 'block' : 'hidden'}>
+        <WorkOrderComparisonPanel
           items={analysis.items}
           currency={currency}
           numberingSystem={numberingSystem}

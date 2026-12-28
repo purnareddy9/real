@@ -125,6 +125,7 @@ describe('UI render smoke tests', () => {
     expect(compareHtml).toContain('Comparison Overview');
     expect(compareHtml).toContain('Client Quote Studio');
     expect(compareHtml).toContain('Send Quote');
+    expect(compareHtml).toContain('Work Order vs Full Reg (51/49)');
 
     const calcHtml = renderToString(
       <StandaloneCalculatorView
