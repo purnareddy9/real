@@ -15,7 +15,7 @@ export function SiteFooter({ onNavigateTarget }: SiteFooterProps) {
   return (
     <footer
       aria-label="Site Footer"
-      className="no-print mt-12 border-t border-[var(--border-subtle)] bg-[var(--surface-card)]/90 backdrop-blur-md"
+      className="no-print relative z-10 mt-12 border-t border-white/75 dark:border-slate-800/70 bg-white/45 dark:bg-slate-950/48 backdrop-blur-md"
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

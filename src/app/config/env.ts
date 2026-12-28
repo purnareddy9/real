@@ -35,7 +35,7 @@ export const appEnv: AppEnvironment = Object.freeze({
   enableAnalytics: readBoolEnv(metaEnv.VITE_ENABLE_ANALYTICS as string | undefined, false),
   analyticsId: readStrEnv(metaEnv.VITE_ANALYTICS_ID as string | undefined, ''),
   enableAds: readBoolEnv(metaEnv.VITE_ENABLE_ADS as string | undefined, false),
-  enableAdsTestMode: readBoolEnv(metaEnv.VITE_ADS_TEST_MODE as string | undefined, false),
+  enableAdsTestMode: readBoolEnv(metaEnv.VITE_ADS_TEST_MODE as string | undefined, true),
   enableAffiliateAds: readBoolEnv(metaEnv.VITE_ENABLE_AFFILIATE_ADS as string | undefined, false),
   enableSponsoredAds: readBoolEnv(metaEnv.VITE_ENABLE_SPONSORED_ADS as string | undefined, false),
   adsProvider: readStrEnv(metaEnv.VITE_ADS_PROVIDER as string | undefined, 'none'),

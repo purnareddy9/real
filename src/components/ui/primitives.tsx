@@ -152,7 +152,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      'flex min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3.5 py-2 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:bg-[var(--surface-card)] focus:border-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-[var(--status-danger)]',
+      'flex min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-white/55 dark:bg-slate-900/50 backdrop-blur-xs px-3.5 py-2 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:bg-white/85 dark:focus:bg-slate-900/80 focus:border-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-[var(--status-danger)]',
       className
     )}
     {...props}
@@ -270,7 +270,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      'flex min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3.5 py-2 text-base sm:text-sm text-[var(--text-primary)] transition-colors focus:bg-[var(--surface-card)] focus:border-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
+      'flex min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-white/55 dark:bg-slate-900/50 backdrop-blur-xs px-3.5 py-2 text-base sm:text-sm text-[var(--text-primary)] transition-colors focus:bg-white/85 dark:focus:bg-slate-900/80 focus:border-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
       className
     )}
     {...props}
@@ -287,7 +287,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      'flex min-h-20 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
+      'flex min-h-20 w-full rounded-lg border border-[var(--border-strong)] bg-white/55 dark:bg-slate-900/50 backdrop-blur-xs px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:bg-white/85 dark:focus:bg-slate-900/80 focus:border-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-50',
       className
     )}
     {...props}

@@ -16,6 +16,12 @@ export {
 export { AdSlot, type AdSlotProps } from '@/features/ads/AdSlot';
 export { SampleAdPreview } from '@/features/ads/components/SampleAdPreview';
 export {
+  SAMPLE_AD_CREATIVES,
+  getSampleCreativeForSlot,
+  type SampleAdCreative,
+  type SampleCreativeMediaKind,
+} from '@/features/ads/sampleCreatives';
+export {
   AFFILIATE_DISCLOSURE_TEXT,
   SPONSORED_BADGE_TEXT,
   type AdCategory,

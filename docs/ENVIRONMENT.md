@@ -25,12 +25,12 @@ All runtime flags are strongly typed in [`src/vite-env.d.ts`](../src/vite-env.d.
 
 ---
 
-## Advertising & Monetization Flags (All Disabled by Default)
+## Advertising & Monetization Flags (Live Ads Disabled by Default)
 
 | Variable | Type | Default | Description |
 | --- | --- | --- | --- |
 | `VITE_ENABLE_ADS` | `boolean` | `false` | Master switch enabling live ad placements |
-| `VITE_ADS_TEST_MODE` | `boolean` | `false` | Renders clearly labelled `SAMPLE ADVERTISEMENT` containers without loading external ad scripts |
+| `VITE_ADS_TEST_MODE` | `boolean` | `true` | Renders clearly labelled `SAMPLE ADVERTISEMENT` cards (local JPG/GIF assets) without external scripts. **Set to `false` for clean ad-free or live production builds.** |
 | `VITE_ENABLE_AFFILIATE_ADS` | `boolean` | `false` | Enables `affiliate` category slots when ads are active |
 | `VITE_ENABLE_SPONSORED_ADS` | `boolean` | `false` | Enables `sponsored` category slots when ads are active |
 | `VITE_ADS_PROVIDER` | `"none" \| "adsense" \| "gam" \| "media_net" \| "direct_sponsor" \| "affiliate" \| "custom"` | `"none"` | Active provider adapter identifier |

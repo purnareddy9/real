@@ -18,7 +18,7 @@ describe('UI render smoke tests', () => {
   it('renders App root without throwing', () => {
     const html = renderToString(<App />);
     expect(html.length).toBeGreaterThan(100);
-    expect(html).toContain('Your dream flat costs');
+    expect(html).toContain('Your dream house costs');
     expect(html).toContain('Cost Estimator');
     expect(html).toContain('Cheaper by Valuation');
     expect(html).toContain('Cheaper by Total Amount');

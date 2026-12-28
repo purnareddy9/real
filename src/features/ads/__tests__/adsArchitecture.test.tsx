@@ -5,6 +5,7 @@ import {
   AD_PROVIDER_REGISTRY,
   AFFILIATE_DISCLOSURE_TEXT,
   AdSlot,
+  SAMPLE_AD_CREATIVES,
   SPONSORED_BADGE_TEXT,
   defaultAdsConfig,
   ensureProviderScriptLoaded,
@@ -14,10 +15,10 @@ import {
 } from '@/features/ads';
 
 describe('Phase F & G: Multi-Provider Advertising & Monetization Architecture', () => {
-  it('keeps global ads, test mode, providers, categories, and all placements disabled by default', () => {
+  it('keeps live global ads, providers, categories, and scripts disabled while rendering sample preview ads in test mode', () => {
     expect(defaultAdsConfig.globalEnabled).toBe(false);
     expect(defaultAdsConfig.enabled).toBe(false);
-    expect(defaultAdsConfig.testModeEnabled).toBe(false);
+    expect(defaultAdsConfig.testModeEnabled).toBe(true);
     expect(defaultAdsConfig.defaultProvider).toBe('none');
     expect(defaultAdsConfig.categories).toEqual({
       display: false,
@@ -41,10 +42,27 @@ describe('Phase F & G: Multi-Provider Advertising & Monetization Architecture', 
       ])
     );
 
+    const renderedMediaSources = new Set<string>();
     for (const id of slotIds) {
-      expect(isAdSlotEnabled(id)).toBe(false);
-      expect(renderToString(<AdSlot slotId={id} />)).toBe('');
+      // Sample test mode active by default: renders safe local preview creative with zero scripts
+      expect(isAdSlotEnabled(id)).toBe(true);
+      const html = renderToString(<AdSlot slotId={id} />);
+      expect(html).toContain('data-ad-mode="sample"');
+      expect(html).toContain('SAMPLE ADVERTISEMENT');
+      expect(html).toContain('<img');
+      expect(html).not.toContain('<script');
+      renderedMediaSources.add(SAMPLE_AD_CREATIVES[id].mediaKind);
+
+      // Explicitly turning off testModeEnabled with globalEnabled=false renders nothing
+      expect(isAdSlotEnabled(id, { globalEnabled: false, testModeEnabled: false })).toBe(false);
+      expect(
+        renderToString(
+          <AdSlot slotId={id} configOverride={{ globalEnabled: false, testModeEnabled: false }} />
+        )
+      ).toBe('');
     }
+
+    expect(renderedMediaSources).toEqual(new Set(['animated-gif', 'static-image']));
   });
 
   it('registers independent multi-provider adapters including AdSense, GAM, Media.net, Direct Sponsor & Affiliate', () => {

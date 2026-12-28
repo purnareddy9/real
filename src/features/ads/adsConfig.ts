@@ -301,7 +301,7 @@ export function resolveAdRenderDecision(
     };
   }
 
-  const slotEnabled = override?.slotEnabled ?? placement.enabled;
+  const slotEnabled = override?.slotEnabled ?? (placement.enabled || isTestMode);
   if (!slotEnabled) {
     return {
       shouldRender: false,
@@ -317,9 +317,10 @@ export function resolveAdRenderDecision(
   const defaultCategoryFlag =
     override?.categories?.[effectiveCategory] ??
     defaultAdsConfig.categories[effectiveCategory];
+  const categoryExplicitlyOff = override?.categories?.[effectiveCategory] === false;
   const categoryEnabled =
     override?.categoryEnabled ??
-    (defaultCategoryFlag || (isTestMode && override?.categoryEnabled !== false));
+    (defaultCategoryFlag || (isTestMode && !categoryExplicitlyOff));
 
   if (!categoryEnabled) {
     return {

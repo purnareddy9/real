@@ -43,7 +43,7 @@ export function HeroBanner({
         </div>
 
         <h1 className="hero-display-title text-white font-normal">
-          Your dream flat costs{' '}
+          Your dream house costs{' '}
           <em className="italic font-medium text-[#7fd4e8]">25% more</em>{' '}
           than the brochure says.
         </h1>
