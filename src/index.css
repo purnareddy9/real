@@ -1,65 +1,7 @@
 @import "tailwindcss";
+@import "./shared/styles/tokens.css";
 
 @custom-variant dark (&:where(.dark, .dark *, :root:has(> head > meta[name="color-scheme"][content="dark"]) *));
-
-:root {
-  color-scheme: light;
-
-  --surface-canvas: #dfe4ec;
-  --surface-card: #ffffff;
-  --surface-elevated: #f3f6fb;
-  --surface-muted: #eaeff7;
-
-  --text-primary: #3b4452;
-  --text-secondary: #5c687a;
-  --text-muted: #7b8798;
-
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-
-  --brand-navy: #3b4452;
-  --brand-primary: #4f5ce3;
-  --brand-primary-hover: #3f4cd4;
-
-  --status-success: #047857;
-  --status-success-bg: #ecfdf5;
-
-  --status-warning: #b45309;
-  --status-warning-bg: #fffbeb;
-
-  --status-danger: #b91c1c;
-  --status-danger-bg: #fef2f2;
-}
-
-.dark,
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
-  color-scheme: dark;
-
-  --surface-canvas: #090e1a;
-  --surface-card: #111827;
-  --surface-elevated: #182235;
-  --surface-muted: #1e293b;
-
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
-
-  --brand-navy: #38bdf8;
-  --brand-primary: #3b82f6;
-  --brand-primary-hover: #60a5fa;
-
-  --status-success: #34d399;
-  --status-success-bg: rgba(16, 185, 129, 0.14);
-
-  --status-warning: #fbbf24;
-  --status-warning-bg: rgba(245, 158, 11, 0.14);
-
-  --status-danger: #f87171;
-  --status-danger-bg: rgba(239, 68, 68, 0.14);
-}
 
 html {
   accent-color: var(--brand-primary);
@@ -69,7 +11,7 @@ body {
   margin: 0;
   background-color: var(--surface-canvas);
   color: var(--text-primary);
-  font-family: 'Plus Jakarta Sans', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overflow-x: clip;
@@ -77,13 +19,13 @@ body {
 }
 
 .font-editorial {
-  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-family: var(--font-editorial);
   font-optical-sizing: auto;
   text-wrap: balance;
 }
 
 .font-mono-num {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -167,7 +109,7 @@ body {
 }
 
 .hero-display-title {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--font-editorial);
   font-size: clamp(2.1rem, 1.3rem + 3vw, 3.75rem);
   line-height: 1.08;
   letter-spacing: -0.02em;
@@ -175,7 +117,7 @@ body {
 }
 
 .section-editorial-title {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--font-editorial);
   font-size: clamp(1.5rem, 1.15rem + 1.35vw, 2.35rem);
   line-height: 1.16;
   letter-spacing: -0.015em;
