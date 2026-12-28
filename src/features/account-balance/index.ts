@@ -1,4 +1,4 @@
-export { AccountsBalanceView, type AccountsBalanceViewProps } from './AccountsBalanceView';
+export type { AccountsBalanceViewProps } from './AccountsBalanceView';
 export {
   FundingAccountsSection,
   useFundingAccountsState,

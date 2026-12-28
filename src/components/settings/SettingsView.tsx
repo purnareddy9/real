@@ -25,7 +25,11 @@ import {
   exportAddedOffersToCsv,
   type CsvImportResult,
 } from '@/services/csvImportService';
-import { ImportCsvModal } from '@/components/comparison/ImportCsvModal';
+const LazyImportCsvModal = React.lazy(() =>
+  import('@/features/comparison/ImportCsvModal').then((m) => ({
+    default: m.ImportCsvModal,
+  }))
+);
 import {
   CURRENCY_CONFIG,
   FX_RATE_LAST_UPDATED,
@@ -44,7 +48,7 @@ import {
   Input,
   Label,
   Select,
-} from '@/components/ui/primitives';
+} from '@/shared/ui';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -392,13 +396,17 @@ export function SettingsView({
         </CardContent>
       </Card>
 
-      <ImportCsvModal
-        open={showImportModal}
-        currency={settings.currency}
-        numberingSystem={settings.numberingSystem}
-        onClose={() => setShowImportModal(false)}
-        onImportResult={onImportResult}
-      />
+      {showImportModal && (
+        <React.Suspense fallback={null}>
+          <LazyImportCsvModal
+            open={showImportModal}
+            currency={settings.currency}
+            numberingSystem={settings.numberingSystem}
+            onClose={() => setShowImportModal(false)}
+            onImportResult={onImportResult}
+          />
+        </React.Suspense>
+      )}
     </div>
   );
 }

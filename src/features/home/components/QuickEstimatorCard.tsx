@@ -2,11 +2,16 @@ import * as React from 'react';
 import { CheckCircle2, Printer, RotateCcw, Sparkles } from 'lucide-react';
 import type { ComparisonItem, PropertyOffer } from '@/types/property';
 import { getOfferDisplayName } from '@/engine/comparisonEngine';
-import { useFundingAccountsState } from '@/components/comparison/FundingAccountsSection';
-import { CostSheetPrintModal } from '@/components/property/CostSheetPrintModal';
-import type { SimpleTab } from '@/components/layout/AppShell';
+import { useFundingAccountsState } from '@/features/account-balance';
+import type { SimpleTab } from '@/app/navigation';
 import type { CurrencyFormatterHelpers } from '@/shared/hooks/useCurrencyFormatter';
 import { Tabs } from '@/shared/ui';
+
+const LazyCostSheetPrintModal = React.lazy(() =>
+  import('@/features/property-offers/CostSheetPrintModal').then((m) => ({
+    default: m.CostSheetPrintModal,
+  }))
+);
 import { FX_RATE_LAST_UPDATED } from '@/utils/formatters';
 import {
   BENCHMARK_HOOK_GAP,
@@ -318,15 +323,19 @@ export function QuickEstimatorCard({
         <EstimatorLiveSummary inputs={inputs} calc={calc} formatter={formatter} />
       </div>
 
-      <CostSheetPrintModal
-        open={printOpen}
-        offer={printOpen ? evaluatedOffer : null}
-        breakdown={printOpen ? evaluatedBreakdown : null}
-        currency={formatter.currency}
-        numberingSystem={formatter.numberingSystem}
-        includeOptionalExpenses={true}
-        onClose={() => setPrintOpen(false)}
-      />
+      {printOpen && (
+        <React.Suspense fallback={null}>
+          <LazyCostSheetPrintModal
+            open={printOpen}
+            offer={evaluatedOffer}
+            breakdown={evaluatedBreakdown}
+            currency={formatter.currency}
+            numberingSystem={formatter.numberingSystem}
+            includeOptionalExpenses={true}
+            onClose={() => setPrintOpen(false)}
+          />
+        </React.Suspense>
+      )}
     </section>
   );
 }

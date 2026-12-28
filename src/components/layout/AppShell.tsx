@@ -1,25 +1,22 @@
 import * as React from 'react';
 import {
-  Banknote,
   Building2,
-  Home,
   Menu,
   Moon,
   Plus,
   Search,
-  Settings,
   Sun,
-  Wallet,
   X,
 } from 'lucide-react';
 import type { CurrencyCode, ThemePreference } from '@/types/property';
 import { CURRENCY_CONFIG } from '@/utils/formatters';
 import { getEffectiveScheme } from '@/utils/theme';
 import { cn } from '@/lib/utils';
+import { getNavigationTabs, type SimpleTab } from '@/app/navigation';
 import { HighRiseBackdrop } from '@/components/layout/HighRiseBackdrop';
-import { Button } from '@/components/ui/primitives';
+import { Button } from '@/shared/ui';
 
-export type SimpleTab = 'home' | 'loan' | 'accounts' | 'settings';
+export type { SimpleTab };
 
 interface AppShellProps {
   activeTab: SimpleTab;
@@ -186,18 +183,7 @@ export function AppShell({
     };
   }, [mobileMenuOpen]);
 
-  const tabs: Array<{
-    id: SimpleTab;
-    shortLabel: string;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    count?: number;
-  }> = [
-    { id: 'home', shortLabel: 'Home & Offers', label: 'Home, Estimator & Offer Comparison', icon: Home, count: propertiesCount },
-    { id: 'loan', shortLabel: 'Home Loan', label: 'Home Loan Calculator', icon: Banknote },
-    { id: 'accounts', shortLabel: 'My Account Balance', label: 'My Account Balance', icon: Wallet },
-    { id: 'settings', shortLabel: 'Settings', label: 'Settings', icon: Settings },
-  ];
+  const tabs = React.useMemo(() => getNavigationTabs(propertiesCount), [propertiesCount]);
 
   const handleNavClick = (tabId: SimpleTab) => {
     onSelectTab(tabId);

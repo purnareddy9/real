@@ -1,0 +1,107 @@
+import type * as React from 'react';
+import { Banknote, Home, Settings, Wallet } from 'lucide-react';
+
+export type SimpleTab = 'home' | 'loan' | 'accounts' | 'settings';
+export type CompareSubView = 'table' | 'form' | 'breakdown';
+
+export interface FeatureNavRegistration {
+  id: SimpleTab;
+  shortLabel: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  showPropertiesCount?: boolean;
+  lazyLoaded: boolean;
+}
+
+export interface NavigationTabItem extends FeatureNavRegistration {
+  count?: number;
+}
+
+export const FEATURE_NAV_REGISTRY: readonly FeatureNavRegistration[] = [
+  {
+    id: 'home',
+    shortLabel: 'Home & Offers',
+    label: 'Home, Estimator & Offer Comparison',
+    icon: Home,
+    showPropertiesCount: true,
+    lazyLoaded: false,
+  },
+  {
+    id: 'loan',
+    shortLabel: 'Home Loan',
+    label: 'Home Loan Calculator',
+    icon: Banknote,
+    lazyLoaded: true,
+  },
+  {
+    id: 'accounts',
+    shortLabel: 'My Account Balance',
+    label: 'My Account Balance',
+    icon: Wallet,
+    lazyLoaded: true,
+  },
+  {
+    id: 'settings',
+    shortLabel: 'Settings',
+    label: 'Settings',
+    icon: Settings,
+    lazyLoaded: true,
+  },
+] as const;
+
+const VALID_TABS = new Set<SimpleTab>(['home', 'loan', 'accounts', 'settings']);
+
+export function isValidTab(value: string | null | undefined): value is SimpleTab {
+  return Boolean(value && VALID_TABS.has(value as SimpleTab));
+}
+
+export function getNavigationTabs(propertiesCount: number): NavigationTabItem[] {
+  return FEATURE_NAV_REGISTRY.map((item) => ({
+    ...item,
+    count: item.showPropertiesCount ? propertiesCount : undefined,
+  }));
+}
+
+/**
+ * Resolves initial route from URL (`?tab=loan` or `#loan`) cleanly while keeping `/` mapped to `home`.
+ * Does not treat homepage section anchors like `#home-estimator` or `#home-compare` as tab switches.
+ */
+export function resolveTabFromLocation(search?: string, hash?: string): SimpleTab {
+  if (typeof window === 'undefined' && search === undefined && hash === undefined) {
+    return 'home';
+  }
+  const s = search ?? (typeof window !== 'undefined' ? window.location.search : '');
+  const h = hash ?? (typeof window !== 'undefined' ? window.location.hash : '');
+
+  try {
+    const params = new URLSearchParams(s);
+    const queryTab = params.get('tab');
+    if (isValidTab(queryTab)) return queryTab;
+  } catch {
+    // ignore malformed query strings
+  }
+
+  const normalizedHash = h.replace(/^#\/?/, '').trim();
+  if (isValidTab(normalizedHash)) {
+    return normalizedHash;
+  }
+
+  return 'home';
+}
+
+export function syncUrlWithTab(tab: SimpleTab): void {
+  if (typeof window === 'undefined' || !window.history?.replaceState) return;
+  try {
+    const url = new URL(window.location.href);
+    if (tab === 'home') {
+      if (!url.searchParams.has('tab')) return;
+      url.searchParams.delete('tab');
+    } else {
+      if (url.searchParams.get('tab') === tab) return;
+      url.searchParams.set('tab', tab);
+    }
+    window.history.replaceState({}, '', url.toString());
+  } catch {
+    // ignore URL errors in restricted contexts
+  }
+}
