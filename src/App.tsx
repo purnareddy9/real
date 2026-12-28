@@ -29,6 +29,7 @@ import { StandaloneCalculatorView } from '@/components/calculator/StandaloneCalc
 import { SavedComparisonsView } from '@/components/saved/SavedComparisonsView';
 import { SettingsView } from '@/components/settings/SettingsView';
 import { LoanCalculatorView } from '@/components/loan/LoanCalculatorView';
+import { AccountsBalanceView } from '@/components/comparison/AccountsBalanceView';
 import { TradeSplitView } from '@/components/tradesplit/TradeSplitView';
 import { CustomerQuoteView } from '@/components/property/CustomerQuoteView';
 import { decodeSharedQuote, type SharedQuotePayload } from '@/services/quoteShareService';
@@ -562,6 +563,15 @@ export default function App() {
           <LoanCalculatorView
             currency={settings.currency}
             numberingSystem={settings.numberingSystem}
+          />
+        )}
+
+        {activeTab === 'accounts' && (
+          <AccountsBalanceView
+            analysis={comparisonAnalysis}
+            currency={settings.currency}
+            numberingSystem={settings.numberingSystem}
+            onOpenComparison={() => handleSelectTab('compare')}
           />
         )}
 

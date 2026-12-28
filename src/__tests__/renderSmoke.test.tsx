@@ -21,6 +21,7 @@ describe('UI render smoke tests', () => {
     expect(html).toContain('Cheaper by Valuation');
     expect(html).toContain('Cheaper by Total Amount');
     expect(html).toContain('Home Loan Calculator');
+    expect(html).toContain('My Account Balance');
   });
 
   it('renders DashboardView without throwing', () => {
@@ -126,6 +127,7 @@ describe('UI render smoke tests', () => {
     expect(compareHtml).toContain('Client Quote Studio');
     expect(compareHtml).toContain('Send Quote');
     expect(compareHtml).toContain('Work Order vs Full Reg (51/49)');
+    expect(compareHtml).toContain('Account Balances &amp; Token');
 
     const calcHtml = renderToString(
       <StandaloneCalculatorView
