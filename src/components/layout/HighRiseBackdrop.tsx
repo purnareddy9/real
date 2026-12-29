@@ -2,13 +2,13 @@ import skylineBackdropUrl from '@/assets/skyline-backdrop.jpg';
 
 /**
  * Fixed low-contrast monochrome grey skyline & undulating mist backdrop.
- * Gently visible behind frosted-glass panels, inputs, and footer while scrolling.
+ * Uses 100lvh + GPU layer pinning so mobile browser chrome resize never shifts the skyline.
  */
 export function HighRiseBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden select-none bg-[#eff3f8] dark:bg-[#090e1a]"
+      className="no-print pointer-events-none fixed top-0 left-0 right-0 h-[100lvh] min-h-screen z-0 overflow-hidden select-none bg-[#eff3f8] dark:bg-[#090e1a] will-change-transform [transform:translate3d(0,0,0)]"
     >
       <img
         src={skylineBackdropUrl}

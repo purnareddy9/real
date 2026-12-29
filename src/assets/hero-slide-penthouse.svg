@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#09111f" />
+      <stop offset="50%" stop-color="#1b2942" />
+      <stop offset="100%" stop-color="#223552" />
+    </linearGradient>
+    <linearGradient id="glassTower3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#334866" />
+      <stop offset="100%" stop-color="#141f33" />
+    </linearGradient>
+    <pattern id="curtainWall3" width="32" height="26" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="26" stroke="#93c5fd" stroke-opacity="0.16" stroke-width="1" />
+      <line x1="0" y1="0" x2="32" y2="0" stroke="#93c5fd" stroke-opacity="0.12" stroke-width="1" />
+      <rect x="4" y="4" width="12" height="16" fill="#7dd3fc" fill-opacity="0.12" />
+      <rect x="18" y="4" width="10" height="16" fill="#fbbf24" fill-opacity="0.15" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="675" fill="url(#sky3)" />
+
+  <!-- Subtle diagonal atmospheric light beam -->
+  <polygon points="0,120 480,0 780,0 240,675 0,675" fill="#7dd3fc" fill-opacity="0.06" />
+
+  <!-- Panoramic Terraced Penthouse Skyline -->
+  <g>
+    <rect x="65" y="210" width="210" height="465" rx="4" fill="#172338" />
+    <rect x="80" y="230" width="180" height="420" fill="url(#curtainWall3)" />
+
+    <rect x="330" y="130" width="240" height="545" rx="4" fill="url(#glassTower3)" />
+    <rect x="350" y="154" width="200" height="480" fill="url(#curtainWall3)" />
+    <rect x="360" y="114" width="180" height="16" fill="#3b5173" />
+
+    <rect x="625" y="85" width="250" height="590" rx="4" fill="url(#glassTower3)" />
+    <rect x="646" y="112" width="208" height="530" fill="url(#curtainWall3)" />
+    <line x1="625" y1="85" x2="875" y2="85" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2" />
+
+    <rect x="930" y="185" width="215" height="490" rx="4" fill="#172338" />
+    <rect x="945" y="206" width="185" height="445" fill="url(#curtainWall3)" />
+  </g>
+
+  <!-- Soft horizon glow -->
+  <rect y="500" width="1200" height="175" fill="#09111f" fill-opacity="0.72" />
+</svg>

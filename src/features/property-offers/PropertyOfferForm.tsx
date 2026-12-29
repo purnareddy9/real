@@ -312,11 +312,46 @@ export function PropertyOfferForm({
     }
   };
 
+  // Sticky bottom Save/Update Offer bar on mobile: hide while scrolling down,
+  // show immediately on scroll-up or as soon as scrolling stops.
+  const [bottomBarVisible, setBottomBarVisible] = React.useState(true);
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let lastY = window.scrollY || document.documentElement.scrollTop || 0;
+    let idleTimer: number | null = null;
+
+    const handleScroll = () => {
+      const currentY = window.scrollY || document.documentElement.scrollTop || 0;
+      const step = currentY - lastY;
+      lastY = currentY;
+
+      if (idleTimer !== null) {
+        window.clearTimeout(idleTimer);
+      }
+
+      if (currentY <= 40 || step < -3) {
+        setBottomBarVisible(true);
+      } else if (step > 3) {
+        setBottomBarVisible(false);
+      }
+
+      idleTimer = window.setTimeout(() => {
+        setBottomBarVisible(true);
+      }, 240);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
+    };
+  }, []);
+
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="space-y-5 pb-24 lg:pb-0"
+      className="space-y-5 pb-36 lg:pb-0"
       aria-labelledby="property-form-heading"
     >
       {/* Clean Compact Studio Header Bar (zero truncation, no duplicate total) */}
@@ -350,28 +385,28 @@ export function PropertyOfferForm({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setShowShareModal(true)}
-              className="rounded-xl border-[#4f5ce3]/25 bg-[#4f5ce3]/10 text-[#4f5ce3] hover:bg-[#4f5ce3]/15"
+              className="w-full sm:w-auto rounded-xl border-[#4f5ce3]/25 bg-[#4f5ce3]/10 text-[#4f5ce3] hover:bg-[#4f5ce3]/15"
             >
-              <Send className="h-3.5 w-3.5" aria-hidden="true" />
-              Send Quote Link
+              <Send className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Send Quote Link</span>
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => setShowPrintSheet(true)} className="rounded-xl">
-              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-              Cost Sheet
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowPrintSheet(true)} className="w-full sm:w-auto rounded-xl">
+              <Printer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Cost Sheet</span>
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="rounded-xl">
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-              Cancel
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="w-full sm:w-auto rounded-xl">
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Cancel</span>
             </Button>
-            <Button type="submit" size="sm" className="rounded-xl shadow-sm">
-              <Save className="h-3.5 w-3.5" aria-hidden="true" />
-              {initialOffer ? 'Update Offer' : 'Save Offer'}
+            <Button type="submit" size="sm" className="w-full sm:w-auto rounded-xl shadow-sm">
+              <Save className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{initialOffer ? 'Update Offer' : 'Save Offer'}</span>
             </Button>
           </div>
         </div>
@@ -537,25 +572,33 @@ export function PropertyOfferForm({
         </div>
       </div>
 
-      {/* Mobile Sticky Live-Total & Save Bar */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--surface-card)]/95 backdrop-blur-sm px-4 py-2.5 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[11px] font-medium text-[var(--text-muted)]">
-            Est. Total Purchase Cost
-          </div>
-          <div className="text-sm font-bold text-[var(--text-primary)] tabular-nums truncate">
-            {fmt(liveBreakdown.totalEstimatedPurchaseCost)}
-            {(watchedValues?.basicInfo?.flatSizeSft ?? 0) > 0 && (
-              <span className="ml-1.5 text-xs font-normal text-[var(--text-secondary)]">
-                ({fmt(liveBreakdown.allInclusivePricePerSft)}/SFT)
-              </span>
-            )}
+      {/* Mobile Sticky Live-Total & Save Bar (aligned with page container above bottom quick-nav; hides on scroll down, shows on scroll up/stop) */}
+      <div
+        className={`no-print lg:hidden fixed bottom-[64px] inset-x-0 z-[70] pointer-events-none pb-[env(safe-area-inset-bottom)] transition-all duration-300 ease-out ${
+          bottomBarVisible ? 'translate-y-0 opacity-100' : 'translate-y-[150%] opacity-0'
+        }`}
+      >
+        <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-7">
+          <div className="pointer-events-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-card)]/95 backdrop-blur-md px-4 py-2.5 shadow-xl flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                Est. Total Purchase Cost
+              </div>
+              <div className="text-sm font-bold text-[var(--text-primary)] tabular-nums truncate">
+                {fmt(liveBreakdown.totalEstimatedPurchaseCost)}
+                {(watchedValues?.basicInfo?.flatSizeSft ?? 0) > 0 && (
+                  <span className="ml-1.5 text-xs font-normal text-[var(--text-secondary)]">
+                    ({fmt(liveBreakdown.allInclusivePricePerSft)}/SFT)
+                  </span>
+                )}
+              </div>
+            </div>
+            <Button type="submit" size="sm" className="min-h-10 shrink-0 rounded-xl shadow-sm">
+              <Save className="h-4 w-4" aria-hidden="true" />
+              {initialOffer ? 'Update Offer' : 'Save Offer'}
+            </Button>
           </div>
         </div>
-        <Button type="submit" size="sm" className="min-h-10 shrink-0">
-          <Save className="h-4 w-4" aria-hidden="true" />
-          {initialOffer ? 'Update Offer' : 'Save Offer'}
-        </Button>
       </div>
 
       {showPrintSheet && (

@@ -117,23 +117,23 @@ export function QuickEstimatorCard({
   };
 
   return (
-    <section id="home-estimator" className="space-y-5 scroll-mt-20">
-      <div className="mx-auto max-w-2xl text-center space-y-2">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+    <section id="home-estimator" className="space-y-4 scroll-mt-20">
+      <div className="mx-auto max-w-5xl text-center space-y-1">
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">
           What the Brochure Leaves Out
         </p>
-        <h2 className="section-editorial-title text-[var(--text-primary)]">
+        <h2 className="font-editorial italic text-xl sm:text-2xl lg:text-[1.7rem] text-[var(--text-primary)] leading-snug tracking-tight lg:whitespace-nowrap">
           Why a{' '}
-          <span className="font-mono-num font-semibold">
+          <span className="font-mono-num not-italic font-semibold">
             {fmtCompact(BENCHMARK_HOOK_GAP.basePrice, 1)}
           </span>{' '}
           home typically requires{' '}
-          <span className="font-mono-num font-semibold text-[var(--brand-primary)]">
+          <span className="font-mono-num not-italic font-semibold text-[var(--brand-primary)]">
             {fmtCompact(BENCHMARK_HOOK_GAP.grandTotal, 2)}
           </span>{' '}
           to own.
         </h2>
-        <p className="text-pretty-copy text-xs sm:text-sm text-[var(--text-secondary)]">
+        <p className="italic text-[11px] sm:text-xs text-[var(--text-secondary)] lg:whitespace-nowrap">
           Move any slider or fill your flat details below to reveal GST, stamp duty, floor-rise premiums, and exact upfront bank readiness.
         </p>
       </div>

@@ -28,6 +28,37 @@ export interface HomeViewProps {
   onAddOfferFromEstimate: (offer: PropertyOffer) => void;
   onOpenNewOffer: () => void;
   comparisonNode?: React.ReactNode;
+  hideHero?: boolean;
+}
+
+export function HomeHeroSlot({
+  activeOffersCount,
+  currency,
+  numberingSystem,
+  onNavigateTab,
+}: {
+  activeOffersCount: number;
+  currency: CurrencyCode;
+  numberingSystem: NumberingSystem;
+  onNavigateTab: (tab: SimpleTab) => void;
+}) {
+  const { fmt } = useCurrencyFormatter(currency, numberingSystem);
+  const { summary: accountsSummary } = useFundingAccountsState();
+
+  return (
+    <HeroBanner
+      fullBleed
+      activeOffersCount={activeOffersCount}
+      formattedUsableCash={fmt(accountsSummary.usableCash)}
+      onScrollToEstimator={() =>
+        document.getElementById('home-estimator')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+      onScrollToCompare={() =>
+        document.getElementById('home-compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+      onNavigateTab={onNavigateTab}
+    />
+  );
 }
 
 export function HomeView({
@@ -38,6 +69,7 @@ export function HomeView({
   onAddOfferFromEstimate,
   onOpenNewOffer,
   comparisonNode,
+  hideHero = false,
 }: HomeViewProps) {
   const formatter = useCurrencyFormatter(currency, numberingSystem);
   const { fmt, symbol } = formatter;
@@ -56,13 +88,16 @@ export function HomeView({
 
   return (
     <div className="space-y-8 pb-6">
-      <HeroBanner
-        activeOffersCount={analysis.items.length}
-        formattedUsableCash={fmt(accountsSummary.usableCash)}
-        onScrollToEstimator={scrollToEstimator}
-        onScrollToCompare={scrollToCompare}
-        onNavigateTab={onNavigateTab}
-      />
+      {!hideHero && (
+        <HeroBanner
+          fullBleed={false}
+          activeOffersCount={analysis.items.length}
+          formattedUsableCash={fmt(accountsSummary.usableCash)}
+          onScrollToEstimator={scrollToEstimator}
+          onScrollToCompare={scrollToCompare}
+          onNavigateTab={onNavigateTab}
+        />
+      )}
 
       <QuickEstimatorCard
         formatter={formatter}

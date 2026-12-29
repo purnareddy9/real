@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { AppProviders } from '@/app/providers/AppProviders';
 import { useAppState } from '@/app/state/useAppState';
 import { AppShell } from '@/components/layout/AppShell';
-import { HomeView } from '@/features/home';
+import { HomeHeroSlot, HomeView } from '@/features/home';
 import { ComparisonView } from '@/features/comparison';
 import { SiteFooter } from '@/features/footer';
 import { Button, ConfirmDialog, ErrorBoundary, LoadingFallback } from '@/shared/ui';
@@ -133,6 +133,8 @@ function AppContent() {
     );
   }
 
+  const showFullBleedHero = activeTab === 'home' && subView === 'table' && !activeInfoPage;
+
   return (
     <>
       <AppShell
@@ -148,6 +150,16 @@ function AppContent() {
         propertiesCount={properties.length}
         hasSampleData={hasSampleData}
         onClearSampleData={() => setConfirmState({ kind: 'delete-sample' })}
+        hero={
+          showFullBleedHero ? (
+            <HomeHeroSlot
+              activeOffersCount={comparisonAnalysis.items.length}
+              currency={settings.currency}
+              numberingSystem={settings.numberingSystem}
+              onNavigateTab={handleSelectTab}
+            />
+          ) : undefined
+        }
         footer={<SiteFooter onNavigateTarget={handleNavigateFooterTarget} />}
       >
         {activeInfoPage ? (
@@ -168,6 +180,7 @@ function AppContent() {
           <>
             {activeTab === 'home' && subView === 'table' && (
           <HomeView
+            hideHero
             analysis={comparisonAnalysis}
             currency={settings.currency}
             numberingSystem={settings.numberingSystem}

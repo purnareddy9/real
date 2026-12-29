@@ -31,6 +31,7 @@ interface AppShellProps {
   propertiesCount: number;
   hasSampleData: boolean;
   onClearSampleData: () => void;
+  hero?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -48,12 +49,14 @@ export function AppShell({
   propertiesCount,
   hasSampleData,
   onClearSampleData,
+  hero,
   footer,
   children,
 }: AppShellProps) {
   const effectiveScheme = getEffectiveScheme(themePreference);
 
   const [navVisible, setNavVisible] = React.useState(true);
+  const [bottomDockVisible, setBottomDockVisible] = React.useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [searchOpen, setSearchOpen] = React.useState(false);
 
@@ -96,6 +99,22 @@ export function AppShell({
       const step = currentY - lastY;
       lastY = currentY;
 
+      if (idleDockTimer !== null) {
+        window.clearTimeout(idleDockTimer);
+      }
+
+      if (currentY <= 40 || step < -3) {
+        setBottomDockVisible(true);
+      } else if (step > 3) {
+        setBottomDockVisible(false);
+      }
+
+      idleDockTimer = window.setTimeout(() => {
+        if (!mobileMenuOpenRef.current) {
+          setBottomDockVisible(true);
+        }
+      }, 240);
+
       if (currentY <= 80) {
         accumDelta = 0;
         clearHideTimer();
@@ -123,9 +142,11 @@ export function AppShell({
       }
     };
 
+    let idleDockTimer: number | null = null;
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', handleScroll);
+      if (idleDockTimer !== null) window.clearTimeout(idleDockTimer);
       clearHideTimer();
     };
   }, [clearHideTimer, scheduleAutoHide]);
@@ -210,7 +231,7 @@ export function AppShell({
             : '-translate-y-[140%] opacity-0 pointer-events-none'
         )}
       >
-        <div className="glass-panel rounded-full px-3 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-2">
+        <div className="glass-nav-pill rounded-full px-3 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-2">
           {/* Left: Brand */}
           <button
             type="button"
@@ -374,8 +395,57 @@ export function AppShell({
             )}
           </div>
         )}
-
       </header>
+
+      {/* Mobile / Tablet Full-Width Bottom Icon Quick Navigation Bar */}
+      <nav
+        aria-label="Mobile Quick Navigation"
+        className={cn(
+          'no-print xl:hidden fixed bottom-0 inset-x-0 z-[85] w-full glass-nav-pill !rounded-none !border-x-0 !border-b-0 pb-[env(safe-area-inset-bottom)] transition-all duration-300 ease-out',
+          bottomDockVisible && !mobileMenuOpen
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-full opacity-0 pointer-events-none'
+        )}
+      >
+        <div className="mx-auto w-full max-w-[1380px] grid grid-cols-4 items-center gap-1.5 px-3 py-1.5">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={`mobile-quick-${tab.id}`}
+                type="button"
+                onClick={() => handleNavClick(tab.id)}
+                aria-label={tab.label}
+                aria-current={isActive ? 'page' : undefined}
+                title={tab.shortLabel}
+                className={cn(
+                  'relative flex h-10 w-full items-center justify-center rounded-xl transition-all cursor-pointer',
+                  isActive
+                    ? 'bg-[#1f242b] text-white shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-card)]/75 hover:text-[var(--text-primary)]'
+                )}
+              >
+                <span className="relative inline-flex items-center justify-center">
+                  <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+                  {typeof tab.count === 'number' && tab.count > 0 && (
+                    <span
+                      className={cn(
+                        'absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] rounded-full px-1 flex items-center justify-center text-[9px] font-bold leading-none tabular-nums',
+                        isActive
+                          ? 'bg-[#4f5ce3] text-white'
+                          : 'bg-[#1f242b] text-white'
+                      )}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Full-Viewport Height Mobile / Tablet Navigation Modal */}
       {mobileMenuOpen && (
@@ -505,8 +575,16 @@ export function AppShell({
         </div>
       )}
 
+      {/* Optional Edge-to-Edge Full-Bleed Hero Banner under Top Navbar */}
+      {hero && <div className="relative z-20 w-full">{hero}</div>}
+
       {/* Main Full-Width Content Container with Clean Top Clearance Below Floating Navbar */}
-      <main className="relative z-10 flex-1 mx-auto w-full max-w-[1380px] px-4 pt-20 pb-8 sm:px-7 sm:pt-24">
+      <main
+        className={cn(
+          'relative z-20 flex-1 mx-auto w-full max-w-[1380px] px-4 pb-20 xl:pb-8 sm:px-7',
+          hero ? 'pt-6 sm:pt-8' : 'pt-20 sm:pt-24'
+        )}
+      >
         {hasSampleData && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/60 bg-amber-50/75 dark:bg-amber-950/55 backdrop-blur-md px-4 py-2.5 text-xs">
             <span className="text-[var(--text-primary)]">

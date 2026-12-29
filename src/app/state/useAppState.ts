@@ -23,6 +23,8 @@ import {
 import { decodeSharedQuote, type SharedQuotePayload } from '@/services/quoteShareService';
 import {
   resolveInfoPageFromLocation,
+  resolveOfferIdFromLocation,
+  resolveSubViewFromLocation,
   resolveTabFromLocation,
   syncUrlWithTab,
   type CompareSubView,
@@ -61,12 +63,21 @@ export function useAppState() {
     const raw = resolveInfoPageFromLocation();
     return isValidInfoPageId(raw) ? raw : null;
   });
-  const [subView, setSubView] = React.useState<CompareSubView>('table');
+  const [subView, setSubView] = React.useState<CompareSubView>(() => resolveSubViewFromLocation());
   const [searchQuery, setSearchQuery] = React.useState('');
-  const [editingPropertyId, setEditingPropertyId] = React.useState<string | null>(null);
-  const [calculatorOfferId, setCalculatorOfferId] = React.useState<string | null>(
-    initial.properties[0]?.id ?? null
-  );
+  const [editingPropertyId, setEditingPropertyId] = React.useState<string | null>(() => {
+    const view = resolveSubViewFromLocation();
+    return view === 'form' ? resolveOfferIdFromLocation() : null;
+  });
+  const [calculatorOfferId, setCalculatorOfferId] = React.useState<string | null>(() => {
+    const view = resolveSubViewFromLocation();
+    if (view === 'breakdown') {
+      return resolveOfferIdFromLocation() ?? initial.properties[0]?.id ?? null;
+    }
+    return initial.properties[0]?.id ?? null;
+  });
+  const hasMountedRouteRef = React.useRef(false);
+  const isRestoringPopStateRef = React.useRef(false);
   const [confirmState, setConfirmState] = React.useState<ConfirmState>({ kind: 'none' });
   const [themePreference, setThemePreference] = React.useState<ThemePreference>(() =>
     getStoredThemePreference()
@@ -107,9 +118,20 @@ export function useAppState() {
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
-      setActiveTab(resolveTabFromLocation());
+      isRestoringPopStateRef.current = true;
+      const nextTab = resolveTabFromLocation();
       const rawInfo = resolveInfoPageFromLocation();
-      setActiveInfoPage(isValidInfoPageId(rawInfo) ? rawInfo : null);
+      const nextInfo = isValidInfoPageId(rawInfo) ? rawInfo : null;
+      const nextSubView = nextInfo || nextTab !== 'home' ? 'table' : resolveSubViewFromLocation();
+      const nextOfferId = resolveOfferIdFromLocation();
+
+      setActiveTab(nextTab);
+      setActiveInfoPage(nextInfo);
+      setSubView(nextSubView);
+      setEditingPropertyId(nextSubView === 'form' ? nextOfferId : null);
+      if (nextSubView === 'breakdown' && nextOfferId) {
+        setCalculatorOfferId(nextOfferId);
+      }
       const token = new URLSearchParams(window.location.search).get('quote');
       setActiveCustomerQuote(token ? decodeSharedQuote(token) : null);
     };
@@ -134,7 +156,28 @@ export function useAppState() {
   }, [activePropertyIds]);
 
   React.useEffect(() => {
-    syncUrlWithTab(activeTab, activeInfoPage);
+    const activeOfferId =
+      subView === 'form'
+        ? editingPropertyId
+        : subView === 'breakdown'
+        ? calculatorOfferId
+        : null;
+
+    if (!activeCustomerQuote) {
+      const mode =
+        !hasMountedRouteRef.current || isRestoringPopStateRef.current ? 'replace' : 'push';
+      hasMountedRouteRef.current = true;
+      isRestoringPopStateRef.current = false;
+      syncUrlWithTab(activeTab, activeInfoPage, {
+        subView,
+        offerId: activeOfferId,
+        mode,
+      });
+    } else {
+      hasMountedRouteRef.current = true;
+      isRestoringPopStateRef.current = false;
+    }
+
     const seoMeta = resolveSeoMetadata({
       activeTab,
       subView,
@@ -151,7 +194,7 @@ export function useAppState() {
       ? `/home/${subView}`
       : `/${activeTab}`;
     analytics.trackPageView(routePath, seoMeta.title);
-  }, [activeTab, subView, activeCustomerQuote, activeInfoPage]);
+  }, [activeTab, subView, editingPropertyId, calculatorOfferId, activeCustomerQuote, activeInfoPage]);
 
   const activeOffers = React.useMemo(
     () => properties.filter((p) => activePropertyIds.includes(p.id)).slice(0, 10),

@@ -6,6 +6,8 @@ import { analytics } from '@/app/services/analytics';
 import {
   FEATURE_NAV_REGISTRY,
   getNavigationTabs,
+  resolveOfferIdFromLocation,
+  resolveSubViewFromLocation,
   resolveTabFromLocation,
 } from '@/app/navigation';
 import { AppProviders } from '@/app/providers/AppProviders';
@@ -40,6 +42,10 @@ describe('Phase E: Application Shell, Config, Navigation & Providers', () => {
     expect(resolveTabFromLocation('', '#loan')).toBe('loan');
     expect(resolveTabFromLocation('', '#home-estimator')).toBe('home');
     expect(resolveTabFromLocation('?tab=unknown', '')).toBe('home');
+    expect(resolveSubViewFromLocation('')).toBe('table');
+    expect(resolveSubViewFromLocation('?view=form')).toBe('form');
+    expect(resolveSubViewFromLocation('?view=breakdown&offerId=prop_1')).toBe('breakdown');
+    expect(resolveOfferIdFromLocation('?view=breakdown&offerId=prop_1')).toBe('prop_1');
   });
 
   it('resolves contextual SEO metadata for tabs, subviews, and shared quotes', () => {

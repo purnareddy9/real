@@ -102,24 +102,89 @@ export function resolveInfoPageFromLocation(search?: string): string | null {
   }
 }
 
-export function syncUrlWithTab(tab: SimpleTab, infoPage?: string | null): void {
-  if (typeof window === 'undefined' || !window.history?.replaceState) return;
+export function resolveSubViewFromLocation(search?: string): CompareSubView {
+  if (typeof window === 'undefined' && search === undefined) {
+    return 'table';
+  }
+  const s = search ?? (typeof window !== 'undefined' ? window.location.search : '');
   try {
+    const val = new URLSearchParams(s).get('view');
+    if (val === 'form' || val === 'breakdown') return val;
+  } catch {
+    // ignore malformed query strings
+  }
+  return 'table';
+}
+
+export function resolveOfferIdFromLocation(search?: string): string | null {
+  if (typeof window === 'undefined' && search === undefined) {
+    return null;
+  }
+  const s = search ?? (typeof window !== 'undefined' ? window.location.search : '');
+  try {
+    const val = new URLSearchParams(s).get('offerId');
+    return val ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface SyncUrlOptions {
+  subView?: CompareSubView;
+  offerId?: string | null;
+  mode?: 'push' | 'replace';
+}
+
+export function syncUrlWithTab(
+  tab: SimpleTab,
+  infoPage?: string | null,
+  options: SyncUrlOptions = {}
+): void {
+  if (typeof window === 'undefined' || !window.history) return;
+  try {
+    const { subView = 'table', offerId = null, mode = 'replace' } = options;
     const url = new URL(window.location.href);
+
     if (infoPage) {
       url.searchParams.set('info', infoPage);
       url.searchParams.delete('tab');
-      window.history.replaceState({}, '', url.toString());
-      return;
+      url.searchParams.delete('view');
+      url.searchParams.delete('offerId');
+    } else if (tab !== 'home') {
+      url.searchParams.delete('info');
+      url.searchParams.set('tab', tab);
+      url.searchParams.delete('view');
+      url.searchParams.delete('offerId');
+    } else if (subView === 'form' || subView === 'breakdown') {
+      url.searchParams.delete('info');
+      url.searchParams.delete('tab');
+      url.searchParams.set('view', subView);
+      if (offerId) {
+        url.searchParams.set('offerId', offerId);
+      } else {
+        url.searchParams.delete('offerId');
+      }
+    } else {
+      url.searchParams.delete('info');
+      url.searchParams.delete('tab');
+      url.searchParams.delete('view');
+      url.searchParams.delete('offerId');
     }
 
-    url.searchParams.delete('info');
-    if (tab === 'home') {
-      url.searchParams.delete('tab');
-    } else {
-      url.searchParams.set('tab', tab);
+    const nextState = {
+      tab,
+      subView: tab === 'home' ? subView : 'table',
+      infoPage: infoPage ?? null,
+      offerId: tab === 'home' && subView !== 'table' ? offerId ?? null : null,
+    };
+
+    const nextUrl = url.toString();
+    const currentUrl = window.location.href;
+    if (mode === 'push' && nextUrl !== currentUrl && window.history.pushState) {
+      window.history.pushState(nextState, '', nextUrl);
+    } else if (window.history.replaceState) {
+      window.history.replaceState(nextState, '', nextUrl);
     }
-    window.history.replaceState({}, '', url.toString());
   } catch {
     // ignore URL errors in restricted contexts
   }
