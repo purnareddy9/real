@@ -8,7 +8,10 @@ import type {
   PropertyOffer,
 } from '@/types/property';
 import { resolveExpenseCostSheetSection } from '@/services/costSheetBuilder';
-import { computeOfferLoanEligibleBreakdown } from '@/engine/loanCalculator';
+import {
+  computeOfferLoanEligibleBreakdown,
+  computeSection194IaTds,
+} from '@/engine/loanCalculator';
 import {
   CashReadinessBadge,
   useFundingAccountsState,
@@ -522,6 +525,25 @@ export function CostBreakdownPanel({
                 Note: For loans above ₹75 lakh, banks commonly cap LTV at 75% (25% down payment).
               </p>
             )}
+            {(basicA >= 5000000 || bankLoanAmount >= 5000000) && (() => {
+              const consideration =
+                basicA > 0 ? basicA : breakdown.quotedPackagePrice;
+              const tds194Ia = computeSection194IaTds(consideration);
+              if (!tds194Ia.applicable) return null;
+              return (
+                <div className="rounded-lg border border-indigo-400/30 bg-indigo-50/70 dark:bg-indigo-950/30 px-3 py-2 text-[11px] text-[var(--text-secondary)] space-y-0.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-[var(--text-primary)]">
+                    <span>Sec 194-IA Property TDS (1% · Form 26QB)</span>
+                    <span className="font-mono-num text-[#4f5ce3]">
+                      {fmt(tds194Ia.tdsAmount)} (withheld from seller)
+                    </span>
+                  </div>
+                  <p>
+                    Applies at ≥ ₹50L property consideration (even if loan is ≤ ₹50L). Pay 1% directly via Form 26QB &amp; remit 99% ({fmt(tds194Ia.netToSellerAfterTds)}) to seller/builder — not an extra property cost.
+                  </p>
+                </div>
+              );
+            })()}
           </CardContent>
         </Card>
       )}

@@ -498,20 +498,36 @@ export function WorkOrderComparisonPanel({
                     onChange={(e) => setWorkOrderIncludesCostInLoan(e.target.checked)}
                   />
                   <span>
-                    Option B Bank Loan funds <strong>(Reg + Work Order{includeGstAndCorpusInOptionALoan ? ' + GSTs + Corpus + Maint.' : ''})</strong> capped at max
+                    Option B Bank Loan funds <strong>(Reg + Work Order{includeGstAndCorpusInOptionALoan ? ' + GSTs + Corpus + Maint.' : ''})</strong>
                   </span>
                 </label>
                 {workOrderIncludesCostInLoan && (
-                  <div className="inline-flex items-center gap-1">
-                    <NumericTextInput
-                      id="wo-split-ltv"
-                      max={75}
-                      className="w-14 min-h-7 py-0.5 px-1.5 text-xs text-center"
-                      value={workOrderLtvPercent}
-                      onValueChange={(v) => setWorkOrderLtvPercent(Math.min(75, Math.max(0, v)))}
-                      aria-label="Work Order max LTV percent"
-                    />
-                    <span className="text-[11px] font-semibold text-[#4f5ce3]">% (75% max)</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="inline-flex items-center gap-1">
+                      <NumericTextInput
+                        id="wo-split-ltv"
+                        max={100}
+                        className="w-14 min-h-7 py-0.5 px-1.5 text-xs text-center"
+                        value={workOrderLtvPercent}
+                        onValueChange={(v) => setWorkOrderLtvPercent(Math.min(100, Math.max(0, v)))}
+                        aria-label="Option B Bank Loan LTV percent (75% recommended)"
+                      />
+                      <span className="text-[11px] font-semibold text-[#4f5ce3]">
+                        % (75% recommended)
+                      </span>
+                    </div>
+                    {workOrderLtvPercent > 75 && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/35 px-2 py-0.5 text-[10px] font-semibold text-[var(--status-warning)]">
+                        Above 75% bank norm (subject to loan team approval)
+                        <button
+                          type="button"
+                          onClick={() => setWorkOrderLtvPercent(75)}
+                          className="underline hover:no-underline cursor-pointer"
+                        >
+                          Use 75%
+                        </button>
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -566,6 +582,14 @@ export function WorkOrderComparisonPanel({
                       18% Work Order GST / Sec 56 Risk
                     </span>
                     <strong className="tabular-nums text-emerald-700">₹0</strong>
+                  </div>
+                  <div className="flex justify-between py-1.5 border-b border-[var(--border-subtle)]">
+                    <span className="text-[var(--text-secondary)]">
+                      TDS u/s 194-IA (1% Form 26QB · withheld from seller, not extra)
+                    </span>
+                    <strong className="tabular-nums text-[#4f5ce3]">
+                      {fmt(result.fullRegSection194IaTds)}
+                    </strong>
                   </div>
                 </div>
 
@@ -700,6 +724,20 @@ export function WorkOrderComparisonPanel({
                         {fmt(result.section56ExposureBase)} SRO gap)
                       </span>
                       <strong className="tabular-nums">{fmt(result.section56EstimatedTax)}</strong>
+                    </div>
+                  )}
+                  <div className="flex justify-between py-1.5 border-b border-[var(--border-subtle)]">
+                    <span className="text-[var(--text-secondary)]">
+                      TDS u/s 194-IA (1% Form 26QB on {registrationSharePercent}% Deed · withheld)
+                    </span>
+                    <strong className="tabular-nums text-[#4f5ce3]">
+                      {fmt(result.splitSection194IaTds)}
+                    </strong>
+                  </div>
+                  {result.splitSection194MTds > 0 && (
+                    <div className="flex justify-between py-1.5 border-b border-[var(--border-subtle)] text-[var(--status-warning)]">
+                      <span>Contractor TDS u/s 194M (2% Form 26QD on WO &gt; ₹50L)</span>
+                      <strong className="tabular-nums">{fmt(result.splitSection194MTds)}</strong>
                     </div>
                   )}
                 </div>

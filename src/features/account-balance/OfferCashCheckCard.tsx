@@ -221,6 +221,12 @@ export function OfferCashCheckCard({
             <span>Balance Still To Pay</span>
             <span className="font-mono-num">{fmt(row.readiness.remainingCashToPay)}</span>
           </div>
+          {row.tds194Ia.applicable && (
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#4f5ce3] pt-1 border-t border-dashed border-[var(--border-subtle)]">
+              <span>Sec 194-IA 1% TDS (Form 26QB · withheld)</span>
+              <span className="font-mono-num font-semibold shrink-0">{fmt(row.tds194Ia.tdsAmount)}</span>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { Plus, Trash2, Wallet } from 'lucide-react';
+import { computeSection194IaTds } from '@/engine/loanCalculator';
 import type { FundingAccountsSummary } from '@/services/fundingAccountsService';
 import type { SimpleTab } from '@/components/layout/AppShell';
 import type { CurrencyFormatterHelpers } from '@/shared/hooks/useCurrencyFormatter';
@@ -600,6 +601,33 @@ export function QuickEstimatorSteps({
               <option value="base_only">Basic Cost Only</option>
             </Select>
           </div>
+
+          {calc.basicPackageA > 0 && (() => {
+            const tdsInfo = computeSection194IaTds(calc.basicPackageA);
+            return (
+              <div className="sm:col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]/85 px-3.5 py-2.5 text-xs space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    Sec 194-IA Property TDS (1% · Form 26QB)
+                  </span>
+                  {tdsInfo.applicable ? (
+                    <span className="font-mono-num font-bold text-[#4f5ce3]">
+                      {fmt(tdsInfo.tdsAmount)} (Net to Seller: {fmt(tdsInfo.netToSellerAfterTds)})
+                    </span>
+                  ) : (
+                    <span className="font-medium text-emerald-700 dark:text-emerald-300">
+                      Not applicable (&lt; ₹50L property value)
+                    </span>
+                  )}
+                </div>
+                {tdsInfo.applicable && (
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    Applies when property consideration is ≥ ₹50L (even if bank loan is ≤ ₹50L). Deduct 1% from builder/seller payment (not an extra cost) &amp; deposit via Form 26QB within 30 days — banks don&apos;t auto-deduct TDS.
+                  </p>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -671,6 +699,21 @@ export function QuickEstimatorSteps({
               </span>
             </div>
           </div>
+
+          {(calc.basicPackageA >= 5000000 || calc.bankLoan >= 5000000) && (() => {
+            const tdsInfo = computeSection194IaTds(calc.basicPackageA || calc.bankLoan);
+            return (
+              <div className="rounded-xl border border-indigo-400/30 bg-indigo-50/70 dark:bg-indigo-950/30 px-3.5 py-2 text-[11px] text-[var(--text-secondary)] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong className="text-[var(--text-primary)]">Sec 194-IA TDS (Form 26QB):</strong>{' '}
+                  Withhold <strong>{fmt(tdsInfo.tdsAmount)} (1%)</strong> from seller/builder payments (applies when property ≥ ₹50L; not an extra price).
+                </span>
+                <span className="font-mono-num font-semibold text-[#4f5ce3]">
+                  Seller 99%: {fmt(tdsInfo.netToSellerAfterTds)}
+                </span>
+              </div>
+            );
+          })()}
 
           {accountsSummary.grossBalance === 0 && accountsSummary.totalAlreadyPaid === 0 ? (
             <div className="slate-dark-summary rounded-2xl p-4 space-y-2.5 text-xs">

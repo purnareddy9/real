@@ -1,3 +1,4 @@
+import { computeSection194IaTds } from '@/engine/loanCalculator';
 import type { LoanCalculationResult, LoanScenario } from '@/types/loan';
 import { Card, CardContent } from '@/shared/ui';
 import { formatDurationYearsMonths } from '@/features/loan-calculator/utils/loanFormatters';
@@ -134,6 +135,24 @@ export function LoanSummaryDashboard({
             </CardContent>
           </Card>
         </div>
+
+        {((activeScenario.totalPropertyValue ?? 0) >= 5000000 || result.originalLoanAmount >= 5000000) && (() => {
+          const propVal = activeScenario.totalPropertyValue ?? 0;
+          const consideration = propVal > 0 ? propVal : result.originalLoanAmount;
+          const tdsInfo = computeSection194IaTds(consideration);
+          if (!tdsInfo.applicable) return null;
+          return (
+            <div className="rounded-xl border border-indigo-400/30 bg-indigo-50/70 dark:bg-indigo-950/25 px-3.5 py-2 text-xs text-[var(--text-secondary)] flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong className="text-[var(--text-primary)]">Sec 194-IA 1% Property TDS (Form 26QB):</strong>{' '}
+                For properties ≥ ₹50L, deduct 1% on {propVal > 0 ? 'property consideration' : 'disbursed value'} from seller/builder payments (banks disburse full loan unless instructed; not an extra cost).
+              </span>
+              <span className="font-mono-num font-bold text-[#4f5ce3]">
+                {fmt(tdsInfo.tdsAmount)} (Net Seller: {fmt(tdsInfo.netToSellerAfterTds)})
+              </span>
+            </div>
+          );
+        })()}
       </div>
   );
 }

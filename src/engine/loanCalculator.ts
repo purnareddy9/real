@@ -554,6 +554,34 @@ export function calculateAgreementTaxArbitrage(
 
 export type WorkOrderExecutionParty = 'builder_side' | 'buyer_side';
 
+export interface Section194IaTdsInfo {
+  applicable: boolean;
+  thresholdInr: number;
+  considerationAmount: number;
+  tdsRatePercent: number;
+  tdsAmount: number;
+  netToSellerAfterTds: number;
+}
+
+/**
+ * Indian Income Tax Section 194-IA (Form 26QB) 1% TDS helper.
+ * Applies when property sale consideration / stamp duty value is ₹50,00,000+ (not loan amount alone).
+ * TDS is deducted from the seller/builder payment rather than added on top of purchase price.
+ */
+export function computeSection194IaTds(considerationAmount: number): Section194IaTdsInfo {
+  const safe = Math.max(0, roundCurrency(considerationAmount || 0));
+  const applicable = safe >= 5000000;
+  const tdsAmount = applicable ? roundCurrency(safe * 0.01) : 0;
+  return {
+    applicable,
+    thresholdInr: 5000000,
+    considerationAmount: safe,
+    tdsRatePercent: 1,
+    tdsAmount,
+    netToSellerAfterTds: roundCurrency(safe - tdsAmount),
+  };
+}
+
 export interface WorkOrderComparisonInput {
   totalPropertyValue: number;
   executionParty: WorkOrderExecutionParty;
@@ -568,8 +596,8 @@ export interface WorkOrderComparisonInput {
   ltvPercent?: number; // e.g. 80
   additionalLoanEligibleCharges?: number; // e.g. Corpus Fund + Maintenance Charges
   includeGstAndExtrasInOptionALoan?: boolean; // Bank LTV on Basic + GST + Corpus + Maint
-  workOrderIncludesCostInLoan?: boolean; // Bank funds (Reg + Work Order Cost) up to 75% max
-  workOrderLtvPercent?: number; // Default 75 (capped at 75% max)
+  workOrderIncludesCostInLoan?: boolean; // Bank funds (Reg + Work Order Cost) when enabled
+  workOrderLtvPercent?: number; // Default 75% recommended (override allowed up to 100%)
   bankFinancesBuilderWorkOrder?: boolean; // Legacy alias for builder_side composite loan
   buyerMarginalTaxSlabPercent?: number; // e.g. 31.2 for Sec 56(2)(x) risk
 }
@@ -672,8 +700,7 @@ export function compareFullRegistrationVsWorkOrder(
   const fullRegUpfrontCash = roundCurrency(
     fullRegBuilderDownPayment + fullRegUnfinancedTaxesAndExtras
   );
-  const fullRegSection194IaTds =
-    totalVal >= 5000000 ? roundCurrency(totalVal * 0.01) : 0;
+  const fullRegSection194IaTds = computeSection194IaTds(totalVal).tdsAmount;
 
   // Option B: Split Registration (e.g. 51%) + Work Order (e.g. 49%)
   const splitRegBase = roundCurrency(totalVal * (regSharePct / 100));
@@ -704,7 +731,7 @@ export function compareFullRegistrationVsWorkOrder(
     totalVal > 0 ? Math.round((splitTotalTaxesInclRisk / totalVal) * 100000) / 1000 : 0;
   const splitGrandTotal = roundCurrency(totalVal + corpusAndMaint + splitTotalTaxesInclRisk);
 
-  const woLtvPct = Math.max(0, Math.min(75, Number(input.workOrderLtvPercent ?? 75)));
+  const woLtvPct = Math.max(0, Math.min(100, Number(input.workOrderLtvPercent ?? 75)));
   const financeCompositeWo =
     Boolean(input.workOrderIncludesCostInLoan) ||
     (input.executionParty === 'builder_side' && Boolean(input.bankFinancesBuilderWorkOrder));
@@ -726,8 +753,7 @@ export function compareFullRegistrationVsWorkOrder(
     splitLoanBaseDownPayment + splitUnfinancedTaxesAndExtras
   );
 
-  const splitSection194IaTds =
-    splitRegBase >= 5000000 ? roundCurrency(splitRegBase * 0.01) : 0;
+  const splitSection194IaTds = computeSection194IaTds(splitRegBase).tdsAmount;
   // Sec 194M: 2% TDS when an individual/HUF pays > ₹50L in a FY to a contractor
   const splitSection194MTds =
     input.executionParty === 'buyer_side' && splitWorkOrderBase > 5000000

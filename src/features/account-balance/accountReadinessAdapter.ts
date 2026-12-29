@@ -1,5 +1,9 @@
 import { getOfferDisplayName } from '@/engine/comparisonEngine';
-import { computeOfferLoanEligibleBreakdown } from '@/engine/loanCalculator';
+import {
+  computeOfferLoanEligibleBreakdown,
+  computeSection194IaTds,
+  type Section194IaTdsInfo,
+} from '@/engine/loanCalculator';
 import {
   computeCashReadiness,
   type CashReadinessResult,
@@ -18,6 +22,7 @@ export interface OfferCashReadinessRow {
   builderDown: number;
   unfinancedExtras: number;
   totalUpfrontCash: number;
+  tds194Ia: Section194IaTdsInfo;
   readiness: CashReadinessResult;
 }
 
@@ -55,6 +60,9 @@ export function buildOfferCashReadinessRows(
     );
     const downPct = roundCurrency(100 - ltvPercent);
     const elig = computeOfferLoanEligibleBreakdown(item.offer, item.breakdown);
+    const tdsConsideration =
+      elig.basicCostA > 0 ? elig.basicCostA : item.breakdown.quotedPackagePrice;
+    const tds194Ia = computeSection194IaTds(tdsConsideration);
     const bankLoan = roundCurrency(elig.eligibleLoanBase * (ltvPercent / 100));
     const builderDown = roundCurrency(elig.eligibleLoanBase - bankLoan);
     const totalUpfrontCash = roundCurrency(builderDown + elig.nonFinancedExtras);
@@ -74,6 +82,7 @@ export function buildOfferCashReadinessRows(
       builderDown,
       unfinancedExtras: elig.nonFinancedExtras,
       totalUpfrontCash,
+      tds194Ia,
       readiness,
     };
   });

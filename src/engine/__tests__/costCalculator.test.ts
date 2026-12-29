@@ -15,6 +15,7 @@ import {
   calculateLoanPlan,
   compareFullRegistrationVsWorkOrder,
   computeOfferLoanEligibleBreakdown,
+  computeSection194IaTds,
 } from '@/engine/loanCalculator';
 import {
   createEmptyCustomTax,
@@ -1277,7 +1278,7 @@ describe('calculatePropertyCost', () => {
     expect(sheet.remainingAmount).toBe(8471700); // 80% Loan = ₹84,71,700
 
     // Compare Option A (80% LTV on A + GST + Corpus + Maint = ₹1,05,89,625)
-    // vs Option B Work Order (max 75% LTV cap on Reg + Work Order Cost = ₹99,28,500)
+    // vs Option B Work Order (75% recommended default LTV, with custom override allowed up to 100%)
     const woCap75 = compareFullRegistrationVsWorkOrder({
       totalPropertyValue: 9928500,
       executionParty: 'buyer_side',
@@ -1291,7 +1292,7 @@ describe('calculatePropertyCost', () => {
       additionalLoanEligibleCharges: 164700,
       includeGstAndExtrasInOptionALoan: true,
       workOrderIncludesCostInLoan: true,
-      workOrderLtvPercent: 85, // Should strictly clamp at 75% max
+      workOrderLtvPercent: 75,
     });
 
     expect(woCap75.fullRegLoanBase).toBe(10589625);
@@ -1301,6 +1302,25 @@ describe('calculatePropertyCost', () => {
     expect(woCap75.splitAppliedLtvPercent).toBe(75);
     expect(woCap75.splitEligibleLoan).toBe(8416552.84); // 75% of 1,12,22,070.45
     expect(woCap75.lostLoanEligibility).toBe(55147.16);
+
+    // Custom override above 75% (e.g. 85% budget planning with home loan team request) is honored
+    const woOverride85 = compareFullRegistrationVsWorkOrder({
+      totalPropertyValue: 9928500,
+      executionParty: 'buyer_side',
+      fullRegGstPercent: 5,
+      fullRegStampDutyPercent: 7.5,
+      registrationSharePercent: 51,
+      splitRegGstPercent: 5,
+      splitRegStampDutyPercent: 7.5,
+      workOrderGstPercent: 18,
+      ltvPercent: 80,
+      additionalLoanEligibleCharges: 164700,
+      includeGstAndExtrasInOptionALoan: true,
+      workOrderIncludesCostInLoan: true,
+      workOrderLtvPercent: 85,
+    });
+    expect(woOverride85.splitAppliedLtvPercent).toBe(85);
+    expect(woOverride85.splitEligibleLoan).toBe(Math.round(11222070.45 * 0.85 * 100) / 100);
 
     // 85% LTV case (15% Builder Down + 7.5% Reg & Stamp):
     const wo85 = compareFullRegistrationVsWorkOrder({
@@ -1326,5 +1346,22 @@ describe('calculatePropertyCost', () => {
       Math.round((wo85.fullRegBuilderDownPayment + wo85.fullRegUnfinancedTaxesAndExtras) * 100) /
         100
     ).toBe(wo85.fullRegUpfrontCash);
+  });
+
+  it('computes Section 194-IA 1% Property TDS cleanly for considerations >= ₹50L', () => {
+    const below = computeSection194IaTds(4999999);
+    expect(below.applicable).toBe(false);
+    expect(below.tdsAmount).toBe(0);
+    expect(below.netToSellerAfterTds).toBe(4999999);
+
+    const exactThreshold = computeSection194IaTds(5000000);
+    expect(exactThreshold.applicable).toBe(true);
+    expect(exactThreshold.tdsAmount).toBe(50000);
+    expect(exactThreshold.netToSellerAfterTds).toBe(4950000);
+
+    const highValue = computeSection194IaTds(9000000);
+    expect(highValue.applicable).toBe(true);
+    expect(highValue.tdsAmount).toBe(90000);
+    expect(highValue.netToSellerAfterTds).toBe(8910000);
   });
 });
