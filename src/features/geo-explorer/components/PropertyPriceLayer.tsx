@@ -123,8 +123,10 @@ export function PropertyPriceLayer({
       </div>
 
       <div className="glass-tile rounded-xl p-3 border border-dashed border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
-        <span className="font-semibold text-[var(--text-primary)]">District-Level Prices: </span>
-        {dataset.districtPricesAvailable ? 'Available' : `Data not available in Phase 1 — ${dataset.districtLevelNote}`}
+        <span className="font-semibold text-[var(--text-primary)]">District-Level Data: </span>
+        {dataset.districtPricesAvailable
+          ? `Phase 2 Sample Active — ${dataset.districtLevelNote}`
+          : `Data not available in Phase 2 — ${dataset.districtLevelNote}`}
       </div>
     </div>
   );

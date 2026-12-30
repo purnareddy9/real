@@ -3,15 +3,20 @@ import type { CurrencyCode } from '@/types/property';
 import {
   loadCountriesGeoJson,
   loadCountryStatesGeoJson,
+  loadStateDistrictsGeoJson,
 } from '../services/geographicDataService';
 import {
+  getCityMarkersForRegion,
   getCountryCatalog,
   getCountrySummary,
+  getDistrictDirectoryFromGeoJson,
+  getDistrictIntelligence,
   getIndiaStateDirectory,
   getStateBboxById,
   getStateIntelligence,
 } from '../services/propertyMetricsService';
 import type {
+  CityMarkerRecord,
   GeoInfoTab,
   GeoJsonFeatureCollection,
   GeoLevel,
@@ -26,6 +31,8 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
   const [level, setLevel] = useState<GeoLevel>('globe');
   const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(null);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
+  const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
+  const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
   // Display currency is deliberately decoupled from country selection
   const [displayCurrency, setDisplayCurrency] = useState<CurrencyCode>(initialCurrency);
   const [activeInfoTab, setActiveInfoTab] = useState<GeoInfoTab>('overview');
@@ -33,18 +40,18 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
 
   const [countriesGeoJson, setCountriesGeoJson] = useState<GeoJsonFeatureCollection | null>(null);
   const [statesGeoJson, setStatesGeoJson] = useState<GeoJsonFeatureCollection | null>(null);
+  const [districtsGeoJson, setDistrictsGeoJson] = useState<GeoJsonFeatureCollection | null>(null);
   const [isLoadingCountries, setIsLoadingCountries] = useState<boolean>(true);
   const [isLoadingStates, setIsLoadingStates] = useState<boolean>(false);
+  const [isLoadingDistricts, setIsLoadingDistricts] = useState<boolean>(false);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [cameraNonce, setCameraNonce] = useState<number>(0);
 
-  // Sync initial app currency only if user hasn't picked a separate currency in explorer yet,
-  // or whenever parent currency prop changes explicitly.
   useEffect(() => {
     setDisplayCurrency(initialCurrency);
   }, [initialCurrency]);
 
-  // Load simplified world country boundaries on mount of the lazy explorer view.
+  // 1. Load world countries first
   useEffect(() => {
     let cancelled = false;
     setIsLoadingCountries(true);
@@ -71,7 +78,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     };
   }, []);
 
-  // Load country state boundaries ONLY when a supported country (India) is selected.
+  // 2. Load state boundaries ONLY after selecting India
   useEffect(() => {
     if (selectedCountryCode !== 'IN') {
       setStatesGeoJson(null);
@@ -103,10 +110,44 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     };
   }, [selectedCountryCode]);
 
+  // 3. Load district boundaries ONLY after selecting a state
+  useEffect(() => {
+    if (selectedCountryCode !== 'IN' || !selectedStateId) {
+      setDistrictsGeoJson(null);
+      setIsLoadingDistricts(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingDistricts(true);
+    loadStateDistrictsGeoJson('IN', selectedStateId)
+      .then((collection) => {
+        if (!cancelled) {
+          setDistrictsGeoJson(collection);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setGeoError(err instanceof Error ? err.message : 'Unable to load district boundaries');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingDistricts(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCountryCode, selectedStateId]);
+
   const selectCountry = useCallback((iso2: string) => {
     const normalized = iso2.toUpperCase();
     setSelectedCountryCode(normalized);
     setSelectedStateId(null);
+    setSelectedDistrictId(null);
+    setSelectedCityId(null);
     setLevel('country');
     setActiveInfoTab('overview');
     setCameraNonce((n) => n + 1);
@@ -115,7 +156,28 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
   const selectState = useCallback((stateId: string) => {
     setSelectedCountryCode('IN');
     setSelectedStateId(stateId);
+    setSelectedDistrictId(null);
+    setSelectedCityId(null);
     setLevel('state');
+    setActiveInfoTab('overview');
+    setCameraNonce((n) => n + 1);
+  }, []);
+
+  const selectDistrict = useCallback((districtId: string) => {
+    setSelectedCountryCode('IN');
+    setSelectedDistrictId(districtId);
+    setSelectedCityId(null);
+    setLevel('district');
+    setCameraNonce((n) => n + 1);
+  }, []);
+
+  const selectCity = useCallback((city: CityMarkerRecord) => {
+    setSelectedCountryCode('IN');
+    setSelectedStateId(city.stateId);
+    setSelectedDistrictId(city.districtId);
+    setSelectedCityId(city.id);
+    setLevel('district');
+    setActiveInfoTab('prices');
     setCameraNonce((n) => n + 1);
   }, []);
 
@@ -123,6 +185,8 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setLevel('globe');
     setSelectedCountryCode(null);
     setSelectedStateId(null);
+    setSelectedDistrictId(null);
+    setSelectedCityId(null);
     setActiveInfoTab('overview');
     setCameraNonce((n) => n + 1);
   }, []);
@@ -134,9 +198,23 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     }
     setLevel('country');
     setSelectedStateId(null);
+    setSelectedDistrictId(null);
+    setSelectedCityId(null);
     setActiveInfoTab('overview');
     setCameraNonce((n) => n + 1);
   }, [goToGlobe, selectedCountryCode]);
+
+  const goToState = useCallback(() => {
+    if (!selectedStateId) {
+      goToCountry();
+      return;
+    }
+    setLevel('state');
+    setSelectedDistrictId(null);
+    setSelectedCityId(null);
+    setActiveInfoTab('overview');
+    setCameraNonce((n) => n + 1);
+  }, [goToCountry, selectedStateId]);
 
   const countryCatalog = useMemo(() => getCountryCatalog(), []);
   const selectedCountry = useMemo(
@@ -152,16 +230,44 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     [selectedStateId]
   );
   const indiaStateDirectory = useMemo(() => getIndiaStateDirectory(), []);
+  const districtDirectory = useMemo(
+    () => getDistrictDirectoryFromGeoJson(districtsGeoJson),
+    [districtsGeoJson]
+  );
+  const selectedDistrict = useMemo(
+    () =>
+      getDistrictIntelligence({
+        countryIso2: selectedCountryCode,
+        stateId: selectedStateId,
+        districtId: selectedDistrictId,
+        districtsGeoJson,
+      }),
+    [selectedCountryCode, selectedStateId, selectedDistrictId, districtsGeoJson]
+  );
+  const selectedDistrictBbox = useMemo(
+    () => selectedDistrict?.bbox ?? null,
+    [selectedDistrict]
+  );
+  const activeCityMarkers = useMemo(
+    () => getCityMarkersForRegion(selectedCountryCode, selectedStateId, selectedDistrictId),
+    [selectedCountryCode, selectedStateId, selectedDistrictId]
+  );
 
   return {
     level,
     selectedCountryCode,
     selectedStateId,
+    selectedDistrictId,
+    selectedCityId,
     selectedCountry,
     selectedState,
+    selectedDistrict,
     selectedStateBbox,
+    selectedDistrictBbox,
     countryCatalog,
     indiaStateDirectory,
+    districtDirectory,
+    activeCityMarkers,
     displayCurrency,
     setDisplayCurrency,
     activeInfoTab,
@@ -170,13 +276,18 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setMapLayerMode,
     countriesGeoJson,
     statesGeoJson,
+    districtsGeoJson,
     isLoadingCountries,
     isLoadingStates,
+    isLoadingDistricts,
     geoError,
     cameraNonce,
     selectCountry,
     selectState,
+    selectDistrict,
+    selectCity,
     goToGlobe,
     goToCountry,
+    goToState,
   };
 }

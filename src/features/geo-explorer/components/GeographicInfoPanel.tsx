@@ -6,11 +6,15 @@ import {
   formatGeoRateMetric,
 } from '../services/propertyMetricsService';
 import type {
+  CityMarkerRecord,
   CountrySummaryRecord,
+  DistrictDirectoryItem,
+  DistrictIntelligenceRecord,
   GeoInfoTab,
   GeoLevel,
   StateIntelligenceRecord,
 } from '../types/geographicTypes';
+import { DistrictMap } from './DistrictMap';
 import { GSTLayer } from './GSTLayer';
 import { PropertyPriceLayer } from './PropertyPriceLayer';
 import { StampDutyLayer } from './StampDutyLayer';
@@ -19,6 +23,7 @@ interface GeographicInfoPanelProps {
   level: GeoLevel;
   selectedCountry: CountrySummaryRecord | null;
   selectedState: StateIntelligenceRecord | null;
+  selectedDistrict: DistrictIntelligenceRecord | null;
   displayCurrency: CurrencyCode;
   activeTab: GeoInfoTab;
   onChangeTab: (tab: GeoInfoTab) => void;
@@ -30,8 +35,14 @@ interface GeographicInfoPanelProps {
     avgPriceInr: number | null;
     stampDutyPercent: number | null;
   }[];
+  districtDirectory: readonly DistrictDirectoryItem[];
+  activeCityMarkers: readonly CityMarkerRecord[];
+  selectedCityId: string | null;
+  isLoadingDistricts: boolean;
   onSelectIndia: () => void;
   onSelectState: (stateId: string) => void;
+  onSelectDistrict: (districtId: string) => void;
+  onSelectCity: (city: CityMarkerRecord) => void;
 }
 
 const INFO_TABS: readonly TabOption<GeoInfoTab>[] = [
@@ -46,21 +57,28 @@ export function GeographicInfoPanel({
   level,
   selectedCountry,
   selectedState,
+  selectedDistrict,
   displayCurrency,
   activeTab,
   onChangeTab,
   indiaStateDirectory,
+  districtDirectory,
+  activeCityMarkers,
+  selectedCityId,
+  isLoadingDistricts,
   onSelectIndia,
   onSelectState,
+  onSelectDistrict,
+  onSelectCity,
 }: GeographicInfoPanelProps) {
-  // Level 1: Globe Overview (no country selected)
+  // Level 1: Globe Overview
   if (level === 'globe' || !selectedCountry) {
     return (
       <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">
-              Phase 1 Intelligence Panel
+              Phase 2 Intelligence Panel
             </p>
             <h3 className="font-editorial text-2xl text-[var(--text-primary)] mt-0.5">
               Select a Country to Explore
@@ -71,18 +89,18 @@ export function GeographicInfoPanel({
 
         <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
           Rotate or zoom the 3D globe and click <strong>India</strong> to inspect state
-          boundaries, sample residential price benchmarks, stamp duty, registration rules, and
-          under-construction vs ready-to-move GST treatments.
+          boundaries, drill down into <strong>726+ district boundaries</strong> and city markers,
+          and compare sample pricing, stamp duty, registration rules, and GST.
         </p>
 
         <div className="glass-tile rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-[var(--text-primary)]">
-                India — State Intelligence Active
+                India — State &amp; District Intelligence Active
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                36 States &amp; Union Territories mapped · Phase 1 Sample Dataset
+                36 States/UTs &amp; 726 Districts · Interactive City Markers · Sample Data
               </p>
             </div>
             <Badge variant="success">Supported</Badge>
@@ -94,26 +112,14 @@ export function GeographicInfoPanel({
             onClick={onSelectIndia}
           >
             <Compass className="h-4 w-4" />
-            <span>Explore India Map &amp; State Rules</span>
+            <span>Explore India Map &amp; Districts</span>
           </Button>
-        </div>
-
-        <div className="glass-tile rounded-2xl p-4 space-y-2 text-xs text-[var(--text-secondary)]">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-[var(--text-primary)]">Phase Rollout</span>
-            <Badge variant="neutral">Phase 1</Badge>
-          </div>
-          <p>
-            District boundaries &amp; city pins launch in <strong>Phase 2</strong>; verified
-            state-by-state government stamp/registration feeds follow in <strong>Phase 3</strong>;
-            UAE, Singapore, UK, and US datasets arrive in <strong>Phase 4</strong>.
-          </p>
         </div>
       </div>
     );
   }
 
-  // Country Selected without State Selected
+  // Level 2: Country View (no state selected)
   if (!selectedState) {
     const populatedIndiaStates = indiaStateDirectory.filter((s) => s.dataAvailable);
     return (
@@ -177,25 +183,50 @@ export function GeographicInfoPanel({
         </div>
 
         {selectedCountry.iso2 === 'IN' ? (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Quick Jump — Sample States ({populatedIndiaStates.length})
-              </h4>
-              <span className="text-[11px] text-[var(--text-muted)]">Click map or chip</span>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Select a State ({populatedIndiaStates.length} Sampled)
+                </h4>
+                <span className="text-[11px] text-[var(--text-muted)]">Click state or city pin</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {populatedIndiaStates.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => onSelectState(st.id)}
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]/90 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors cursor-pointer"
+                  >
+                    {st.name}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {populatedIndiaStates.map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => onSelectState(st.id)}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]/90 px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors cursor-pointer"
-                >
-                  {st.name}
-                </button>
-              ))}
-            </div>
+
+            {activeCityMarkers.length > 0 && (
+              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Major Metro Hubs (Direct District Drill-Down)
+                </h4>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeCityMarkers.map((city) => (
+                    <button
+                      key={city.id}
+                      type="button"
+                      onClick={() => onSelectCity(city)}
+                      className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--brand-primary)] cursor-pointer"
+                    >
+                      {city.name.split(' (')[0]} ·{' '}
+                      <span className="font-mono-num text-[var(--brand-primary)]">
+                        {formatGeoMonetaryValue(city.averagePricePerSqftInr.value, displayCurrency)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="glass-tile rounded-2xl p-4 border border-dashed border-[var(--border-strong)] text-xs text-[var(--text-secondary)]">
@@ -208,7 +239,226 @@ export function GeographicInfoPanel({
     );
   }
 
-  // State Selected Deep-Dive
+  // Level 4: District Deep-Dive View (inherits State Stamp Duty, Registration & GST context cleanly)
+  if (level === 'district' && selectedDistrict) {
+    const activeCity = selectedCityId
+      ? selectedDistrict.cities.find((c) => c.id === selectedCityId)
+      : selectedDistrict.cities[0];
+
+    return (
+      <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">
+              India · {selectedDistrict.stateName} · District Drill-Down
+            </p>
+            <h3 className="font-editorial text-2xl sm:text-3xl text-[var(--text-primary)] mt-0.5">
+              {selectedDistrict.name}
+            </h3>
+          </div>
+          <Badge variant={selectedDistrict.dataAvailable ? 'warning' : 'neutral'}>
+            {selectedDistrict.dataAvailable ? 'SAMPLE DATA · Phase 2' : 'Data not available'}
+          </Badge>
+        </div>
+
+        <Tabs
+          tabs={INFO_TABS}
+          activeTab={activeTab}
+          onChange={onChangeTab}
+          ariaLabel="District information layers"
+          variant="pills"
+        />
+
+        {activeTab === 'overview' && (
+          <div className="space-y-3">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              {selectedDistrict.overviewSummary}
+            </p>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="glass-tile rounded-xl p-3">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  District Avg / sq.ft
+                </span>
+                <p className="font-mono-num text-base font-bold text-[var(--text-primary)] mt-0.5">
+                  {selectedDistrict.averageResidentialPerSqft
+                    ? `${formatGeoMonetaryValue(
+                        selectedDistrict.averageResidentialPerSqft.value,
+                        displayCurrency
+                      )}/sqft`
+                    : 'Data not available'}
+                </p>
+              </div>
+              <div className="glass-tile rounded-xl p-3">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Price Range / sq.ft
+                </span>
+                <p className="font-mono-num text-xs font-semibold text-[var(--text-primary)] mt-1">
+                  {selectedDistrict.minPerSqft !== null && selectedDistrict.maxPerSqft !== null
+                    ? `${formatGeoMonetaryValue(
+                        selectedDistrict.minPerSqft,
+                        displayCurrency
+                      )} – ${formatGeoMonetaryValue(selectedDistrict.maxPerSqft, displayCurrency)}`
+                    : 'Data not available'}
+                </p>
+              </div>
+              <div className="glass-tile rounded-xl p-3">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Stamp Duty ({selectedState.name})
+                </span>
+                <p className="font-mono-num text-base font-bold text-[var(--text-primary)] mt-0.5">
+                  {selectedState.stampDuty
+                    ? formatGeoRateMetric(selectedState.stampDuty.standardRatePercent)
+                    : 'Data not available'}
+                </p>
+              </div>
+              <div className="glass-tile rounded-xl p-3">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Registration Fee
+                </span>
+                <p className="font-mono-num text-base font-bold text-[var(--text-primary)] mt-0.5">
+                  {selectedState.registration
+                    ? formatGeoRateMetric(selectedState.registration.registrationFeePercent)
+                    : 'Data not available'}
+                </p>
+              </div>
+            </div>
+
+            {selectedDistrict.localities.length > 0 ? (
+              <div className="glass-tile rounded-2xl p-3.5 space-y-2">
+                <span className="block text-xs font-semibold text-[var(--text-primary)]">
+                  Micro-Markets &amp; Localities ({selectedDistrict.name})
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedDistrict.localities.map((loc) => (
+                    <span
+                      key={loc}
+                      className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-card)] border border-[var(--border-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+                    >
+                      <MapPin className="h-3 w-3 text-[var(--brand-primary)]" />
+                      {loc}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="glass-tile rounded-2xl p-3.5 text-xs text-[var(--text-secondary)]">
+                {selectedDistrict.localitiesNote}
+              </div>
+            )}
+
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {selectedDistrict.taxRuleInheritanceNote}
+            </p>
+          </div>
+        )}
+
+        {activeTab === 'prices' && (
+          <div className="space-y-3">
+            {selectedDistrict.averageResidentialPerSqft ? (
+              <div className="glass-tile rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    District Sample Benchmark ({selectedDistrict.name})
+                  </span>
+                  <Badge variant="warning">SAMPLE DATA</Badge>
+                </div>
+                <p className="font-mono-num text-2xl font-bold text-[var(--text-primary)]">
+                  {formatGeoMonetaryValue(
+                    selectedDistrict.averageResidentialPerSqft.value,
+                    displayCurrency
+                  )}
+                  <span className="text-xs font-normal text-[var(--text-muted)]"> / sq.ft</span>
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Source: {selectedDistrict.averageResidentialPerSqft.source} · Effective{' '}
+                  {selectedDistrict.averageResidentialPerSqft.effectiveDate} · Verified{' '}
+                  {selectedDistrict.averageResidentialPerSqft.lastVerifiedDate}
+                </p>
+                {activeCity && (
+                  <div className="border-t border-[var(--border-subtle)] pt-2 mt-2 text-xs">
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      City Hub: {activeCity.name}
+                    </p>
+                    <p className="text-[var(--text-secondary)]">{activeCity.corridorNote}</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="glass-tile rounded-2xl p-4 space-y-2 border border-dashed border-[var(--border-strong)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    District Price ({selectedDistrict.name})
+                  </span>
+                  <Badge variant="neutral">Data not available</Badge>
+                </div>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  District-specific sample pricing for {selectedDistrict.name} is Data not available
+                  in Phase 2. See state-level reference benchmarks below or check Phase 3 updates.
+                </p>
+              </div>
+            )}
+
+            <PropertyPriceLayer
+              regionName={`${selectedState.name} (State Reference)`}
+              dataset={selectedState.propertyPrices}
+              displayCurrency={displayCurrency}
+            />
+          </div>
+        )}
+
+        {activeTab === 'stamp_duty' && (
+          <div className="space-y-2">
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Showing {selectedState.name} state-level Stamp Duty schedule applicable to{' '}
+              {selectedDistrict.name} District.
+            </p>
+            <StampDutyLayer regionName={selectedState.name} dataset={selectedState.stampDuty} />
+          </div>
+        )}
+
+        {activeTab === 'registration' && (
+          <div className="space-y-2">
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Showing {selectedState.name} state-level Registration Fee schedule applicable to{' '}
+              {selectedDistrict.name} District.
+            </p>
+            {selectedState.registration ? (
+              <div className="glass-tile rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Property Registration Fee
+                  </span>
+                  <Badge variant="warning">SAMPLE DATA</Badge>
+                </div>
+                <p className="font-mono-num text-2xl font-bold text-[var(--text-primary)]">
+                  {formatGeoRateMetric(selectedState.registration.registrationFeePercent)}
+                </p>
+                <p className="text-xs font-medium text-[var(--text-primary)]">
+                  {selectedState.registration.capOrMinimumRule}
+                </p>
+                <ul className="list-disc pl-4 space-y-1 text-xs text-[var(--text-secondary)]">
+                  {selectedState.registration.applicableConditions.map((cond) => (
+                    <li key={cond}>{cond}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="glass-tile rounded-2xl p-4 text-xs text-[var(--text-secondary)]">
+                Data not available
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'gst' && (
+          <GSTLayer regionName={selectedDistrict.name} dataset={selectedState.gst} />
+        )}
+      </div>
+    );
+  }
+
+  // Level 3: State Deep-Dive (including interactive District & City drill-down list)
   return (
     <div className="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -221,7 +471,7 @@ export function GeographicInfoPanel({
           </h3>
         </div>
         <Badge variant={selectedState.dataAvailable ? 'warning' : 'neutral'}>
-          {selectedState.dataAvailable ? 'SAMPLE DATA · Phase 1' : 'Data not available'}
+          {selectedState.dataAvailable ? 'SAMPLE DATA · Phase 2' : 'Data not available'}
         </Badge>
       </div>
 
@@ -281,9 +531,25 @@ export function GeographicInfoPanel({
                 Supported Districts
               </span>
               <p className="font-mono-num text-base font-bold text-[var(--text-primary)] mt-0.5">
-                {selectedState.supportedDistrictsCount}
+                {districtDirectory.length > 0
+                  ? districtDirectory.length
+                  : selectedState.supportedDistrictsCount}
               </p>
             </div>
+          </div>
+
+          <div className="glass-tile rounded-2xl p-3.5 space-y-3">
+            <DistrictMap
+              stateName={selectedState.name}
+              districts={districtDirectory}
+              selectedDistrictId={null}
+              onSelectDistrict={onSelectDistrict}
+              cities={activeCityMarkers}
+              selectedCityId={selectedCityId}
+              onSelectCity={onSelectCity}
+              displayCurrency={displayCurrency}
+              isLoadingDistricts={isLoadingDistricts}
+            />
           </div>
 
           <div className="glass-tile rounded-2xl p-3.5 space-y-2">
@@ -377,7 +643,7 @@ export function GeographicInfoPanel({
                 <Badge variant="neutral">Data not available</Badge>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
-                Registration fee data is Data not available in Phase 1 sample dataset for{' '}
+                Registration fee data is Data not available in Phase 1/2 sample dataset for{' '}
                 {selectedState.name}.
               </p>
             </div>

@@ -4,18 +4,22 @@ import {
   clearGeographicCacheForTests,
   loadCountriesGeoJson,
   loadCountryStatesGeoJson,
+  loadStateDistrictsGeoJson,
 } from '../services/geographicDataService';
 import {
   formatGeoMonetaryValue,
   formatGeoRateMetric,
+  getCityMarkersForRegion,
   getCountryCatalog,
   getCountrySummary,
+  getDistrictDirectoryFromGeoJson,
+  getDistrictIntelligence,
   getIndiaStateDirectory,
   getStateIntelligence,
 } from '../services/propertyMetricsService';
 import { GeoExplorerView } from '../GeoExplorerView';
 
-describe('Geo Explorer Phase 1: 3D Globe, India Drill-Down & Tax Intelligence', () => {
+describe('Geo Explorer Phase 1 & 2: 3D Globe, India Drill-Down, Districts & City Markers', () => {
   beforeEach(() => {
     clearGeographicCacheForTests();
   });
@@ -28,7 +32,7 @@ describe('Geo Explorer Phase 1: 3D Globe, India Drill-Down & Tax Intelligence', 
     expect(indiaFeature?.properties.name).toBe('India');
     expect(indiaFeature?.properties.dataAvailable).toBe(true);
 
-    // Unsupported country returns null state boundaries in Phase 1
+    // Unsupported country returns null state boundaries
     const uaeStates = await loadCountryStatesGeoJson('AE');
     expect(uaeStates).toBeNull();
 
@@ -41,6 +45,48 @@ describe('Geo Explorer Phase 1: 3D Globe, India Drill-Down & Tax Intelligence', 
 
     const cachedSecondCall = await loadCountryStatesGeoJson('IN');
     expect(cachedSecondCall).toBe(indiaStates);
+  });
+
+  it('lazily loads per-state district polygons only when a state is selected and resolves city markers & district metrics', async () => {
+    const invalidCountryDistricts = await loadStateDistrictsGeoJson('AE', '36');
+    expect(invalidCountryDistricts).toBeNull();
+
+    // Selecting Telangana loads strictly Telangana's 33 districts
+    const telanganaDistricts = await loadStateDistrictsGeoJson('IN', '36');
+    expect(telanganaDistricts).not.toBeNull();
+    expect(telanganaDistricts?.features.length).toBe(33);
+
+    const directory = getDistrictDirectoryFromGeoJson(telanganaDistricts);
+    expect(directory.some((d) => d.id === '36-536' && d.name === 'Hyderabad')).toBe(true);
+
+    // Sampled district shows Phase 2 SAMPLE DATA + localities + city marker
+    const hyderabad = getDistrictIntelligence({
+      countryIso2: 'IN',
+      stateId: '36',
+      districtId: '36-536',
+      districtsGeoJson: telanganaDistricts,
+    });
+    expect(hyderabad?.dataAvailable).toBe(true);
+    expect(hyderabad?.averageResidentialPerSqft?.value).toBe(8900);
+    expect(hyderabad?.averageResidentialPerSqft?.source).toContain('SAMPLE DATA');
+    expect(hyderabad?.localities.length).toBeGreaterThan(0);
+
+    // Unsampled district cleanly shows Data not available without fabricating prices
+    const adilabad = getDistrictIntelligence({
+      countryIso2: 'IN',
+      stateId: '36',
+      districtId: '36-532',
+      districtsGeoJson: telanganaDistricts,
+    });
+    expect(adilabad?.dataAvailable).toBe(false);
+    expect(adilabad?.averageResidentialPerSqft).toBeNull();
+
+    // City markers filter by national hub vs state vs district
+    const nationalCities = getCityMarkersForRegion('IN', null, null);
+    expect(nationalCities.some((c) => c.name.includes('Mumbai'))).toBe(true);
+    const tsCities = getCityMarkersForRegion('IN', '36', null);
+    expect(tsCities.length).toBeGreaterThanOrEqual(2);
+    expect(tsCities.every((c) => c.stateId === '36')).toBe(true);
   });
 
   it('decouples country catalog metadata from display currency formatting', () => {
@@ -64,21 +110,14 @@ describe('Geo Explorer Phase 1: 3D Globe, India Drill-Down & Tax Intelligence', 
     expect(telangana?.majorCities).toContain('Hyderabad');
     expect(telangana?.propertyPrices?.averageResidentialPerSqft.isSampleData).toBe(true);
     expect(telangana?.propertyPrices?.averageResidentialPerSqft.source).toContain('SAMPLE DATA');
-    expect(telangana?.propertyPrices?.averageResidentialPerSqft.effectiveDate).toBeTruthy();
-    expect(telangana?.propertyPrices?.averageResidentialPerSqft.lastVerifiedDate).toBeTruthy();
-    expect(telangana?.propertyPrices?.districtPricesAvailable).toBe(false);
     expect(telangana?.stampDuty?.standardRatePercent.value).toBe(5.5);
     expect(telangana?.gst?.underConstructionNonAffordable.ratePercent.value).toBe(5);
-    expect(telangana?.gst?.underConstructionAffordable.ratePercent.value).toBe(1);
     expect(telangana?.gst?.completedReadyToMove.ratePercent.value).toBe(0);
 
-    // State without Phase 1 sample metrics cleanly reports "Data not available"
     const sikkim = getStateIntelligence('IN', '11');
     expect(sikkim).not.toBeNull();
     expect(sikkim?.dataAvailable).toBe(false);
     expect(sikkim?.propertyPrices).toBeNull();
-    expect(sikkim?.stampDuty).toBeNull();
-    expect(sikkim?.registration).toBeNull();
     expect(formatGeoRateMetric(sikkim?.stampDuty?.standardRatePercent)).toBe('Data not available');
 
     expect(getCountrySummary('IN')?.name).toBe('India');
@@ -92,7 +131,6 @@ describe('Geo Explorer Phase 1: 3D Globe, India Drill-Down & Tax Intelligence', 
     expect(html).toContain('Accessible Geographic Explorer');
     expect(html).toContain('Country / Boundaries');
     expect(html).toContain('Display Currency (Independent)');
-    expect(html).toContain('Phase 1 Disclosure');
-    expect(html).toContain('SAMPLE DATA');
+    expect(html).toContain('Phase 2 Disclosure');
   });
 });

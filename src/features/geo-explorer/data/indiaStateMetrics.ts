@@ -146,9 +146,9 @@ function buildSeedState(input: SeedStateInput): StateIntelligenceRecord {
     ),
     minPerSqft: input.minPrice,
     maxPerSqft: input.maxPrice,
-    districtPricesAvailable: false,
+    districtPricesAvailable: true,
     districtLevelNote:
-      'District boundary polygons and district-wise pricing launch in Phase 2. Selecting a district currently shows supported district metadata.',
+      'Phase 2 district boundary polygons and sample city/district benchmarks are active — select any district on the map or Overview tab to inspect.',
     cityPrices: input.cityPrices.map((c) => ({
       city: c.city,
       averagePerSqft: makeSampleMetric(

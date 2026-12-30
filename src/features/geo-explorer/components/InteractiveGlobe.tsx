@@ -5,26 +5,38 @@ import { cn } from '@/lib/utils';
 import { COUNTRY_CATALOG } from '../data/countries';
 import { formatGeoMonetaryValue } from '../services/propertyMetricsService';
 import type {
+  CityMarkerRecord,
+  DistrictDirectoryItem,
   GeoJsonFeatureCollection,
   GeoLevel,
   GeoMapLayerMode,
 } from '../types/geographicTypes';
+import { DistrictMap } from './DistrictMap';
 
 interface InteractiveGlobeProps {
   level: GeoLevel;
   selectedCountryCode: string | null;
+  selectedCountryName: string | null;
   selectedStateId: string | null;
+  selectedStateName: string | null;
+  selectedDistrictId: string | null;
+  selectedCityId: string | null;
   selectedStateBbox: [number, number, number, number] | null;
+  selectedDistrictBbox: [number, number, number, number] | null;
   countriesGeoJson: GeoJsonFeatureCollection | null;
   statesGeoJson: GeoJsonFeatureCollection | null;
+  districtsGeoJson: GeoJsonFeatureCollection | null;
   isLoadingCountries: boolean;
   isLoadingStates: boolean;
+  isLoadingDistricts: boolean;
   mapLayerMode: GeoMapLayerMode;
   onChangeMapLayerMode: (mode: GeoMapLayerMode) => void;
   displayCurrency: CurrencyCode;
   cameraNonce: number;
   onSelectCountry: (iso2: string) => void;
   onSelectState: (stateId: string) => void;
+  onSelectDistrict: (districtId: string) => void;
+  onSelectCity: (city: CityMarkerRecord) => void;
   onResetGlobe: () => void;
   indiaStateDirectory: readonly {
     id: string;
@@ -34,6 +46,8 @@ interface InteractiveGlobeProps {
     avgPriceInr: number | null;
     stampDutyPercent: number | null;
   }[];
+  districtDirectory: readonly DistrictDirectoryItem[];
+  activeCityMarkers: readonly CityMarkerRecord[];
 }
 
 function buildGraticuleGeoJson() {
@@ -92,22 +106,33 @@ export function InteractiveGlobe({
   level,
   selectedCountryCode,
   selectedStateId,
+  selectedStateName,
+  selectedDistrictId,
+  selectedCityId,
   selectedStateBbox,
+  selectedDistrictBbox,
   countriesGeoJson,
   statesGeoJson,
+  districtsGeoJson,
   isLoadingCountries,
   isLoadingStates,
+  isLoadingDistricts,
   mapLayerMode,
   onChangeMapLayerMode,
   displayCurrency,
   cameraNonce,
   onSelectCountry,
   onSelectState,
+  onSelectDistrict,
+  onSelectCity,
   onResetGlobe,
   indiaStateDirectory,
+  districtDirectory,
+  activeCityMarkers,
 }: InteractiveGlobeProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<import('maplibre-gl').Map | null>(null);
+  const maplibreModuleRef = useRef<typeof import('maplibre-gl') | null>(null);
   const markersRef = useRef<import('maplibre-gl').Marker[]>([]);
   const mapLoadedRef = useRef(false);
 
@@ -122,8 +147,12 @@ export function InteractiveGlobe({
 
   const onSelectCountryRef = useRef(onSelectCountry);
   const onSelectStateRef = useRef(onSelectState);
+  const onSelectDistrictRef = useRef(onSelectDistrict);
+  const onSelectCityRef = useRef(onSelectCity);
   onSelectCountryRef.current = onSelectCountry;
   onSelectStateRef.current = onSelectState;
+  onSelectDistrictRef.current = onSelectDistrict;
+  onSelectCityRef.current = onSelectCity;
 
   useEffect(() => {
     const ok = detectWebGLSupport();
@@ -149,6 +178,7 @@ export function InteractiveGlobe({
       ]);
       if (cancelled || !containerRef.current) return;
 
+      maplibreModuleRef.current = maplibregl;
       maplibregl.setWorkerUrl(workerUrl);
 
       const map = new maplibregl.Map({
@@ -156,7 +186,7 @@ export function InteractiveGlobe({
         center: [62, 20],
         zoom: 1.55,
         minZoom: 1.1,
-        maxZoom: 8.5,
+        maxZoom: 10.5,
         pitch: 10,
         bearing: 0,
         attributionControl: false,
@@ -179,6 +209,10 @@ export function InteractiveGlobe({
               data: countriesGeoJson as unknown as GeoJSON.GeoJSON,
             },
             'india-states': {
+              type: 'geojson',
+              data: { type: 'FeatureCollection', features: [] },
+            },
+            'state-districts': {
               type: 'geojson',
               data: { type: 'FeatureCollection', features: [] },
             },
@@ -273,7 +307,44 @@ export function InteractiveGlobe({
               filter: ['==', ['get', 'id'], ''],
               paint: {
                 'line-color': '#1f242b',
-                'line-width': 2.5,
+                'line-width': 2.2,
+              },
+            },
+            {
+              id: 'districts-fill',
+              type: 'fill',
+              source: 'state-districts',
+              layout: { visibility: 'none' },
+              paint: {
+                'fill-color': '#c7d2fe',
+                'fill-opacity': [
+                  'case',
+                  ['boolean', ['feature-state', 'hover'], false],
+                  0.94,
+                  0.82,
+                ],
+              },
+            },
+            {
+              id: 'districts-outline',
+              type: 'line',
+              source: 'state-districts',
+              layout: { visibility: 'none' },
+              paint: {
+                'line-color': '#1e293b',
+                'line-width': 1.0,
+                'line-opacity': 0.75,
+              },
+            },
+            {
+              id: 'districts-selected-outline',
+              type: 'line',
+              source: 'state-districts',
+              layout: { visibility: 'none' },
+              filter: ['==', ['get', 'id'], ''],
+              paint: {
+                'line-color': '#1f242b',
+                'line-width': 2.8,
               },
             },
           ],
@@ -285,6 +356,7 @@ export function InteractiveGlobe({
 
       let hoveredCountryId: string | number | null = null;
       let hoveredStateId: string | number | null = null;
+      let hoveredDistrictId: string | number | null = null;
 
       map.on('load', () => {
         if (cancelled) return;
@@ -300,7 +372,7 @@ export function InteractiveGlobe({
         }
       });
 
-      // Country Hover
+      // Country Hover & Click
       map.on('mousemove', 'countries-fill', (e: import('maplibre-gl').MapLayerMouseEvent) => {
         const feat = e.features?.[0];
         if (!feat) return;
@@ -350,14 +422,13 @@ export function InteractiveGlobe({
         }
         const props = feat.properties as {
           name?: string;
-          avgPricePerSqft?: number | null;
           dataAvailable?: boolean;
         };
         setHoveredFeature({
           title: props?.name ?? 'Indian State',
           subtitle: props?.dataAvailable
-            ? 'Click to inspect Sample Prices, Stamp Duty & GST'
-            : 'Data not available in Phase 1 (boundary active)',
+            ? 'Click to zoom in & load district boundaries'
+            : 'Click to view boundary (prices Data not available)',
         });
       });
 
@@ -378,25 +449,47 @@ export function InteractiveGlobe({
         }
       });
 
-      // Country label markers via lightweight DOM pins (no remote font glyph dependency)
-      const createdMarkers: import('maplibre-gl').Marker[] = [];
-      for (const c of COUNTRY_CATALOG) {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = c.phaseSupported
-          ? 'px-2 py-0.5 rounded-full bg-[#1f242b] text-white text-[10px] font-bold shadow-sm border border-white/40 cursor-pointer hover:scale-105 transition-transform'
-          : 'px-1.5 py-0.5 rounded-full bg-white/80 text-slate-600 text-[9px] font-semibold border border-slate-300/80 cursor-pointer hover:bg-white';
-        el.textContent = c.iso2 === 'IN' ? 'India' : c.iso2;
-        el.title = `${c.name} (${c.phaseLabel})`;
-        el.onclick = () => onSelectCountryRef.current(c.iso2);
+      // District Hover & Click
+      map.on('mousemove', 'districts-fill', (e: import('maplibre-gl').MapLayerMouseEvent) => {
+        const feat = e.features?.[0];
+        if (!feat) return;
+        map.getCanvas().style.cursor = 'pointer';
+        if (hoveredDistrictId !== null && hoveredDistrictId !== feat.id) {
+          map.setFeatureState({ source: 'state-districts', id: hoveredDistrictId }, { hover: false });
+        }
+        if (feat.id !== undefined) {
+          hoveredDistrictId = feat.id;
+          map.setFeatureState({ source: 'state-districts', id: feat.id }, { hover: true });
+        }
+        const props = feat.properties as {
+          name?: string;
+          dataAvailable?: boolean;
+        };
+        setHoveredFeature({
+          title: `${props?.name ?? 'District'} District`,
+          subtitle: props?.dataAvailable
+            ? 'Click to inspect Phase 2 district sample pricing & cities'
+            : 'Click to inspect district (pricing Data not available)',
+        });
+      });
 
-        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-          .setLngLat(c.center)
-          .addTo(map);
-        createdMarkers.push(marker);
-      }
+      map.on('mouseleave', 'districts-fill', () => {
+        map.getCanvas().style.cursor = '';
+        if (hoveredDistrictId !== null) {
+          map.setFeatureState({ source: 'state-districts', id: hoveredDistrictId }, { hover: false });
+        }
+        hoveredDistrictId = null;
+        setHoveredFeature(null);
+      });
 
-      markersRef.current = createdMarkers;
+      map.on('click', 'districts-fill', (e: import('maplibre-gl').MapLayerMouseEvent) => {
+        const feat = e.features?.[0];
+        const distId = feat?.properties?.id as string | undefined;
+        if (distId) {
+          onSelectDistrictRef.current(distId);
+        }
+      });
+
       mapRef.current = map;
     })();
 
@@ -411,12 +504,63 @@ export function InteractiveGlobe({
     };
   }, [webglSupported, viewMode, countriesGeoJson]);
 
-  // Synchronize India states GeoJSON, layer visibility, and active layer choropleth palette
+  // Synchronize interactive Markers (Country pins on Globe vs City markers inside India / State)
+  useEffect(() => {
+    const map = mapRef.current;
+    const maplibregl = maplibreModuleRef.current;
+    if (!map || !maplibregl || !mapReady) return;
+
+    markersRef.current.forEach((m) => m.remove());
+    markersRef.current = [];
+
+    if (level === 'globe' || selectedCountryCode !== 'IN') {
+      markersRef.current = COUNTRY_CATALOG.map((c) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = c.phaseSupported
+          ? 'px-2 py-0.5 rounded-full bg-[#1f242b] text-white text-[10px] font-bold shadow-sm border border-white/40 cursor-pointer hover:scale-105 transition-transform'
+          : 'px-1.5 py-0.5 rounded-full bg-white/85 text-slate-600 text-[9px] font-semibold border border-slate-300/80 cursor-pointer hover:bg-white';
+        el.textContent = c.iso2 === 'IN' ? 'India' : c.iso2;
+        el.title = `${c.name} (${c.phaseLabel})`;
+        el.onclick = () => onSelectCountryRef.current(c.iso2);
+        return new maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat(c.center)
+          .addTo(map);
+      });
+      return;
+    }
+
+    // Inside India: display clickable City Markers with formatted sample pricing
+    markersRef.current = activeCityMarkers.map((city) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      const isSelected = selectedCityId === city.id;
+      const priceLabel = formatGeoMonetaryValue(city.averagePricePerSqftInr.value, displayCurrency);
+      el.className = isSelected
+        ? 'inline-flex items-center gap-1 rounded-full bg-[#4f5ce3] text-white px-2.5 py-0.5 text-[10px] font-bold shadow-md border border-white cursor-pointer'
+        : 'inline-flex items-center gap-1 rounded-full bg-white/95 text-[#1f242b] px-2 py-0.5 text-[10px] font-semibold shadow-sm border border-slate-300/90 hover:border-[#4f5ce3] cursor-pointer';
+      const shortCityName = city.name.split(' (')[0];
+      el.textContent = `${shortCityName} · ${priceLabel}`;
+      el.title = `${city.name} (${city.districtName} District, ${city.stateName})`;
+      el.onclick = (ev) => {
+        ev.stopPropagation();
+        onSelectCityRef.current(city);
+      };
+      return new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat(city.coordinates)
+        .addTo(map);
+    });
+  }, [mapReady, level, selectedCountryCode, selectedCityId, activeCityMarkers, displayCurrency]);
+
+  // Synchronize India states & State districts GeoJSON, visibility, and active choropleth palette
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current || !mapReady) return;
 
     const statesSource = map.getSource('india-states') as
+      | import('maplibre-gl').GeoJSONSource
+      | undefined;
+    const districtsSource = map.getSource('state-districts') as
       | import('maplibre-gl').GeoJSONSource
       | undefined;
 
@@ -425,14 +569,39 @@ export function InteractiveGlobe({
       statesSource.setData(statesGeoJson as unknown as GeoJSON.GeoJSON);
     }
 
-    const visibility = showIndiaStates ? 'visible' : 'none';
-    if (map.getLayer('india-states-fill')) {
-      map.setLayoutProperty('india-states-fill', 'visibility', visibility);
-      map.setLayoutProperty('india-states-outline', 'visibility', visibility);
-      map.setLayoutProperty('india-states-selected-outline', 'visibility', visibility);
+    const showDistricts =
+      selectedCountryCode === 'IN' &&
+      Boolean(selectedStateId) &&
+      Boolean(districtsGeoJson) &&
+      (level === 'state' || level === 'district');
+
+    if (districtsSource) {
+      districtsSource.setData(
+        showDistricts && districtsGeoJson
+          ? (districtsGeoJson as unknown as GeoJSON.GeoJSON)
+          : { type: 'FeatureCollection', features: [] }
+      );
     }
 
-    // Hide world India base polygon when India state boundaries are displayed so borders don't double-paint
+    const stateVis = showIndiaStates ? 'visible' : 'none';
+    if (map.getLayer('india-states-fill')) {
+      map.setLayoutProperty('india-states-fill', 'visibility', stateVis);
+      map.setLayoutProperty('india-states-outline', 'visibility', stateVis);
+      map.setLayoutProperty('india-states-selected-outline', 'visibility', stateVis);
+      // When districts inside the selected state are loaded, hide the parent solid state polygon so districts shine through
+      map.setFilter(
+        'india-states-fill',
+        showDistricts && selectedStateId ? ['!=', ['get', 'id'], selectedStateId] : null
+      );
+    }
+
+    const distVis = showDistricts ? 'visible' : 'none';
+    if (map.getLayer('districts-fill')) {
+      map.setLayoutProperty('districts-fill', 'visibility', distVis);
+      map.setLayoutProperty('districts-outline', 'visibility', distVis);
+      map.setLayoutProperty('districts-selected-outline', 'visibility', distVis);
+    }
+
     if (map.getLayer('countries-fill')) {
       map.setFilter(
         'countries-fill',
@@ -442,10 +611,6 @@ export function InteractiveGlobe({
         'countries-outline',
         showIndiaStates ? ['!=', ['get', 'iso2'], 'IN'] : null
       );
-    }
-
-    // Highlight selected country on world layer
-    if (map.getLayer('countries-fill')) {
       map.setPaintProperty('countries-fill', 'fill-color', [
         'case',
         ['==', ['get', 'iso2'], selectedCountryCode ?? ''],
@@ -456,7 +621,6 @@ export function InteractiveGlobe({
       ]);
     }
 
-    // Color India states dynamically by active layer mode
     if (map.getLayer('india-states-fill')) {
       if (mapLayerMode === 'prices') {
         map.setPaintProperty('india-states-fill', 'fill-color', [
@@ -515,9 +679,61 @@ export function InteractiveGlobe({
         selectedStateId ?? '',
       ]);
     }
-  }, [mapReady, selectedCountryCode, selectedStateId, statesGeoJson, mapLayerMode]);
 
-  // Smooth camera flyTo / fitBounds transitions on drill-down & reset
+    if (map.getLayer('districts-fill')) {
+      if (mapLayerMode === 'prices') {
+        map.setPaintProperty('districts-fill', 'fill-color', [
+          'case',
+          ['==', ['get', 'id'], selectedDistrictId ?? ''],
+          '#4f5ce3',
+          ['!=', ['get', 'dataAvailable'], true],
+          '#eef2ff',
+          [
+            'interpolate',
+            ['linear'],
+            ['coalesce', ['get', 'avgPricePerSqft'], 5000],
+            4500,
+            '#c7d2fe',
+            8000,
+            '#818cf8',
+            12000,
+            '#4338ca',
+          ],
+        ]);
+      } else if (mapLayerMode === 'stamp_duty') {
+        map.setPaintProperty('districts-fill', 'fill-color', [
+          'case',
+          ['==', ['get', 'id'], selectedDistrictId ?? ''],
+          '#0f766e',
+          '#99f6e4',
+        ]);
+      } else {
+        map.setPaintProperty('districts-fill', 'fill-color', [
+          'case',
+          ['==', ['get', 'id'], selectedDistrictId ?? ''],
+          '#1f242b',
+          '#cbd5e1',
+        ]);
+      }
+
+      map.setFilter('districts-selected-outline', [
+        '==',
+        ['get', 'id'],
+        selectedDistrictId ?? '',
+      ]);
+    }
+  }, [
+    mapReady,
+    level,
+    selectedCountryCode,
+    selectedStateId,
+    selectedDistrictId,
+    statesGeoJson,
+    districtsGeoJson,
+    mapLayerMode,
+  ]);
+
+  // Smooth camera transitions on Country / State / District drill-down
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current || !mapReady) return;
@@ -531,6 +747,23 @@ export function InteractiveGlobe({
         duration: 850,
         essential: true,
       });
+      return;
+    }
+
+    if (level === 'district' && selectedDistrictBbox) {
+      const [minX, minY, maxX, maxY] = selectedDistrictBbox;
+      map.fitBounds(
+        [
+          [minX, minY],
+          [maxX, maxY],
+        ],
+        {
+          padding: 56,
+          maxZoom: 9.2,
+          duration: 750,
+          essential: true,
+        }
+      );
       return;
     }
 
@@ -562,7 +795,14 @@ export function InteractiveGlobe({
         essential: true,
       });
     }
-  }, [mapReady, level, selectedCountryCode, selectedStateBbox, cameraNonce]);
+  }, [
+    mapReady,
+    level,
+    selectedCountryCode,
+    selectedStateBbox,
+    selectedDistrictBbox,
+    cameraNonce,
+  ]);
 
   const filteredStates = useMemo(() => {
     const q = stateSearch.trim().toLowerCase();
@@ -628,13 +868,17 @@ export function InteractiveGlobe({
           <div
             ref={containerRef}
             className="w-full h-full"
-            aria-label="Interactive 3D property globe and India state boundaries map"
+            aria-label="Interactive 3D property globe, India states, districts and city markers"
           />
 
-          {(isLoadingCountries || isLoadingStates) && (
+          {(isLoadingCountries || isLoadingStates || isLoadingDistricts) && (
             <div className="pointer-events-none absolute inset-x-4 top-3 flex justify-center">
               <span className="rounded-full bg-[var(--brand-charcoal)]/90 px-3 py-1 text-[11px] font-semibold text-white shadow-sm">
-                {isLoadingStates ? 'Loading India state boundaries…' : 'Loading 3D globe geometry…'}
+                {isLoadingDistricts
+                  ? `Loading districts in ${selectedStateName ?? 'state'}…`
+                  : isLoadingStates
+                    ? 'Loading India state boundaries…'
+                    : 'Loading 3D globe geometry…'}
               </span>
             </div>
           )}
@@ -675,7 +919,7 @@ export function InteractiveGlobe({
           </div>
 
           <div className="pointer-events-none absolute left-3 bottom-3 rounded-xl bg-white/90 backdrop-blur-xs border border-slate-200/80 px-2.5 py-1 text-[10px] font-medium text-slate-600">
-            Drag to rotate · Scroll or pinch to zoom · Click country or India state
+            Drag to rotate · Click country, state, district, or city badge
           </div>
         </div>
       ) : (
@@ -687,7 +931,7 @@ export function InteractiveGlobe({
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
                 {webglSupported
-                  ? 'Directory mode active — select any country or Indian state below.'
+                  ? 'Directory mode active — select country, state, district, or city below.'
                   : 'WebGL unavailable — full geographic directory & sample tax explorer active.'}
               </p>
             </div>
@@ -719,7 +963,7 @@ export function InteractiveGlobe({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-[340px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-[240px] overflow-y-auto pr-1">
             {filteredStates.map((st) => (
               <button
                 key={st.id}
@@ -746,6 +990,22 @@ export function InteractiveGlobe({
               </button>
             ))}
           </div>
+
+          {selectedCountryCode === 'IN' && selectedStateName && (
+            <div className="border-t border-[var(--border-subtle)] pt-3">
+              <DistrictMap
+                stateName={selectedStateName}
+                districts={districtDirectory}
+                selectedDistrictId={selectedDistrictId}
+                onSelectDistrict={onSelectDistrict}
+                cities={activeCityMarkers}
+                selectedCityId={selectedCityId}
+                onSelectCity={onSelectCity}
+                displayCurrency={displayCurrency}
+                isLoadingDistricts={isLoadingDistricts}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

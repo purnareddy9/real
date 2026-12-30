@@ -5,12 +5,20 @@ import {
   COUNTRY_CATALOG,
 } from '../data/countries';
 import {
+  DISTRICT_METRICS_BY_ID,
+  INDIA_CITY_MARKERS,
+} from '../data/districts';
+import {
   SAMPLE_STATE_METRICS_BY_ID,
   createUnavailableStateRecord,
 } from '../data/indiaStateMetrics';
 import { INDIA_STATES_INDEX } from '../data/indiaStatesIndex';
 import type {
+  CityMarkerRecord,
   CountrySummaryRecord,
+  DistrictDirectoryItem,
+  DistrictIntelligenceRecord,
+  GeoJsonFeatureCollection,
   SourcedMetric,
   StateIntelligenceRecord,
 } from '../types/geographicTypes';
@@ -74,6 +82,111 @@ export function getStateIntelligence(
   }
 
   return createUnavailableStateRecord(meta);
+}
+
+export function getDistrictDirectoryFromGeoJson(
+  districtsGeoJson: GeoJsonFeatureCollection | null
+): readonly DistrictDirectoryItem[] {
+  if (!districtsGeoJson) return [];
+  return districtsGeoJson.features
+    .map((f) => {
+      const sample = DISTRICT_METRICS_BY_ID[f.properties.id];
+      return {
+        id: f.properties.id,
+        code: f.properties.code ?? f.properties.id,
+        name: f.properties.name,
+        stateId: f.properties.stateId ?? '',
+        bbox: f.properties.bbox ?? [77, 17, 79, 19],
+        center: f.properties.center ?? [78.4, 17.4],
+        dataAvailable: Boolean(sample),
+        avgPriceInr: sample?.avgPriceInr ?? null,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function getCityMarkersForRegion(
+  countryIso2: string | null,
+  stateId: string | null,
+  districtId: string | null = null
+): readonly CityMarkerRecord[] {
+  if (countryIso2 !== 'IN') return [];
+  if (districtId) {
+    const exact = INDIA_CITY_MARKERS.filter((c) => c.districtId === districtId);
+    if (exact.length > 0) return exact;
+  }
+  if (stateId) {
+    return INDIA_CITY_MARKERS.filter((c) => c.stateId === stateId);
+  }
+  return INDIA_CITY_MARKERS.filter((c) => c.isMajorNationalHub);
+}
+
+export function getDistrictIntelligence(params: {
+  countryIso2: string | null;
+  stateId: string | null;
+  districtId: string | null;
+  districtsGeoJson: GeoJsonFeatureCollection | null;
+}): DistrictIntelligenceRecord | null {
+  const { countryIso2, stateId, districtId, districtsGeoJson } = params;
+  if (countryIso2 !== 'IN' || !stateId || !districtId) return null;
+
+  const feature = districtsGeoJson?.features.find((f) => f.properties.id === districtId);
+  const seed = DISTRICT_METRICS_BY_ID[districtId];
+  const state = getStateIntelligence(countryIso2, stateId);
+  if (!feature && !seed) return null;
+
+  const name = feature?.properties.name ?? seed?.name ?? 'District';
+  const stateName = state?.name ?? seed?.stateName ?? 'India';
+  const cities = INDIA_CITY_MARKERS.filter((c) => c.districtId === districtId);
+
+  if (seed) {
+    return {
+      id: districtId,
+      code: feature?.properties.code ?? districtId,
+      name,
+      stateId,
+      stateName,
+      center: feature?.properties.center ?? [78.4, 17.4],
+      bbox: feature?.properties.bbox ?? [78.2, 17.2, 78.6, 17.6],
+      dataAvailable: true,
+      overviewSummary: seed.overviewSummary,
+      averageResidentialPerSqft: {
+        value: seed.avgPriceInr,
+        unit: 'INR/sq.ft',
+        geographicScope: `${name} District, ${stateName}`,
+        source: 'SAMPLE DATA · PropValue Phase 2 District Benchmark',
+        effectiveDate: '2026-04-01',
+        lastVerifiedDate: '2026-12-30',
+        dataKind: 'sample_estimate',
+        isSampleData: true,
+      },
+      minPerSqft: seed.minPriceInr,
+      maxPerSqft: seed.maxPriceInr,
+      cities,
+      localities: seed.localities,
+      localitiesNote: 'Key residential corridors mapped in Phase 2 sample index.',
+      taxRuleInheritanceNote: `Stamp Duty, Registration, and GST rules below reflect ${stateName} state-level schedules (inherited at district level in Phase 2).`,
+    };
+  }
+
+  return {
+    id: districtId,
+    code: feature?.properties.code ?? districtId,
+    name,
+    stateId,
+    stateName,
+    center: feature?.properties.center ?? state?.center ?? [78.9, 22.4],
+    bbox: feature?.properties.bbox ?? getStateBboxById(stateId) ?? [77, 17, 79, 19],
+    dataAvailable: false,
+    overviewSummary: `${name} district boundary is active. District-specific property pricing for ${name} is marked Data not available in Phase 2 pending Phase 3 verified rollout.`,
+    averageResidentialPerSqft: null,
+    minPerSqft: null,
+    maxPerSqft: null,
+    cities,
+    localities: [],
+    localitiesNote: 'Locality micro-markets for this district are Data not available in Phase 2.',
+    taxRuleInheritanceNote: `Stamp Duty, Registration, and GST rules follow ${stateName} state schedules where available.`,
+  };
 }
 
 export function formatGeoMonetaryValue(

@@ -1,6 +1,6 @@
 import type { CurrencyCode } from '@/types/property';
 
-export type GeoLevel = 'globe' | 'country' | 'state';
+export type GeoLevel = 'globe' | 'country' | 'state' | 'district';
 
 export type GeoInfoTab = 'overview' | 'prices' | 'stamp_duty' | 'registration' | 'gst';
 
@@ -27,6 +27,22 @@ export interface CitySamplePrice {
   minPerSqft: number | null;
   maxPerSqft: number | null;
   trendNote?: string;
+}
+
+export interface CityMarkerRecord {
+  id: string;
+  name: string;
+  stateId: string;
+  stateName: string;
+  districtId: string;
+  districtName: string;
+  coordinates: [number, number];
+  averagePricePerSqftInr: SourcedMetric<number>;
+  minPerSqft: number | null;
+  maxPerSqft: number | null;
+  localities: readonly string[];
+  corridorNote: string;
+  isMajorNationalHub: boolean;
 }
 
 export interface PropertyPriceDataset {
@@ -69,6 +85,36 @@ export interface GstDataset {
   generalNotes: readonly string[];
 }
 
+export interface DistrictDirectoryItem {
+  id: string;
+  code: string;
+  name: string;
+  stateId: string;
+  bbox: [number, number, number, number];
+  center: [number, number];
+  dataAvailable: boolean;
+  avgPriceInr: number | null;
+}
+
+export interface DistrictIntelligenceRecord {
+  id: string;
+  code: string;
+  name: string;
+  stateId: string;
+  stateName: string;
+  center: [number, number];
+  bbox: [number, number, number, number];
+  dataAvailable: boolean;
+  overviewSummary: string;
+  averageResidentialPerSqft: SourcedMetric<number> | null;
+  minPerSqft: number | null;
+  maxPerSqft: number | null;
+  cities: readonly CityMarkerRecord[];
+  localities: readonly string[];
+  localitiesNote: string;
+  taxRuleInheritanceNote: string;
+}
+
 export interface StateIntelligenceRecord {
   id: string;
   code: string;
@@ -108,14 +154,19 @@ export interface CountrySummaryRecord {
 
 export interface GeoPolygonFeatureProperties {
   id: string;
+  code?: string;
   name: string;
   isoNumeric?: string;
   iso2?: string;
-  regionType?: 'State' | 'Union Territory' | 'Country';
+  stateId?: string;
+  stateName?: string;
+  regionType?: 'State' | 'Union Territory' | 'Country' | 'District';
   avgPricePerSqft?: number | null;
   stampDutyPercent?: number | null;
   gstHeadlinePercent?: number | null;
   dataAvailable?: boolean;
+  bbox?: [number, number, number, number];
+  center?: [number, number];
 }
 
 export interface GeoJsonFeature {
