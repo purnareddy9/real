@@ -39,6 +39,10 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
     setActiveInfoTab,
     mapLayerMode,
     setMapLayerMode,
+    isAutoRotating,
+    setIsAutoRotating,
+    basemapMode,
+    setBasemapMode,
     countriesGeoJson,
     statesGeoJson,
     districtsGeoJson,
@@ -156,6 +160,10 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
             isLoadingDistricts={isLoadingDistricts}
             mapLayerMode={mapLayerMode}
             onChangeMapLayerMode={setMapLayerMode}
+            isAutoRotating={isAutoRotating}
+            onToggleAutoRotate={setIsAutoRotating}
+            basemapMode={basemapMode}
+            onChangeBasemapMode={setBasemapMode}
             displayCurrency={displayCurrency}
             cameraNonce={cameraNonce}
             onSelectCountry={selectCountry}

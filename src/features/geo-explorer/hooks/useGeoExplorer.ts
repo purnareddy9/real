@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CurrencyCode } from '@/types/property';
+import { DEFAULT_GEO_COUNTRY_CODE } from '../data/countries';
 import {
   loadCountriesGeoJson,
   loadCountryStatesGeoJson,
@@ -23,8 +24,6 @@ import type {
   GeoMapLayerMode,
 } from '../types/geographicTypes';
 
-import { DEFAULT_GEO_COUNTRY_CODE } from '../data/countries';
-
 interface UseGeoExplorerOptions {
   initialCurrency: CurrencyCode;
 }
@@ -37,10 +36,11 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
   const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
-  // Display currency is deliberately decoupled from country selection
   const [displayCurrency, setDisplayCurrency] = useState<CurrencyCode>(initialCurrency);
   const [activeInfoTab, setActiveInfoTab] = useState<GeoInfoTab>('overview');
   const [mapLayerMode, setMapLayerMode] = useState<GeoMapLayerMode>('prices');
+  const [isAutoRotating, setIsAutoRotating] = useState<boolean>(true);
+  const [basemapMode, setBasemapMode] = useState<'satellite' | 'clean'>('satellite');
 
   const [countriesGeoJson, setCountriesGeoJson] = useState<GeoJsonFeatureCollection | null>(null);
   const [statesGeoJson, setStatesGeoJson] = useState<GeoJsonFeatureCollection | null>(null);
@@ -82,7 +82,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     };
   }, []);
 
-  // 2. Load state boundaries ONLY after selecting India
+  // 2. Load India state boundaries
   useEffect(() => {
     if (selectedCountryCode !== 'IN') {
       setStatesGeoJson(null);
@@ -154,6 +154,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedCityId(null);
     setLevel('country');
     setActiveInfoTab('overview');
+    setIsAutoRotating(false);
     setCameraNonce((n) => n + 1);
   }, []);
 
@@ -164,6 +165,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedCityId(null);
     setLevel('state');
     setActiveInfoTab('overview');
+    setIsAutoRotating(false);
     setCameraNonce((n) => n + 1);
   }, []);
 
@@ -172,6 +174,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedDistrictId(districtId);
     setSelectedCityId(null);
     setLevel('district');
+    setIsAutoRotating(false);
     setCameraNonce((n) => n + 1);
   }, []);
 
@@ -182,31 +185,31 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedCityId(city.id);
     setLevel('district');
     setActiveInfoTab('prices');
+    setIsAutoRotating(false);
     setCameraNonce((n) => n + 1);
   }, []);
 
   const goToGlobe = useCallback(() => {
     setLevel('globe');
-    setSelectedCountryCode(null);
+    setSelectedCountryCode('IN');
     setSelectedStateId(null);
     setSelectedDistrictId(null);
     setSelectedCityId(null);
     setActiveInfoTab('overview');
+    setIsAutoRotating(true);
     setCameraNonce((n) => n + 1);
   }, []);
 
   const goToCountry = useCallback(() => {
-    if (!selectedCountryCode) {
-      goToGlobe();
-      return;
-    }
+    setSelectedCountryCode('IN');
     setLevel('country');
     setSelectedStateId(null);
     setSelectedDistrictId(null);
     setSelectedCityId(null);
     setActiveInfoTab('overview');
+    setIsAutoRotating(false);
     setCameraNonce((n) => n + 1);
-  }, [goToGlobe, selectedCountryCode]);
+  }, []);
 
   const goToState = useCallback(() => {
     if (!selectedStateId) {
@@ -217,6 +220,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedDistrictId(null);
     setSelectedCityId(null);
     setActiveInfoTab('overview');
+    setIsAutoRotating(false);
     setCameraNonce((n) => n + 1);
   }, [goToCountry, selectedStateId]);
 
@@ -278,6 +282,10 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setActiveInfoTab,
     mapLayerMode,
     setMapLayerMode,
+    isAutoRotating,
+    setIsAutoRotating,
+    basemapMode,
+    setBasemapMode,
     countriesGeoJson,
     statesGeoJson,
     districtsGeoJson,

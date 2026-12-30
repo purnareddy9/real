@@ -357,7 +357,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     stateName: 'Telangana',
     districtId: '36-537',
     districtName: 'Ranga Reddy',
-    coordinates: [78.348, 17.415],
+    coordinates: [78.22, 17.44],
     averagePricePerSqftInr: makeDistrictMarketMetric(
       8600,
       'West Hyderabad IT Corridor (Ranga Reddy)',
