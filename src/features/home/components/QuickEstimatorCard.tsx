@@ -140,7 +140,7 @@ export function QuickEstimatorCard({
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Left Studio Column */}
-        <div className="xl:col-span-7 glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
+        <div className="xl:col-span-7 glass-panel rounded-3xl p-5 sm:p-6 space-y-5 overflow-x-hidden">
           <div className="space-y-3">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">
@@ -297,13 +297,15 @@ export function QuickEstimatorCard({
             )}
           </div>
 
-          <Tabs
-            tabs={STEP_TABS}
-            activeTab={estTab}
-            onChange={setEstTab}
-            ariaLabel="Estimator Steps"
-            variant="steps"
-          />
+          <div id="quick-estimator-steps-top" className="scroll-mt-24">
+            <Tabs
+              tabs={STEP_TABS}
+              activeTab={estTab}
+              onChange={setEstTab}
+              ariaLabel="Estimator Steps"
+              variant="steps"
+            />
+          </div>
 
           <QuickEstimatorSteps
             activeTab={estTab}
@@ -316,6 +318,15 @@ export function QuickEstimatorCard({
             onUpdateExtraExpense={handleUpdateExtraExpense}
             onRemoveExtraExpense={handleRemoveExtraExpense}
             onNavigateTab={onNavigateTab}
+            onSelectStep={(tab) => {
+              setEstTab(tab);
+              if (typeof document !== 'undefined') {
+                const topEl = document.getElementById('quick-estimator-steps-top');
+                if (topEl && topEl.getBoundingClientRect().top < 80) {
+                  topEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+              }
+            }}
           />
         </div>
 

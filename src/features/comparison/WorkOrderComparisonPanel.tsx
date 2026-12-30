@@ -23,7 +23,9 @@ import {
 } from '@/engine/loanCalculator';
 import { formatCurrency, formatPercent, roundCurrency } from '@/utils/formatters';
 import {
-  CashReadinessBadge,
+  computeCashReadiness,
+} from '@/services/fundingAccountsService';
+import {
   useFundingAccountsState,
 } from '@/features/account-balance';
 import {
@@ -42,6 +44,8 @@ interface WorkOrderComparisonPanelProps {
   items: ComparisonItem[];
   currency: CurrencyCode;
   numberingSystem: NumberingSystem;
+  requestedOfferId?: string | null;
+  requestedSeq?: number;
   onOpenAccounts?: () => void;
 }
 
@@ -49,6 +53,8 @@ export function WorkOrderComparisonPanel({
   items,
   currency,
   numberingSystem,
+  requestedOfferId,
+  requestedSeq,
   onOpenAccounts,
 }: WorkOrderComparisonPanelProps) {
   const fmt = (val: number) => formatCurrency(val, currency, numberingSystem);
@@ -90,6 +96,8 @@ export function WorkOrderComparisonPanel({
     React.useState<boolean>(true);
   const [workOrderIncludesCostInLoan, setWorkOrderIncludesCostInLoan] =
     React.useState<boolean>(true);
+  const [workOrderLoanUsesFullCostSheet, setWorkOrderLoanUsesFullCostSheet] =
+    React.useState<boolean>(false);
   const [workOrderLtvPercent, setWorkOrderLtvPercent] = React.useState<number>(75);
   const [buyerMarginalTaxSlabPercent, setBuyerMarginalTaxSlabPercent] =
     React.useState<number>(31.2);
@@ -101,30 +109,40 @@ export function WorkOrderComparisonPanel({
     }
   }, [items, selectedOfferId]);
 
-  const handleSelectOffer = (id: string) => {
-    setSelectedOfferId(id);
-    const found = items.find((i) => i.offer.id === id);
-    if (!found) return;
-    const elig = computeOfferLoanEligibleBreakdown(found.offer, found.breakdown);
-    const val = elig.basicCostA > 0 ? elig.basicCostA : roundCurrency(found.breakdown.quotedPackagePrice);
-    if (val > 0) setTotalPropertyValue(val);
-    setCorpusAndMaint(elig.corpusAndMaintenance);
-    if (found.offer.gst.applicable) {
-      setFullRegGstPercent(found.offer.gst.percentage);
-      setSplitRegGstPercent(found.offer.gst.percentage);
-    }
-    if (found.offer.registration.applicable) {
-      const regCombined =
-        found.offer.registration.registrationPercentage +
-        (found.offer.taxMode === 'detailed'
-          ? found.offer.registration.stampDutyPercentage
-          : 0);
-      if (regCombined > 0) {
-        setFullRegStampDutyPercent(regCombined);
-        setSplitRegStampDutyPercent(regCombined);
+  const handleSelectOffer = React.useCallback(
+    (id: string) => {
+      setSelectedOfferId(id);
+      const found = items.find((i) => i.offer.id === id);
+      if (!found) return;
+      const elig = computeOfferLoanEligibleBreakdown(found.offer, found.breakdown);
+      const val =
+        elig.basicCostA > 0 ? elig.basicCostA : roundCurrency(found.breakdown.quotedPackagePrice);
+      if (val > 0) setTotalPropertyValue(val);
+      setCorpusAndMaint(elig.corpusAndMaintenance);
+      if (found.offer.gst.applicable) {
+        setFullRegGstPercent(found.offer.gst.percentage);
+        setSplitRegGstPercent(found.offer.gst.percentage);
       }
+      if (found.offer.registration.applicable) {
+        const regCombined =
+          found.offer.registration.registrationPercentage +
+          (found.offer.taxMode === 'detailed'
+            ? found.offer.registration.stampDutyPercentage
+            : 0);
+        if (regCombined > 0) {
+          setFullRegStampDutyPercent(regCombined);
+          setSplitRegStampDutyPercent(regCombined);
+        }
+      }
+    },
+    [items]
+  );
+
+  React.useEffect(() => {
+    if (requestedOfferId) {
+      handleSelectOffer(requestedOfferId);
     }
-  };
+  }, [requestedOfferId, requestedSeq, handleSelectOffer]);
 
   const result = React.useMemo(
     () =>
@@ -143,6 +161,7 @@ export function WorkOrderComparisonPanel({
         additionalLoanEligibleCharges: corpusAndMaint,
         includeGstAndExtrasInOptionALoan: includeGstAndCorpusInOptionALoan,
         workOrderIncludesCostInLoan,
+        workOrderLoanUsesFullCostSheet,
         workOrderLtvPercent,
         buyerMarginalTaxSlabPercent,
       }),
@@ -161,6 +180,7 @@ export function WorkOrderComparisonPanel({
       corpusAndMaint,
       includeGstAndCorpusInOptionALoan,
       workOrderIncludesCostInLoan,
+      workOrderLoanUsesFullCostSheet,
       workOrderLtvPercent,
       buyerMarginalTaxSlabPercent,
     ]
@@ -168,6 +188,109 @@ export function WorkOrderComparisonPanel({
 
   const workOrderCostsMore = result.taxDeltaWorkOrderMinusFull > 0;
   const workOrderSaves = result.taxDeltaWorkOrderMinusFull < 0;
+  const optionASavesOutlay = Math.max(0, roundCurrency(result.splitGrandTotal - result.fullRegGrandTotal));
+  const optionBSavesOutlay = Math.max(0, roundCurrency(result.fullRegGrandTotal - result.splitGrandTotal));
+
+  const renderUpfrontCashStepBreakdown = (params: {
+    upfrontCash: number;
+    downPercent: number;
+    downAmount: number;
+    unfinancedAmount: number;
+    loanBaseAmount: number;
+    extraDeltaText?: string | null;
+  }) => {
+    const readiness = computeCashReadiness(
+      params.upfrontCash,
+      accountsSummary.usableCash,
+      accountsSummary.totalAlreadyPaid
+    );
+    const hasAccountEntries = accountsSummary.grossBalance > 0 || readiness.alreadyPaid > 0;
+    return (
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 space-y-2 flex flex-col justify-between">
+        <div>
+          <span className="text-[11px] text-[var(--text-muted)] block">
+            Upfront Cash Needed
+          </span>
+          <strong className="text-sm tabular-nums text-[var(--text-primary)] block">
+            {fmt(params.upfrontCash)}
+          </strong>
+          {params.extraDeltaText && (
+            <span className="block text-[10px] font-medium text-[var(--status-danger)]">
+              {params.extraDeltaText}
+            </span>
+          )}
+        </div>
+
+        <div className="space-y-1 text-[10px] text-[var(--text-secondary)] tabular-nums border-t border-[var(--border-subtle)] pt-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span>
+              1. {params.downPercent}% Down (of {fmt(params.loanBaseAmount)}):
+            </span>
+            <strong className="text-[var(--text-primary)] shrink-0">{fmt(params.downAmount)}</strong>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span>2. + Non-loanable Reg &amp; Extras:</span>
+            <strong className="text-[var(--text-primary)] shrink-0">
+              {fmt(params.unfinancedAmount)}
+            </strong>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-dashed border-[var(--border-subtle)] pt-1 font-semibold text-[var(--text-primary)]">
+            <span>= Total Cash Needed (1 + 2):</span>
+            <span className="shrink-0">{fmt(params.upfrontCash)}</span>
+          </div>
+
+          {!hasAccountEntries ? (
+            <span className="block text-[var(--text-muted)] pt-0.5">
+              Add savings / token paid below to check net cash gap
+            </span>
+          ) : (
+            <div className="border-t border-[var(--border-subtle)] pt-1 space-y-0.5">
+              {readiness.alreadyPaid > 0 && (
+                <>
+                  <div className="flex items-center justify-between gap-2 text-[#4f5ce3]">
+                    <span>− Already Paid (Token/Adv.):</span>
+                    <span className="font-semibold shrink-0">−{fmt(readiness.alreadyPaid)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 font-semibold text-[var(--text-primary)]">
+                    <span>= Remaining Cash to Pay Now:</span>
+                    <span className="shrink-0">{fmt(readiness.remainingCashToPay)}</span>
+                  </div>
+                </>
+              )}
+              {accountsSummary.grossBalance > 0 && (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Your Usable Bank Balance:</span>
+                    <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                      {fmt(readiness.usableCash)}
+                    </span>
+                  </div>
+                  <div
+                    className={`flex items-center justify-between gap-2 font-bold ${
+                      readiness.canManage
+                        ? 'text-[var(--status-success)]'
+                        : 'text-[var(--status-danger)]'
+                    }`}
+                  >
+                    <span>
+                      {readiness.canManage
+                        ? 'Surplus Left After Payment:'
+                        : 'Extra Cash Still Needed:'}
+                    </span>
+                    <span className="shrink-0">
+                      {readiness.canManage
+                        ? `+${fmt(readiness.surplus)}`
+                        : fmt(readiness.extraNeeded)}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -264,20 +387,21 @@ export function WorkOrderComparisonPanel({
             </div>
           </div>
 
-          {/* Step 1: Configuration Inputs */}
-          <fieldset className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/60 p-4 space-y-3">
-            <legend className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
-              Step 1 · Property Value, Split % &amp; Tax Rates
+          {/* Step 1: Configuration Inputs (Separated into Common Deal Setup, Option A, and Option B) */}
+          <fieldset className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/60 p-4 space-y-4">
+            <legend className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] px-1">
+              Step 1 · Select Offer, Property Cost &amp; Tax Rates
             </legend>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+            {/* Row 1: Common Property & Buyer Profile (Shared across Option A & Option B) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-start">
               {items.length > 0 && (
-                <div className="space-y-1">
+                <div className="sm:col-span-2 lg:col-span-2 space-y-1">
                   <Label htmlFor="wo-offer-select" className="text-xs font-semibold block">
-                    Load From Saved Offer
+                    Selected Property Offer (or click &ldquo;Work Order&rdquo; on any card above)
                   </Label>
                   <p id="hint-wo-offer" className="text-[11px] text-[var(--text-muted)]">
-                    Pulls unit base + floor/facing + amenities and GST/Reg rates.
+                    Auto-fills flat value, corpus/maint, and GST/Reg rates from that offer.
                   </p>
                   <Select
                     id="wo-offer-select"
@@ -300,7 +424,7 @@ export function WorkOrderComparisonPanel({
                   Total Flat Cost Before Tax ({currency})
                 </Label>
                 <p id="hint-wo-total" className="text-[11px] text-[var(--text-muted)]">
-                  Base price + floor/facing + amenities (100% deal value).
+                  100% unit + floor/facing + amenities value.
                 </p>
                 <NumericTextInput
                   id="wo-total-val"
@@ -311,226 +435,308 @@ export function WorkOrderComparisonPanel({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="wo-reg-share" className="text-xs font-semibold block">
-                  Registration Share (%)
+                <Label htmlFor="wo-corpus-maint" className="text-xs font-semibold block">
+                  Corpus + Maint. ({currency})
                 </Label>
-                <p id="hint-wo-share" className="text-[11px] text-[var(--text-muted)]">
-                  Work Order automatically takes the remaining{' '}
-                  <strong>{result.workOrderSharePercent}%</strong>.
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Same handover fund added to both options.
                 </p>
                 <NumericTextInput
-                  id="wo-reg-share"
-                  aria-describedby="hint-wo-share"
-                  min={1}
-                  max={99}
-                  value={registrationSharePercent}
-                  onValueChange={(v) => setRegistrationSharePercent(Math.max(1, Math.min(99, v)))}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="wo-contract-gst" className="text-xs font-semibold block">
-                  Work Order GST % (on {result.workOrderSharePercent}%)
-                </Label>
-                <p id="hint-wo-gst" className="text-[11px] text-[var(--text-muted)]">
-                  Standard contractor / works-contract GST is 18%.
-                </p>
-                <NumericTextInput
-                  id="wo-contract-gst"
-                  aria-describedby="hint-wo-gst"
-                  max={50}
-                  value={workOrderGstPercent}
-                  onValueChange={setWorkOrderGstPercent}
-                />
-                <div className="flex flex-wrap gap-1 pt-0.5 text-[10px]">
-                  {[18, 12, 5, 0].map((rate) => (
-                    <button
-                      key={rate}
-                      type="button"
-                      onClick={() => setWorkOrderGstPercent(rate)}
-                      className={`rounded px-1.5 py-0.5 border cursor-pointer ${
-                        workOrderGstPercent === rate
-                          ? 'border-[#4f5ce3] bg-[#4f5ce3]/10 text-[#4f5ce3] font-semibold'
-                          : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {rate}%
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 pt-2 border-t border-[var(--border-subtle)] items-start">
-              <div className="space-y-1">
-                <Label htmlFor="wo-full-gst" className="text-[11px] font-semibold block">
-                  Option A: Full Reg GST (%)
-                </Label>
-                <span className="block text-[10px] text-[var(--text-muted)]">
-                  5% Under-Const · 0% Ready-to-Move
-                </span>
-                <NumericTextInput
-                  id="wo-full-gst"
-                  max={50}
-                  className="min-h-9"
-                  value={fullRegGstPercent}
-                  onValueChange={(v) => {
-                    setFullRegGstPercent(v);
-                    setSplitRegGstPercent(v);
-                  }}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="wo-full-reg" className="text-[11px] font-semibold block">
-                  Option A/B: Reg &amp; Stamp (%)
-                </Label>
-                <span className="block text-[10px] text-[var(--text-muted)]">
-                  e.g. 7.5% Telangana Reg + Stamp Duty
-                </span>
-                <NumericTextInput
-                  id="wo-full-reg"
-                  max={50}
-                  className="min-h-9"
-                  value={fullRegStampDutyPercent}
-                  onValueChange={(v) => {
-                    setFullRegStampDutyPercent(v);
-                    setSplitRegStampDutyPercent(v);
-                  }}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="wo-stamp-wo" className="text-[11px] font-semibold block">
-                  Work Order Stamp Duty (%)
-                </Label>
-                <span className="block text-[10px] text-[var(--text-muted)]">
-                  0% unregistered · ~0.5% if franked
-                </span>
-                <NumericTextInput
-                  id="wo-stamp-wo"
-                  max={25}
-                  className="min-h-9"
-                  value={workOrderStampDutyPercent}
-                  onValueChange={setWorkOrderStampDutyPercent}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="wo-sro-val" className="text-[11px] font-semibold block">
-                  Govt SRO / Circle Value ({currency})
-                </Label>
-                <span className="block text-[10px] text-[var(--text-muted)]">
-                  Optional: checks Sec 56(2)(x) if 51% &lt; SRO
-                </span>
-                <NumericTextInput
-                  id="wo-sro-val"
+                  id="wo-corpus-maint"
                   blankZero
-                  className="min-h-9"
-                  placeholder="0 (if 51% >= SRO)"
-                  value={sroGuidelineValue}
-                  onValueChange={setSroGuidelineValue}
+                  placeholder="e.g. 164700"
+                  value={corpusAndMaint}
+                  onValueChange={setCorpusAndMaint}
                 />
               </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="wo-ltv" className="text-[11px] font-semibold block">
-                  Home Loan LTV % &amp; Slab %
-                </Label>
-                <span className="block text-[10px] text-[var(--text-muted)]">
-                  Loan % on Reg Value · Your tax slab %
-                </span>
-                <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor="wo-ltv" className="text-xs font-semibold block">
+                    Loan LTV (%)
+                  </Label>
+                  <p className="text-[10px] text-[var(--text-muted)]">Option A bank %</p>
                   <NumericTextInput
                     id="wo-ltv"
                     max={100}
-                    className="min-h-9 px-2 text-xs"
+                    className="min-h-10 px-2 text-xs"
                     value={ltvPercent}
                     onValueChange={setLtvPercent}
-                    aria-label="Home Loan LTV percent"
+                    aria-label="Option A Home Loan LTV percent"
                   />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="wo-buyer-slab" className="text-xs font-semibold block">
+                    Tax Slab (%)
+                  </Label>
+                  <p className="text-[10px] text-[var(--text-muted)]">Sec 56 check</p>
                   <NumericTextInput
                     id="wo-buyer-slab"
                     max={60}
-                    className="min-h-9 px-2 text-xs"
+                    className="min-h-10 px-2 text-xs"
                     value={buyerMarginalTaxSlabPercent}
                     onValueChange={setBuyerMarginalTaxSlabPercent}
                     aria-label="Buyer income tax slab percent"
                   />
                 </div>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="wo-corpus-maint" className="text-[11px] font-semibold block">
-                  Corpus + Maintenance ({currency})
-                </Label>
-                <span className="block text-[10px] text-[var(--text-muted)]">
-                  Added to Option A Loan Base (w/ GST)
-                </span>
-                <NumericTextInput
-                  id="wo-corpus-maint"
-                  blankZero
-                  className="min-h-9"
-                  placeholder="e.g. 164700"
-                  value={corpusAndMaint}
-                  onValueChange={setCorpusAndMaint}
-                />
+            </div>
+
+            {/* Row 2: Distinct Option A vs Option B Tax Rate Boxes */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+              {/* Option A Taxes Box */}
+              <div className="lg:col-span-4 rounded-xl border border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/15 p-3 space-y-2.5">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
+                    Option A · 100% Registered Deed Rates
+                  </span>
+                  <span className="text-[10px] text-[var(--text-muted)]">
+                    Taxed on full 100% value ({fmt(totalPropertyValue)})
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <Label htmlFor="wo-full-gst" className="text-[11px] font-semibold block">
+                      Builder GST (%)
+                    </Label>
+                    <span className="block text-[10px] text-[var(--text-muted)]">
+                      5% UC · 0% Ready
+                    </span>
+                    <NumericTextInput
+                      id="wo-full-gst"
+                      max={50}
+                      className="min-h-9"
+                      value={fullRegGstPercent}
+                      onValueChange={setFullRegGstPercent}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="wo-full-reg" className="text-[11px] font-semibold block">
+                      Reg &amp; Stamp (%)
+                    </Label>
+                    <span className="block text-[10px] text-[var(--text-muted)]">
+                      e.g. 7.5% / 7.6%
+                    </span>
+                    <NumericTextInput
+                      id="wo-full-reg"
+                      max={50}
+                      className="min-h-9"
+                      value={fullRegStampDutyPercent}
+                      onValueChange={setFullRegStampDutyPercent}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Option B Taxes Box */}
+              <div className="lg:col-span-8 rounded-xl border border-[#4f5ce3]/30 bg-indigo-50/35 dark:bg-indigo-950/15 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#4f5ce3] block">
+                      Option B · {result.registrationSharePercent}% Registered Deed + {result.workOrderSharePercent}% Work Order Rates
+                    </span>
+                    <span className="text-[10px] text-[var(--text-muted)]">
+                      Part 1 Deed ({fmt(result.splitRegBase)}) + Part 2 Work Order ({fmt(result.splitWorkOrderBase)})
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 items-start">
+                  <div className="space-y-1">
+                    <Label htmlFor="wo-reg-share" className="text-[11px] font-semibold block">
+                      Deed Share (%)
+                    </Label>
+                    <span className="block text-[10px] text-[var(--text-muted)]">
+                      WO gets {result.workOrderSharePercent}%
+                    </span>
+                    <NumericTextInput
+                      id="wo-reg-share"
+                      min={1}
+                      max={99}
+                      className="min-h-9"
+                      value={registrationSharePercent}
+                      onValueChange={(v) => setRegistrationSharePercent(Math.max(1, Math.min(99, v)))}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="wo-split-gst" className="text-[11px] font-semibold block">
+                      Deed GST (%)
+                    </Label>
+                    <span className="block text-[10px] text-[var(--text-muted)]">
+                      On {result.registrationSharePercent}% Part 1
+                    </span>
+                    <NumericTextInput
+                      id="wo-split-gst"
+                      max={50}
+                      className="min-h-9"
+                      value={splitRegGstPercent}
+                      onValueChange={setSplitRegGstPercent}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="wo-split-reg" className="text-[11px] font-semibold block">
+                      Deed Reg (%)
+                    </Label>
+                    <span className="block text-[10px] text-[var(--text-muted)]">
+                      Stamp on Part 1
+                    </span>
+                    <NumericTextInput
+                      id="wo-split-reg"
+                      max={50}
+                      className="min-h-9"
+                      value={splitRegStampDutyPercent}
+                      onValueChange={setSplitRegStampDutyPercent}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="wo-contract-gst" className="text-[11px] font-semibold block">
+                      Work Order GST (%)
+                    </Label>
+                    <span className="block text-[10px] text-[var(--text-muted)]">
+                      On {result.workOrderSharePercent}% Part 2
+                    </span>
+                    <NumericTextInput
+                      id="wo-contract-gst"
+                      max={50}
+                      className="min-h-9"
+                      value={workOrderGstPercent}
+                      onValueChange={setWorkOrderGstPercent}
+                    />
+                    <div className="flex flex-wrap gap-1 pt-0.5 text-[10px]">
+                      {[18, 12, 5, 0].map((rate) => (
+                        <button
+                          key={rate}
+                          type="button"
+                          onClick={() => setWorkOrderGstPercent(rate)}
+                          className={`rounded px-1.5 py-0.5 border cursor-pointer ${
+                            workOrderGstPercent === rate
+                              ? 'border-[#4f5ce3] bg-[#4f5ce3]/10 text-[#4f5ce3] font-semibold'
+                              : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {rate}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="wo-stamp-wo" className="text-[11px] font-semibold block">
+                      WO Stamp (%)
+                    </Label>
+                    <span className="block text-[10px] text-[var(--text-muted)]">
+                      0% or ~0.5%
+                    </span>
+                    <NumericTextInput
+                      id="wo-stamp-wo"
+                      max={25}
+                      className="min-h-9"
+                      value={workOrderStampDutyPercent}
+                      onValueChange={setWorkOrderStampDutyPercent}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="wo-sro-val" className="text-[11px] font-semibold block">
+                      SRO Value ({currency})
+                    </Label>
+                    <span className="block text-[10px] text-[var(--text-muted)]">
+                      Sec 56 circle check
+                    </span>
+                    <NumericTextInput
+                      id="wo-sro-val"
+                      blankZero
+                      className="min-h-9"
+                      placeholder="0"
+                      value={sroGuidelineValue}
+                      onValueChange={setSroGuidelineValue}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeGstAndCorpusInOptionALoan}
-                  onChange={(e) => setIncludeGstAndCorpusInOptionALoan(e.target.checked)}
-                />
-                <span>
-                  Include <strong>GST + Corpus + Maintenance</strong> in Bank Loan Base (Option A: {fmt(result.fullRegLoanBase)}
-                  {workOrderIncludesCostInLoan ? ` · Option B: ${fmt(result.splitLoanBase)}` : ''})
-                </span>
-              </label>
-
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-                <label className="inline-flex items-center gap-2 cursor-pointer">
+            <div className="space-y-2 pt-1">
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={workOrderIncludesCostInLoan}
-                    onChange={(e) => setWorkOrderIncludesCostInLoan(e.target.checked)}
+                    checked={includeGstAndCorpusInOptionALoan}
+                    onChange={(e) => setIncludeGstAndCorpusInOptionALoan(e.target.checked)}
                   />
                   <span>
-                    Option B Bank Loan funds <strong>(Reg + Work Order{includeGstAndCorpusInOptionALoan ? ' + GSTs + Corpus + Maint.' : ''})</strong>
+                    Include <strong>GST + Corpus + Maintenance</strong> in Bank Loan Base (Option A: {fmt(result.fullRegLoanBase)}
+                    {workOrderIncludesCostInLoan || workOrderLoanUsesFullCostSheet
+                      ? ` · Option B: ${fmt(result.splitLoanBase)}`
+                      : ''}
+                    )
                   </span>
                 </label>
-                {workOrderIncludesCostInLoan && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <div className="inline-flex items-center gap-1">
-                      <NumericTextInput
-                        id="wo-split-ltv"
-                        max={100}
-                        className="w-14 min-h-7 py-0.5 px-1.5 text-xs text-center"
-                        value={workOrderLtvPercent}
-                        onValueChange={(v) => setWorkOrderLtvPercent(Math.min(100, Math.max(0, v)))}
-                        aria-label="Option B Bank Loan LTV percent (75% recommended)"
-                      />
-                      <span className="text-[11px] font-semibold text-[#4f5ce3]">
-                        % (75% recommended)
-                      </span>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={workOrderIncludesCostInLoan}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setWorkOrderIncludesCostInLoan(checked);
+                        if (!checked) setWorkOrderLoanUsesFullCostSheet(false);
+                      }}
+                    />
+                    <span>
+                      Option B Bank Loan funds <strong>(Reg + Work Order{includeGstAndCorpusInOptionALoan ? ' + GSTs + Corpus + Maint.' : ''})</strong>
+                    </span>
+                  </label>
+                  {workOrderIncludesCostInLoan && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="inline-flex items-center gap-1">
+                        <NumericTextInput
+                          id="wo-split-ltv"
+                          max={100}
+                          className="w-14 min-h-7 py-0.5 px-1.5 text-xs text-center"
+                          value={workOrderLtvPercent}
+                          onValueChange={(v) => setWorkOrderLtvPercent(Math.min(100, Math.max(0, v)))}
+                          aria-label="Option B Bank Loan LTV percent (75% recommended)"
+                        />
+                        <span className="text-[11px] font-semibold text-[#4f5ce3]">
+                          % (75% recommended)
+                        </span>
+                      </div>
+                      {workOrderLtvPercent > 75 && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/35 px-2 py-0.5 text-[10px] font-semibold text-[var(--status-warning)]">
+                          Above 75% bank norm (subject to loan team approval)
+                          <button
+                            type="button"
+                            onClick={() => setWorkOrderLtvPercent(75)}
+                            className="underline hover:no-underline cursor-pointer"
+                          >
+                            Use 75%
+                          </button>
+                        </span>
+                      )}
                     </div>
-                    {workOrderLtvPercent > 75 && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-50/80 dark:bg-amber-950/35 px-2 py-0.5 text-[10px] font-semibold text-[var(--status-warning)]">
-                        Above 75% bank norm (subject to loan team approval)
-                        <button
-                          type="button"
-                          onClick={() => setWorkOrderLtvPercent(75)}
-                          className="underline hover:no-underline cursor-pointer"
-                        >
-                          Use 75%
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+                <input
+                  id="wo-full-cost-sheet-loan"
+                  type="checkbox"
+                  checked={workOrderLoanUsesFullCostSheet}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setWorkOrderLoanUsesFullCostSheet(checked);
+                    if (checked) setWorkOrderIncludesCostInLoan(true);
+                  }}
+                />
+                <span>
+                  Sanction Option B loan on <strong>Full 100% Cost Sheet Value</strong> (includes full-reg GST base {fmt(result.fullRegLoanBase)}, same loan base as Option A)
+                </span>
+              </label>
             </div>
           </fieldset>
 
@@ -593,59 +799,86 @@ export function WorkOrderComparisonPanel({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs">
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5">
-                    <span className="text-[11px] text-[var(--text-muted)] block">
-                      Bank Home Loan ({ltvPercent}% of {fmt(result.fullRegLoanBase)})
-                    </span>
-                    <strong className="text-sm tabular-nums text-[var(--text-primary)]">
-                      {fmt(result.fullRegEligibleLoan)}
-                    </strong>
-                  </div>
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5 space-y-1">
-                    <span className="text-[11px] text-[var(--text-muted)] block">
-                      Upfront Cash Needed
-                    </span>
-                    <strong className="text-sm tabular-nums text-[var(--text-primary)] block">
-                      {fmt(result.fullRegUpfrontCash)}
-                    </strong>
-                    <div className="space-y-0.5 text-[10px] text-[var(--text-secondary)] tabular-nums border-t border-[var(--border-subtle)] pt-1">
-                      <span className="block">
-                        {result.fullRegDownPaymentPercent}% Builder Down:{' '}
-                        <strong className="text-[var(--text-primary)]">
-                          {fmt(result.fullRegBuilderDownPayment)}
-                        </strong>
-                        {accountsSummary.totalAlreadyPaid > 0 && (
-                          <span className="text-[#4f5ce3]">
-                            {' '}(Bal. {fmt(Math.max(0, result.fullRegBuilderDownPayment - accountsSummary.totalAlreadyPaid))})
-                          </span>
-                        )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs items-stretch">
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 space-y-2">
+                    <div>
+                      <span className="text-[11px] text-[var(--text-muted)] block">
+                        Bank Home Loan ({ltvPercent}% of {fmt(result.fullRegLoanBase)})
                       </span>
-                      <span className="block">
-                        + Reg &amp; Unfinanced:{' '}
-                        <strong className="text-[var(--text-primary)]">
-                          {fmt(result.fullRegUnfinancedTaxesAndExtras)}
-                        </strong>
-                      </span>
+                      <strong className="text-sm tabular-nums text-[var(--text-primary)]">
+                        {fmt(result.fullRegEligibleLoan)}
+                      </strong>
                     </div>
-                    <CashReadinessBadge
-                      requiredCash={result.fullRegUpfrontCash}
-                      usableCash={accountsSummary.usableCash}
-                      grossBalance={accountsSummary.grossBalance}
-                      alreadyPaid={accountsSummary.totalAlreadyPaid}
-                      fmt={fmt}
-                    />
+                    <div className="space-y-1 text-[10px] text-[var(--text-secondary)] tabular-nums border-t border-[var(--border-subtle)] pt-1.5">
+                      <span className="block font-semibold text-[var(--text-primary)]">
+                        Loan Base Breakdown ({fmt(result.fullRegLoanBase)}):
+                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span>• 100% Registered Value</span>
+                        <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                          {fmt(result.fullRegBase)}
+                        </span>
+                      </div>
+                      {includeGstAndCorpusInOptionALoan && (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <span>• + Builder GST ({fullRegGstPercent}%)</span>
+                            <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                              {fmt(result.fullRegGst)}
+                            </span>
+                          </div>
+                          {corpusAndMaint > 0 && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span>• + Corpus &amp; Maint.</span>
+                              <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                                {fmt(corpusAndMaint)}
+                              </span>
+                            </div>
+                          )}
+                        </>
+                      )}
+                      <div className="flex items-center justify-between gap-2 border-t border-dashed border-[var(--border-subtle)] pt-1 font-semibold text-[#4f5ce3]">
+                        <span>{ltvPercent}% Sanctioned Loan</span>
+                        <span className="shrink-0">{fmt(result.fullRegEligibleLoan)}</span>
+                      </div>
+                    </div>
                   </div>
+                  {renderUpfrontCashStepBreakdown({
+                    upfrontCash: result.fullRegUpfrontCash,
+                    downPercent: result.fullRegDownPaymentPercent,
+                    downAmount: result.fullRegBuilderDownPayment,
+                    unfinancedAmount: result.fullRegUnfinancedTaxesAndExtras,
+                    loanBaseAmount: result.fullRegLoanBase,
+                  })}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-emerald-200 bg-[var(--surface-card)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="rounded-xl border border-emerald-200 bg-[var(--surface-card)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
                   <span className="text-[var(--text-secondary)] block">Total Taxes (Option A):</span>
                   <strong className="text-base tabular-nums text-emerald-700">
                     {fmt(result.fullRegTotalTaxes)}
                   </strong>
                 </div>
+                {optionASavesOutlay > 0 ? (
+                  <div className="text-center">
+                    <span className="block text-[10px] text-[var(--text-muted)] line-through tabular-nums">
+                      Option B: {fmt(result.splitGrandTotal)}
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                      Option A Saves {fmt(optionASavesOutlay)}
+                    </span>
+                  </div>
+                ) : optionBSavesOutlay > 0 ? (
+                  <div className="text-center">
+                    <span className="block text-[10px] text-[var(--text-muted)] tabular-nums">
+                      Option B Outlay: {fmt(result.splitGrandTotal)}
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-slate-500/10 border border-[var(--border-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
+                      +{fmt(optionBSavesOutlay)} vs Option B
+                    </span>
+                  </div>
+                ) : null}
                 <div className="text-right">
                   <span className="text-[var(--text-secondary)] block">Grand Total Outlay:</span>
                   <strong className="text-base tabular-nums text-[var(--text-primary)]">
@@ -742,63 +975,117 @@ export function WorkOrderComparisonPanel({
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs">
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5">
-                    <span className="text-[11px] text-[var(--text-muted)] block">
-                      Bank Home Loan ({result.splitAppliedLtvPercent}% of {fmt(result.splitLoanBase)})
-                    </span>
-                    <strong className="text-sm tabular-nums text-[var(--text-primary)]">
-                      {fmt(result.splitEligibleLoan)}
-                    </strong>
-                    {result.lostLoanEligibility > 0 && (
-                      <span className="block text-[10px] text-[var(--status-danger)]">
-                        −{fmt(result.lostLoanEligibility)} lower loan
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs items-stretch">
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 space-y-2">
+                    <div>
+                      <span className="text-[11px] text-[var(--text-muted)] block">
+                        Bank Home Loan ({result.splitAppliedLtvPercent}% of {fmt(result.splitLoanBase)})
                       </span>
-                    )}
-                  </div>
-                  <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5 space-y-1">
-                    <span className="text-[11px] text-[var(--text-muted)] block">
-                      Upfront Cash Needed
-                    </span>
-                    <strong className="text-sm tabular-nums text-[var(--text-primary)] block">
-                      {fmt(result.splitUpfrontCash)}
-                    </strong>
-                    {result.extraCashRequiredForWorkOrder > 0 && (
-                      <span className="block text-[10px] text-[var(--status-danger)]">
-                        +{fmt(result.extraCashRequiredForWorkOrder)} extra cash
-                      </span>
-                    )}
-                    <div className="space-y-0.5 text-[10px] text-[var(--text-secondary)] tabular-nums border-t border-[var(--border-subtle)] pt-1">
-                      <span className="block">
-                        {result.splitDownPaymentPercent}% Down on Loan Base:{' '}
-                        <strong className="text-[var(--text-primary)]">
-                          {fmt(result.splitLoanBaseDownPayment)}
-                        </strong>
-                        {accountsSummary.totalAlreadyPaid > 0 && (
-                          <span className="text-[#4f5ce3]">
-                            {' '}(Bal. {fmt(Math.max(0, result.splitLoanBaseDownPayment - accountsSummary.totalAlreadyPaid))})
-                          </span>
-                        )}
-                      </span>
-                      <span className="block">
-                        + Reg &amp; Unfinanced:{' '}
-                        <strong className="text-[var(--text-primary)]">
-                          {fmt(result.splitUnfinancedTaxesAndExtras)}
-                        </strong>
-                      </span>
+                      <strong className="text-sm tabular-nums text-[var(--text-primary)]">
+                        {fmt(result.splitEligibleLoan)}
+                      </strong>
+                      {result.lostLoanEligibility > 0 && (
+                        <span className="block text-[10px] text-[var(--status-danger)]">
+                          −{fmt(result.lostLoanEligibility)} lower loan vs Option A
+                        </span>
+                      )}
                     </div>
-                    <CashReadinessBadge
-                      requiredCash={result.splitUpfrontCash}
-                      usableCash={accountsSummary.usableCash}
-                      grossBalance={accountsSummary.grossBalance}
-                      alreadyPaid={accountsSummary.totalAlreadyPaid}
-                      fmt={fmt}
-                    />
+                    <div className="space-y-1 text-[10px] text-[var(--text-secondary)] tabular-nums border-t border-[var(--border-subtle)] pt-1.5">
+                      <span className="block font-semibold text-[var(--text-primary)]">
+                        Loan Base Breakdown ({fmt(result.splitLoanBase)}):
+                      </span>
+                      {workOrderLoanUsesFullCostSheet ? (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <span>• 100% Full Cost Sheet Value</span>
+                            <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                              {fmt(result.fullRegBase)}
+                            </span>
+                          </div>
+                          {includeGstAndCorpusInOptionALoan && (
+                            <>
+                              <div className="flex items-center justify-between gap-2">
+                                <span>• + Full-Reg GST ({fullRegGstPercent}%)</span>
+                                <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                                  {fmt(result.fullRegGst)}
+                                </span>
+                              </div>
+                              {corpusAndMaint > 0 && (
+                                <div className="flex items-center justify-between gap-2">
+                                  <span>• + Corpus &amp; Maint.</span>
+                                  <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                                    {fmt(corpusAndMaint)}
+                                  </span>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <span>• {result.registrationSharePercent}% Registered Value</span>
+                            <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                              {fmt(result.splitRegBase)}
+                            </span>
+                          </div>
+                          {includeGstAndCorpusInOptionALoan && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span>• + Reg GST ({splitRegGstPercent}%)</span>
+                              <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                                {fmt(result.splitRegGst)}
+                              </span>
+                            </div>
+                          )}
+                          {workOrderIncludesCostInLoan && (
+                            <>
+                              <div className="flex items-center justify-between gap-2">
+                                <span>• + {result.workOrderSharePercent}% Work Order Cost</span>
+                                <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                                  {fmt(result.splitWorkOrderBase)}
+                                </span>
+                              </div>
+                              {includeGstAndCorpusInOptionALoan && (
+                                <div className="flex items-center justify-between gap-2">
+                                  <span>• + Work Order GST ({workOrderGstPercent}%)</span>
+                                  <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                                    {fmt(result.splitWorkOrderGst)}
+                                  </span>
+                                </div>
+                              )}
+                            </>
+                          )}
+                          {includeGstAndCorpusInOptionALoan && corpusAndMaint > 0 && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span>• + Corpus &amp; Maint.</span>
+                              <span className="font-semibold text-[var(--text-primary)] shrink-0">
+                                {fmt(corpusAndMaint)}
+                              </span>
+                            </div>
+                          )}
+                        </>
+                      )}
+                      <div className="flex items-center justify-between gap-2 border-t border-dashed border-[var(--border-subtle)] pt-1 font-semibold text-[#4f5ce3]">
+                        <span>{result.splitAppliedLtvPercent}% Sanctioned Loan</span>
+                        <span className="shrink-0">{fmt(result.splitEligibleLoan)}</span>
+                      </div>
+                    </div>
                   </div>
+                  {renderUpfrontCashStepBreakdown({
+                    upfrontCash: result.splitUpfrontCash,
+                    downPercent: result.splitDownPaymentPercent,
+                    downAmount: result.splitLoanBaseDownPayment,
+                    unfinancedAmount: result.splitUnfinancedTaxesAndExtras,
+                    loanBaseAmount: result.splitLoanBase,
+                    extraDeltaText:
+                      result.extraCashRequiredForWorkOrder > 0
+                        ? `+${fmt(result.extraCashRequiredForWorkOrder)} extra cash vs Option A`
+                        : null,
+                  })}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-amber-300/70 bg-[var(--surface-card)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="rounded-xl border border-amber-300/70 bg-[var(--surface-card)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
                   <span className="text-[var(--text-secondary)] block">Total Taxes (Option B):</span>
                   <strong
@@ -809,6 +1096,25 @@ export function WorkOrderComparisonPanel({
                     {fmt(result.splitTotalTaxesInclRisk)}
                   </strong>
                 </div>
+                {optionBSavesOutlay > 0 ? (
+                  <div className="text-center">
+                    <span className="block text-[10px] text-[var(--text-muted)] line-through tabular-nums">
+                      Option A: {fmt(result.fullRegGrandTotal)}
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                      Saves {fmt(optionBSavesOutlay)} vs Option A
+                    </span>
+                  </div>
+                ) : optionASavesOutlay > 0 ? (
+                  <div className="text-center">
+                    <span className="block text-[10px] text-[var(--text-muted)] tabular-nums">
+                      Option A Outlay: {fmt(result.fullRegGrandTotal)}
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-rose-500/12 border border-rose-500/35 px-2.5 py-0.5 text-[11px] font-bold text-[var(--status-danger)] tabular-nums">
+                      +{fmt(optionASavesOutlay)} costlier than Option A
+                    </span>
+                  </div>
+                ) : null}
                 <div className="text-right">
                   <span className="text-[var(--text-secondary)] block">Grand Total Outlay:</span>
                   <strong className="text-base tabular-nums text-[var(--text-primary)]">

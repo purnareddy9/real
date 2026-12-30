@@ -1,4 +1,5 @@
-import { Plus, Trash2, Wallet } from 'lucide-react';
+import * as React from 'react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, Wallet } from 'lucide-react';
 import { computeSection194IaTds } from '@/engine/loanCalculator';
 import type { FundingAccountsSummary } from '@/services/fundingAccountsService';
 import type { SimpleTab } from '@/components/layout/AppShell';
@@ -32,7 +33,15 @@ interface QuickEstimatorStepsProps {
   onUpdateExtraExpense: (id: string, patch: Partial<QuickExtraExpense>) => void;
   onRemoveExtraExpense: (id: string) => void;
   onNavigateTab: (tab: SimpleTab) => void;
+  onSelectStep: (tab: EstimatorTab) => void;
 }
+
+const STEP_SEQUENCE: readonly { id: EstimatorTab; shortLabel: string }[] = [
+  { id: 'basics', shortLabel: 'Property Basics' },
+  { id: 'addons', shortLabel: 'Add-on Charges' },
+  { id: 'taxes', shortLabel: 'Taxes & Reg' },
+  { id: 'loan', shortLabel: 'Loan & Cash' },
+];
 
 export function QuickEstimatorSteps({
   activeTab,
@@ -45,9 +54,63 @@ export function QuickEstimatorSteps({
   onUpdateExtraExpense,
   onRemoveExtraExpense,
   onNavigateTab,
+  onSelectStep,
 }: QuickEstimatorStepsProps) {
   const { currency, symbol, fmt, toInputDisplay, fromInputDisplay } = formatter;
   const amenitiesStepLabel = currency === 'INR' ? '₹50k' : fmt(50000);
+  const activeStepIdx = STEP_SEQUENCE.findIndex((s) => s.id === activeTab);
+  const prevStep = activeStepIdx > 0 ? STEP_SEQUENCE[activeStepIdx - 1] : null;
+  const nextStep =
+    activeStepIdx >= 0 && activeStepIdx < STEP_SEQUENCE.length - 1
+      ? STEP_SEQUENCE[activeStepIdx + 1]
+      : null;
+
+  const touchStartRef = React.useRef<{ x: number; y: number; ignore: boolean } | null>(null);
+  const [dragOffsetX, setDragOffsetX] = React.useState(0);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName?.toLowerCase();
+    const isInteractive =
+      tag === 'input' ||
+      tag === 'select' ||
+      tag === 'textarea' ||
+      Boolean(target?.closest('button, input, select, a'));
+    const touch = e.touches[0];
+    if (!touch) return;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, ignore: isInteractive };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    if (!start || start.ignore) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      const canDragDir = (dx < 0 && Boolean(nextStep)) || (dx > 0 && Boolean(prevStep));
+      const limit = canDragDir ? 64 : 20;
+      setDragOffsetX(Math.max(-limit, Math.min(limit, dx * 0.45)));
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    setDragOffsetX(0);
+    if (!start || start.ignore) return;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < 38 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+    if (dx < 0 && nextStep) {
+      onSelectStep(nextStep.id);
+    } else if (dx > 0 && prevStep) {
+      onSelectStep(prevStep.id);
+    }
+  };
   const amenitiesStepFullLabel = currency === 'INR' ? '₹50,000' : fmt(50000);
   const amenitiesPresets = [
     { label: currency === 'INR' ? '₹4 Lakh' : fmt(400000), value: 400000 },
@@ -57,7 +120,18 @@ export function QuickEstimatorSteps({
   ];
 
   return (
-    <div key={activeTab} className="estimator-tab-panel">
+    <div
+      key={activeTab}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => {
+        touchStartRef.current = null;
+        setDragOffsetX(0);
+      }}
+      style={dragOffsetX !== 0 ? { transform: `translate3d(${dragOffsetX}px, 0, 0)` } : undefined}
+      className="estimator-tab-panel touch-pan-y space-y-3 transition-transform duration-150 ease-out"
+    >
       {/* Tab 1: Property Basics (Super Built-up Area, Base Price, Amenities) */}
       {activeTab === 'basics' && (
         <div className="glass-tile grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl p-4">
@@ -792,6 +866,77 @@ export function QuickEstimatorSteps({
           )}
         </div>
       )}
+
+      {/* Bottom Step Navigation Footer: Prev (left) · Dots 1/4 (center) · Next (right) on one row */}
+      <div className="space-y-1">
+        <div
+          data-testid="estimator-step-footer"
+          className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)]/85 px-3 py-2 text-xs"
+        >
+          <button
+            type="button"
+            disabled={!prevStep}
+            onClick={() => prevStep && onSelectStep(prevStep.id)}
+            aria-label={prevStep ? `Previous step: ${prevStep.shortLabel}` : 'Start of steps'}
+            className="justify-self-start inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 sm:px-3 py-1.5 font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors whitespace-nowrap"
+          >
+            <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{prevStep ? prevStep.shortLabel : 'Start'}</span>
+            <span className="sm:hidden">{prevStep ? 'Prev' : 'Start'}</span>
+          </button>
+
+          <div
+            className="justify-self-center flex items-center gap-1.5"
+            aria-label="Estimator Step Progress"
+          >
+            {STEP_SEQUENCE.map((step, idx) => {
+              const active = idx === activeStepIdx;
+              return (
+                <button
+                  key={`est-dot-${step.id}`}
+                  type="button"
+                  onClick={() => onSelectStep(step.id)}
+                  aria-label={`Jump to ${step.shortLabel}`}
+                  aria-current={active ? 'step' : undefined}
+                  title={step.shortLabel}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    active ? 'w-5 bg-[#4f5ce3]' : 'w-2 bg-slate-300 dark:bg-slate-600 hover:bg-slate-400'
+                  }`}
+                />
+              );
+            })}
+            <span className="ml-1 text-[11px] font-mono-num text-[var(--text-muted)]">
+              {activeStepIdx + 1}/{STEP_SEQUENCE.length}
+            </span>
+          </div>
+
+          {nextStep ? (
+            <button
+              type="button"
+              onClick={() => onSelectStep(nextStep.id)}
+              aria-label={`Next step: ${nextStep.shortLabel}`}
+              className="justify-self-end inline-flex items-center gap-1 rounded-full bg-[#1f242b] px-3 sm:px-3.5 py-1.5 font-semibold text-white hover:bg-[#333c48] cursor-pointer transition-colors whitespace-nowrap"
+            >
+              <span className="hidden sm:inline">Next: {nextStep.shortLabel}</span>
+              <span className="sm:hidden">Next</span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onSelectStep('basics')}
+              aria-label="Back to Property Basics"
+              className="justify-self-end inline-flex items-center gap-1 rounded-full border border-[#4f5ce3]/35 bg-[#4f5ce3]/10 px-2.5 sm:px-3 py-1.5 font-semibold text-[#4f5ce3] hover:bg-[#4f5ce3]/15 cursor-pointer transition-colors whitespace-nowrap"
+            >
+              <span className="hidden sm:inline">Back to Basics</span>
+              <span className="sm:hidden">Basics</span>
+            </button>
+          )}
+        </div>
+        <p className="sm:hidden text-center text-[10px] text-[var(--text-muted)]">
+          Swipe left or right to switch steps · Next: {nextStep ? nextStep.shortLabel : 'Back to Basics'}
+        </p>
+      </div>
     </div>
   );
 }

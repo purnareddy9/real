@@ -597,6 +597,7 @@ export interface WorkOrderComparisonInput {
   additionalLoanEligibleCharges?: number; // e.g. Corpus Fund + Maintenance Charges
   includeGstAndExtrasInOptionALoan?: boolean; // Bank LTV on Basic + GST + Corpus + Maint
   workOrderIncludesCostInLoan?: boolean; // Bank funds (Reg + Work Order Cost) when enabled
+  workOrderLoanUsesFullCostSheet?: boolean; // Optional: sanction Option B loan on Option A's Full Cost Sheet Base
   workOrderLtvPercent?: number; // Default 75% recommended (override allowed up to 100%)
   bankFinancesBuilderWorkOrder?: boolean; // Legacy alias for builder_side composite loan
   buyerMarginalTaxSlabPercent?: number; // e.g. 31.2 for Sec 56(2)(x) risk
@@ -732,10 +733,14 @@ export function compareFullRegistrationVsWorkOrder(
   const splitGrandTotal = roundCurrency(totalVal + corpusAndMaint + splitTotalTaxesInclRisk);
 
   const woLtvPct = Math.max(0, Math.min(100, Number(input.workOrderLtvPercent ?? 75)));
+  const useFullCostSheetLoanBase = Boolean(input.workOrderLoanUsesFullCostSheet);
   const financeCompositeWo =
+    useFullCostSheetLoanBase ||
     Boolean(input.workOrderIncludesCostInLoan) ||
     (input.executionParty === 'builder_side' && Boolean(input.bankFinancesBuilderWorkOrder));
-  const splitLoanBase = financeCompositeWo
+  const splitLoanBase = useFullCostSheetLoanBase
+    ? fullRegLoanBase
+    : financeCompositeWo
     ? input.includeGstAndExtrasInOptionALoan
       ? roundCurrency(totalVal + splitRegGst + splitWorkOrderGst + corpusAndMaint)
       : totalVal

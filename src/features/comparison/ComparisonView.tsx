@@ -137,6 +137,10 @@ export function ComparisonView({
   const [sharingOfferId, setSharingOfferId] = React.useState<string | null>(null);
   const [studioOfferId, setStudioOfferId] = React.useState<string>('');
   const [deepDiveTab, setDeepDiveTab] = React.useState<DeepDiveTab>('head_to_head');
+  const [workOrderTarget, setWorkOrderTarget] = React.useState<{
+    offerId: string;
+    seq: number;
+  } | null>(null);
   const [visitedTabs, setVisitedTabs] = React.useState<{
     negotiation: boolean;
     work_order: boolean;
@@ -150,6 +154,19 @@ export function ComparisonView({
       setVisitedTabs((prev) => ({ ...prev, negotiation: true }));
     } else if (tab === 'work_order' && !visitedTabs.work_order) {
       setVisitedTabs((prev) => ({ ...prev, work_order: true }));
+    }
+  };
+
+  const handleOpenWorkOrderForOffer = (offerId: string) => {
+    setWorkOrderTarget({ offerId, seq: Date.now() });
+    setVisitedTabs((prev) => ({ ...prev, work_order: true }));
+    setDeepDiveTab('work_order');
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        document
+          .getElementById('work-order-comparison-panel')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 90);
     }
   };
 
@@ -530,6 +547,7 @@ export function ComparisonView({
         onShareOffer={setSharingOfferId}
         onPrintOffer={setPrintingOfferId}
         onInspectBreakdown={onInspectBreakdown}
+        onCompareWorkOrder={handleOpenWorkOrderForOffer}
         onEditProperty={onEditProperty}
         onDuplicateProperty={onDuplicateProperty}
         onDeleteProperty={onDeleteProperty}
@@ -638,12 +656,17 @@ export function ComparisonView({
 
       {/* Work Order vs Full Reg (51/49) (Tab 4 - Lazy Loaded on first click) */}
       {visitedTabs.work_order && (
-        <div className={deepDiveTab === 'work_order' ? 'block' : 'hidden'}>
+        <div
+          id="work-order-comparison-panel"
+          className={deepDiveTab === 'work_order' ? 'block scroll-mt-20' : 'hidden'}
+        >
           <React.Suspense fallback={<LoadingFallback label="Loading Work Order Comparison..." />}>
             <LazyWorkOrderComparisonPanel
               items={analysis.items}
               currency={currency}
               numberingSystem={numberingSystem}
+              requestedOfferId={workOrderTarget?.offerId}
+              requestedSeq={workOrderTarget?.seq}
               onOpenAccounts={onOpenAccounts}
             />
           </React.Suspense>

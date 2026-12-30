@@ -1322,6 +1322,26 @@ describe('calculatePropertyCost', () => {
     expect(woOverride85.splitAppliedLtvPercent).toBe(85);
     expect(woOverride85.splitEligibleLoan).toBe(Math.round(11222070.45 * 0.85 * 100) / 100);
 
+    // Optional full-cost-sheet sanction base for Option B matches Option A's loan base
+    const woFullCostSheet = compareFullRegistrationVsWorkOrder({
+      totalPropertyValue: 9928500,
+      executionParty: 'buyer_side',
+      fullRegGstPercent: 5,
+      fullRegStampDutyPercent: 7.5,
+      registrationSharePercent: 51,
+      splitRegGstPercent: 5,
+      splitRegStampDutyPercent: 7.5,
+      workOrderGstPercent: 0,
+      ltvPercent: 80,
+      additionalLoanEligibleCharges: 164700,
+      includeGstAndExtrasInOptionALoan: true,
+      workOrderIncludesCostInLoan: true,
+      workOrderLoanUsesFullCostSheet: true,
+      workOrderLtvPercent: 75,
+    });
+    expect(woFullCostSheet.splitLoanBase).toBe(woFullCostSheet.fullRegLoanBase);
+    expect(woFullCostSheet.splitEligibleLoan).toBe(Math.round(10589625 * 0.75 * 100) / 100);
+
     // 85% LTV case (15% Builder Down + 7.5% Reg & Stamp):
     const wo85 = compareFullRegistrationVsWorkOrder({
       totalPropertyValue: 9928500,

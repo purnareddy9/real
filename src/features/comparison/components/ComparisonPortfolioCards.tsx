@@ -12,6 +12,7 @@ interface ComparisonPortfolioCardsProps {
   onShareOffer: (offerId: string) => void;
   onPrintOffer: (offerId: string) => void;
   onInspectBreakdown: (offerId: string) => void;
+  onCompareWorkOrder?: (offerId: string) => void;
   onEditProperty: (offerId: string) => void;
   onDuplicateProperty: (offerId: string) => void;
   onDeleteProperty: (offerId: string) => void;
@@ -25,6 +26,7 @@ export function ComparisonPortfolioCards({
   onShareOffer,
   onPrintOffer,
   onInspectBreakdown,
+  onCompareWorkOrder,
   onEditProperty,
   onDuplicateProperty,
   onDeleteProperty,
@@ -278,7 +280,21 @@ export function ComparisonPortfolioCards({
                         Sheet
                       </Button>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
+                      {onCompareWorkOrder && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="min-h-8 px-2 text-xs border-[#4f5ce3]/30 text-[#4f5ce3] hover:bg-[#4f5ce3]/10"
+                          onClick={() => onCompareWorkOrder(offer.id)}
+                          aria-label={`Work Order 51/49 comparison for ${getOfferDisplayName(offer)}`}
+                          title="Compare Full Reg vs Work Order Split for this offer"
+                        >
+                          <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                          Work Order
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="ghost"
