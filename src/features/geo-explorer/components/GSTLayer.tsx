@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react';
 import { Badge } from '@/shared/ui';
 import { formatGeoRateMetric } from '../services/propertyMetricsService';
 import type { GstDataset, GstTreatmentRule } from '../types/geographicTypes';
@@ -28,10 +29,23 @@ function GstRuleCard({ rule }: { rule: GstTreatmentRule }) {
         ))}
       </ul>
 
-      <p className="text-[10px] text-[var(--text-muted)] border-t border-[var(--border-subtle)] pt-1.5">
-        {rule.ratePercent.source} · Effective {rule.ratePercent.effectiveDate} · Verified{' '}
-        {rule.ratePercent.lastVerifiedDate}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--text-muted)] border-t border-[var(--border-subtle)] pt-1.5">
+        <span>
+          {rule.ratePercent.source} · Effective {rule.ratePercent.effectiveDate} · Verified{' '}
+          {rule.ratePercent.lastVerifiedDate}
+        </span>
+        {rule.ratePercent.sourceUrl && (
+          <a
+            href={rule.ratePercent.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
+          >
+            <span>GST Council</span>
+            <ExternalLink className="h-2.5 w-2.5" />
+          </a>
+        )}
+      </div>
     </div>
   );
 }
@@ -52,9 +66,9 @@ export function GSTLayer({ regionName, dataset }: GSTLayerProps) {
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-          Conditional GST Treatment (Never Single Flat Rate)
+          Conditional Statutory GST (Never Single Flat Rate)
         </span>
-        <Badge variant="warning">SAMPLE DATA</Badge>
+        <Badge variant="success">Official Schedule · CBIC 03/2019</Badge>
       </div>
 
       <GstRuleCard rule={dataset.underConstructionNonAffordable} />

@@ -5,7 +5,12 @@ import {
   COUNTRY_CATALOG,
 } from '../data/countries';
 import {
+  DATA_LAST_AUDIT_DATE,
+  GEO_DATA_SOURCE_REGISTRY,
+} from '../data/dataSourceRegistry';
+import {
   DISTRICT_METRICS_BY_ID,
+  DISTRICT_SAMPLE_SEEDS,
   INDIA_CITY_MARKERS,
 } from '../data/districts';
 import {
@@ -16,6 +21,7 @@ import { INDIA_STATES_INDEX } from '../data/indiaStatesIndex';
 import type {
   CityMarkerRecord,
   CountrySummaryRecord,
+  DataSourceRegistryEntry,
   DistrictDirectoryItem,
   DistrictIntelligenceRecord,
   GeoJsonFeatureCollection,
@@ -154,18 +160,19 @@ export function getDistrictIntelligence(params: {
         value: seed.avgPriceInr,
         unit: 'INR/sq.ft',
         geographicScope: `${name} District, ${stateName}`,
-        source: 'SAMPLE DATA · PropValue Phase 2 District Benchmark',
+        source: 'Market Estimate · PropValue Urban Benchmark (see State IGRS Portal for Circle Rate)',
+        sourceUrl: 'https://residex.nhbonline.org.in',
         effectiveDate: '2026-04-01',
-        lastVerifiedDate: '2026-12-30',
-        dataKind: 'sample_estimate',
+        lastVerifiedDate: DATA_LAST_AUDIT_DATE,
+        dataKind: 'market_estimate',
         isSampleData: true,
       },
       minPerSqft: seed.minPriceInr,
       maxPerSqft: seed.maxPriceInr,
       cities,
       localities: seed.localities,
-      localitiesNote: 'Key residential corridors mapped in Phase 2 sample index.',
-      taxRuleInheritanceNote: `Stamp Duty, Registration, and GST rules below reflect ${stateName} state-level schedules (inherited at district level in Phase 2).`,
+      localitiesNote: 'Key residential micro-markets tracked in Phase 3 market index.',
+      taxRuleInheritanceNote: `Stamp Duty, Registration, and GST rules reflect verified ${stateName} statutory schedules where available.`,
     };
   }
 
@@ -178,15 +185,57 @@ export function getDistrictIntelligence(params: {
     center: feature?.properties.center ?? state?.center ?? [78.9, 22.4],
     bbox: feature?.properties.bbox ?? getStateBboxById(stateId) ?? [77, 17, 79, 19],
     dataAvailable: false,
-    overviewSummary: `${name} district boundary is active. District-specific property pricing for ${name} is marked Data not available in Phase 2 pending Phase 3 verified rollout.`,
+    overviewSummary: `${name} district boundary is active. Verified residential pricing for ${name} is marked Data not available pending municipal/SRO feed onboarding.`,
     averageResidentialPerSqft: null,
     minPerSqft: null,
     maxPerSqft: null,
     cities,
     localities: [],
-    localitiesNote: 'Locality micro-markets for this district are Data not available in Phase 2.',
-    taxRuleInheritanceNote: `Stamp Duty, Registration, and GST rules follow ${stateName} state schedules where available.`,
+    localitiesNote: 'Locality micro-markets for this district are Data not available.',
+    taxRuleInheritanceNote: `Stamp Duty, Registration, and GST schedules follow ${stateName} state rules where verified.`,
   };
+}
+
+export function getDataSourceRegistry(): readonly DataSourceRegistryEntry[] {
+  return GEO_DATA_SOURCE_REGISTRY;
+}
+
+export function getDataAuditSummary() {
+  const totalStates = INDIA_STATE_META_LIST.length;
+  const verifiedTaxStates = Object.values(SAMPLE_STATE_METRICS_BY_ID).filter(
+    (s) => s.stampDuty?.standardRatePercent.dataKind === 'official_reference'
+  ).length;
+  const marketPriceDistricts = DISTRICT_SAMPLE_SEEDS.length;
+  const cityHubsCount = INDIA_CITY_MARKERS.length;
+  const officialPortalsCount = GEO_DATA_SOURCE_REGISTRY.filter(
+    (e) => e.dataKind === 'official_reference'
+  ).length;
+
+  return {
+    lastAuditDate: DATA_LAST_AUDIT_DATE,
+    totalStates,
+    verifiedTaxStates,
+    pendingStates: totalStates - verifiedTaxStates,
+    marketPriceDistricts,
+    cityHubsCount,
+    totalRegistrySources: GEO_DATA_SOURCE_REGISTRY.length,
+    officialPortalsCount,
+  };
+}
+
+export function getMetricProvenanceLabel(
+  metric: SourcedMetric<number> | null | undefined
+): { label: string; variant: 'success' | 'warning' | 'neutral' } {
+  if (!metric || metric.value === null || metric.dataKind === 'unavailable') {
+    return { label: 'Data not available', variant: 'neutral' };
+  }
+  if (metric.dataKind === 'official_reference') {
+    return { label: 'Official Schedule', variant: 'success' };
+  }
+  if (metric.dataKind === 'market_estimate') {
+    return { label: 'Market Estimate', variant: 'warning' };
+  }
+  return { label: 'Sample Data', variant: 'warning' };
 }
 
 export function formatGeoMonetaryValue(

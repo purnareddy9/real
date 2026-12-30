@@ -1,5 +1,9 @@
+import { ExternalLink } from 'lucide-react';
 import { Badge } from '@/shared/ui';
-import { formatGeoRateMetric } from '../services/propertyMetricsService';
+import {
+  formatGeoRateMetric,
+  getMetricProvenanceLabel,
+} from '../services/propertyMetricsService';
 import type { StampDutyDataset } from '../types/geographicTypes';
 
 interface StampDutyLayerProps {
@@ -18,11 +22,13 @@ export function StampDutyLayer({ regionName, dataset }: StampDutyLayerProps) {
           <Badge variant="neutral">Data not available</Badge>
         </div>
         <p className="text-xs text-[var(--text-secondary)]">
-          Stamp duty schedule is Data not available in Phase 1 sample data for {regionName}.
+          Verified state stamp duty schedule is Data not available for {regionName}.
         </p>
       </div>
     );
   }
+
+  const provenance = getMetricProvenanceLabel(dataset.standardRatePercent);
 
   return (
     <div className="space-y-3">
@@ -31,7 +37,7 @@ export function StampDutyLayer({ regionName, dataset }: StampDutyLayerProps) {
           <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
             State Stamp Duty Rates
           </span>
-          <Badge variant="warning">SAMPLE DATA</Badge>
+          <Badge variant={provenance.variant}>{provenance.label}</Badge>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -53,7 +59,7 @@ export function StampDutyLayer({ regionName, dataset }: StampDutyLayerProps) {
           </div>
           <div className="rounded-xl bg-[var(--surface-card)]/90 border border-[var(--border-subtle)] p-3">
             <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Transfer Duty
+              Transfer / Surcharge
             </span>
             <p className="font-mono-num text-base font-semibold text-[var(--text-primary)] mt-1">
               {formatGeoRateMetric(dataset.transferDutyPercent)}
@@ -63,18 +69,27 @@ export function StampDutyLayer({ regionName, dataset }: StampDutyLayerProps) {
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 border-t border-[var(--border-subtle)] pt-2.5 text-[11px] text-[var(--text-secondary)]">
           <div>
-            <dt className="inline font-semibold text-[var(--text-primary)]">Authority Ref: </dt>
+            <dt className="inline font-semibold text-[var(--text-primary)]">Official Authority: </dt>
             <dd className="inline">{dataset.governmentReferenceName}</dd>
           </div>
           <div>
             <dt className="inline font-semibold text-[var(--text-primary)]">Effective Date: </dt>
             <dd className="inline font-mono-num">{dataset.standardRatePercent.effectiveDate}</dd>
           </div>
-          <div className="sm:col-span-2">
-            <dt className="inline font-semibold text-[var(--text-primary)]">Source &amp; Status: </dt>
-            <dd className="inline">
-              {dataset.standardRatePercent.source} (Verified: {dataset.standardRatePercent.lastVerifiedDate})
-            </dd>
+          <div>
+            <dt className="inline font-semibold text-[var(--text-primary)]">Last Verified: </dt>
+            <dd className="inline font-mono-num">{dataset.standardRatePercent.lastVerifiedDate}</dd>
+          </div>
+          <div>
+            <a
+              href={dataset.officialPortalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
+            >
+              <span>Official State Portal</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
           </div>
         </dl>
       </div>

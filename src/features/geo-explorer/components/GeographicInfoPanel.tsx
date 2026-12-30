@@ -1,9 +1,10 @@
-import { Building2, Compass, Layers3, MapPin } from 'lucide-react';
+import { Building2, Compass, ExternalLink, Layers3, MapPin } from 'lucide-react';
 import { Badge, Button, Tabs, type TabOption } from '@/shared/ui';
 import type { CurrencyCode } from '@/types/property';
 import {
   formatGeoMonetaryValue,
   formatGeoRateMetric,
+  getMetricProvenanceLabel,
 } from '../services/propertyMetricsService';
 import type {
   CityMarkerRecord,
@@ -78,7 +79,7 @@ export function GeographicInfoPanel({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">
-              Phase 2 Intelligence Panel
+              Phase 3 Intelligence Panel
             </p>
             <h3 className="font-editorial text-2xl text-[var(--text-primary)] mt-0.5">
               Select a Country to Explore
@@ -100,7 +101,7 @@ export function GeographicInfoPanel({
                 India — State &amp; District Intelligence Active
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                36 States/UTs &amp; 726 Districts · Interactive City Markers · Sample Data
+                36 States/UTs · 726 Districts · 13 Verified Tax Schedules · Market Benchmarks
               </p>
             </div>
             <Badge variant="success">Supported</Badge>
@@ -133,8 +134,8 @@ export function GeographicInfoPanel({
               {selectedCountry.name}
             </h3>
           </div>
-          <Badge variant={selectedCountry.phaseSupported ? 'warning' : 'neutral'}>
-            {selectedCountry.phaseSupported ? 'SAMPLE DATA' : 'Data not available'}
+          <Badge variant={selectedCountry.phaseSupported ? 'success' : 'neutral'}>
+            {selectedCountry.phaseSupported ? 'Official Taxes + Market Benchmarks' : 'Data not available'}
           </Badge>
         </div>
 
@@ -256,9 +257,14 @@ export function GeographicInfoPanel({
               {selectedDistrict.name}
             </h3>
           </div>
-          <Badge variant={selectedDistrict.dataAvailable ? 'warning' : 'neutral'}>
-            {selectedDistrict.dataAvailable ? 'SAMPLE DATA · Phase 2' : 'Data not available'}
-          </Badge>
+          <div className="flex flex-wrap gap-1.5">
+            {selectedState.stampDuty && (
+              <Badge variant="success">Official State Tax Rules</Badge>
+            )}
+            <Badge variant={selectedDistrict.dataAvailable ? 'warning' : 'neutral'}>
+              {selectedDistrict.dataAvailable ? 'Market Estimate · District' : 'Price: Data not available'}
+            </Badge>
+          </div>
         </div>
 
         <Tabs
@@ -359,9 +365,11 @@ export function GeographicInfoPanel({
               <div className="glass-tile rounded-2xl p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    District Sample Benchmark ({selectedDistrict.name})
+                    District Market Estimate ({selectedDistrict.name})
                   </span>
-                  <Badge variant="warning">SAMPLE DATA</Badge>
+                  <Badge variant={getMetricProvenanceLabel(selectedDistrict.averageResidentialPerSqft).variant}>
+                    {getMetricProvenanceLabel(selectedDistrict.averageResidentialPerSqft).label}
+                  </Badge>
                 </div>
                 <p className="font-mono-num text-2xl font-bold text-[var(--text-primary)]">
                   {formatGeoMonetaryValue(
@@ -429,7 +437,7 @@ export function GeographicInfoPanel({
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     Property Registration Fee
                   </span>
-                  <Badge variant="warning">SAMPLE DATA</Badge>
+                  <Badge variant="success">Official Schedule</Badge>
                 </div>
                 <p className="font-mono-num text-2xl font-bold text-[var(--text-primary)]">
                   {formatGeoRateMetric(selectedState.registration.registrationFeePercent)}
@@ -442,6 +450,22 @@ export function GeographicInfoPanel({
                     <li key={cond}>{cond}</li>
                   ))}
                 </ul>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-secondary)]">
+                  <span>
+                    {selectedState.registration.governmentReferenceName} · Effective{' '}
+                    {selectedState.registration.registrationFeePercent.effectiveDate} · Verified{' '}
+                    {selectedState.registration.registrationFeePercent.lastVerifiedDate}
+                  </span>
+                  <a
+                    href={selectedState.registration.officialPortalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
+                  >
+                    <span>Official State Portal</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
               </div>
             ) : (
               <div className="glass-tile rounded-2xl p-4 text-xs text-[var(--text-secondary)]">
@@ -470,9 +494,16 @@ export function GeographicInfoPanel({
             {selectedState.name}
           </h3>
         </div>
-        <Badge variant={selectedState.dataAvailable ? 'warning' : 'neutral'}>
-          {selectedState.dataAvailable ? 'SAMPLE DATA · Phase 2' : 'Data not available'}
-        </Badge>
+        <div className="flex flex-wrap gap-1.5">
+          {selectedState.dataAvailable ? (
+            <>
+              <Badge variant="success">Official Taxes</Badge>
+              <Badge variant="warning">Market Benchmark</Badge>
+            </>
+          ) : (
+            <Badge variant="neutral">Taxes &amp; Prices: Data not available</Badge>
+          )}
+        </div>
       </div>
 
       <Tabs
@@ -608,7 +639,7 @@ export function GeographicInfoPanel({
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Property Registration Fee
                 </span>
-                <Badge variant="warning">SAMPLE DATA</Badge>
+                <Badge variant="success">Official Schedule</Badge>
               </div>
               <p className="font-mono-num text-2xl font-bold text-[var(--text-primary)]">
                 {formatGeoRateMetric(selectedState.registration.registrationFeePercent)}
@@ -623,14 +654,26 @@ export function GeographicInfoPanel({
               </ul>
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-secondary)]">
                 <div>
-                  <dt className="inline font-semibold text-[var(--text-primary)]">Source: </dt>
+                  <dt className="inline font-semibold text-[var(--text-primary)]">Authority: </dt>
                   <dd className="inline">{selectedState.registration.governmentReferenceName}</dd>
                 </div>
                 <div>
-                  <dt className="inline font-semibold text-[var(--text-primary)]">Verified: </dt>
+                  <dt className="inline font-semibold text-[var(--text-primary)]">Effective / Verified: </dt>
                   <dd className="inline font-mono-num">
+                    {selectedState.registration.registrationFeePercent.effectiveDate} /{' '}
                     {selectedState.registration.registrationFeePercent.lastVerifiedDate}
                   </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <a
+                    href={selectedState.registration.officialPortalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
+                  >
+                    <span>Open Official Registration Portal</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
                 </div>
               </dl>
             </div>

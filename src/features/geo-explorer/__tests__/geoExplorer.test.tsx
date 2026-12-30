@@ -12,14 +12,18 @@ import {
   getCityMarkersForRegion,
   getCountryCatalog,
   getCountrySummary,
+  getDataAuditSummary,
+  getDataSourceRegistry,
   getDistrictDirectoryFromGeoJson,
   getDistrictIntelligence,
   getIndiaStateDirectory,
+  getMetricProvenanceLabel,
   getStateIntelligence,
 } from '../services/propertyMetricsService';
+import { DataSourceStatusPanel } from '../components/DataSourceStatusPanel';
 import { GeoExplorerView } from '../GeoExplorerView';
 
-describe('Geo Explorer Phase 1 & 2: 3D Globe, India Drill-Down, Districts & City Markers', () => {
+describe('Geo Explorer Phase 1–3: Verified Tax Schedules, Market Estimates & Source Management', () => {
   beforeEach(() => {
     clearGeographicCacheForTests();
   });
@@ -32,11 +36,9 @@ describe('Geo Explorer Phase 1 & 2: 3D Globe, India Drill-Down, Districts & City
     expect(indiaFeature?.properties.name).toBe('India');
     expect(indiaFeature?.properties.dataAvailable).toBe(true);
 
-    // Unsupported country returns null state boundaries
     const uaeStates = await loadCountryStatesGeoJson('AE');
     expect(uaeStates).toBeNull();
 
-    // Selecting India lazily loads all 36 states & union territories and caches result
     const indiaStates = await loadCountryStatesGeoJson('IN');
     expect(indiaStates).not.toBeNull();
     expect(indiaStates?.features.length).toBe(36);
@@ -47,11 +49,10 @@ describe('Geo Explorer Phase 1 & 2: 3D Globe, India Drill-Down, Districts & City
     expect(cachedSecondCall).toBe(indiaStates);
   });
 
-  it('lazily loads per-state district polygons only when a state is selected and resolves city markers & district metrics', async () => {
+  it('lazily loads per-state district polygons only when a state is selected and resolves city markers & market metrics', async () => {
     const invalidCountryDistricts = await loadStateDistrictsGeoJson('AE', '36');
     expect(invalidCountryDistricts).toBeNull();
 
-    // Selecting Telangana loads strictly Telangana's 33 districts
     const telanganaDistricts = await loadStateDistrictsGeoJson('IN', '36');
     expect(telanganaDistricts).not.toBeNull();
     expect(telanganaDistricts?.features.length).toBe(33);
@@ -59,7 +60,6 @@ describe('Geo Explorer Phase 1 & 2: 3D Globe, India Drill-Down, Districts & City
     const directory = getDistrictDirectoryFromGeoJson(telanganaDistricts);
     expect(directory.some((d) => d.id === '36-536' && d.name === 'Hyderabad')).toBe(true);
 
-    // Sampled district shows Phase 2 SAMPLE DATA + localities + city marker
     const hyderabad = getDistrictIntelligence({
       countryIso2: 'IN',
       stateId: '36',
@@ -68,10 +68,10 @@ describe('Geo Explorer Phase 1 & 2: 3D Globe, India Drill-Down, Districts & City
     });
     expect(hyderabad?.dataAvailable).toBe(true);
     expect(hyderabad?.averageResidentialPerSqft?.value).toBe(8900);
-    expect(hyderabad?.averageResidentialPerSqft?.source).toContain('SAMPLE DATA');
+    expect(hyderabad?.averageResidentialPerSqft?.dataKind).toBe('market_estimate');
+    expect(hyderabad?.averageResidentialPerSqft?.isSampleData).toBe(true);
     expect(hyderabad?.localities.length).toBeGreaterThan(0);
 
-    // Unsampled district cleanly shows Data not available without fabricating prices
     const adilabad = getDistrictIntelligence({
       countryIso2: 'IN',
       stateId: '36',
@@ -81,12 +81,75 @@ describe('Geo Explorer Phase 1 & 2: 3D Globe, India Drill-Down, Districts & City
     expect(adilabad?.dataAvailable).toBe(false);
     expect(adilabad?.averageResidentialPerSqft).toBeNull();
 
-    // City markers filter by national hub vs state vs district
     const nationalCities = getCityMarkersForRegion('IN', null, null);
     expect(nationalCities.some((c) => c.name.includes('Mumbai'))).toBe(true);
     const tsCities = getCityMarkersForRegion('IN', '36', null);
     expect(tsCities.length).toBeGreaterThanOrEqual(2);
     expect(tsCities.every((c) => c.stateId === '36')).toBe(true);
+  });
+
+  it('distinguishes official verified statutory tax rates from market property price estimates', () => {
+    const telangana = getStateIntelligence('IN', '36');
+    expect(telangana).not.toBeNull();
+    expect(telangana?.stampDuty?.standardRatePercent.dataKind).toBe('official_reference');
+    expect(telangana?.stampDuty?.standardRatePercent.isSampleData).toBe(false);
+    expect(telangana?.stampDuty?.officialPortalUrl).toBe('https://registration.telangana.gov.in');
+    expect(getMetricProvenanceLabel(telangana?.stampDuty?.standardRatePercent).label).toBe('Official Schedule');
+
+    expect(telangana?.propertyPrices?.averageResidentialPerSqft.dataKind).toBe('market_estimate');
+    expect(telangana?.propertyPrices?.averageResidentialPerSqft.isSampleData).toBe(true);
+    expect(getMetricProvenanceLabel(telangana?.propertyPrices?.averageResidentialPerSqft).label).toBe('Market Estimate');
+
+    // Verify audited Phase 3 statutory updates
+    const karnataka = getStateIntelligence('IN', '29');
+    expect(karnataka?.registration?.registrationFeePercent.value).toBe(2.0);
+    expect(karnataka?.registration?.officialPortalUrl).toBe('https://kaveri.karnataka.gov.in');
+
+    const tamilNadu = getStateIntelligence('IN', '33');
+    expect(tamilNadu?.registration?.registrationFeePercent.value).toBe(4.0);
+    expect(tamilNadu?.stampDuty?.standardRatePercent.value).toBe(7.0);
+
+    const haryana = getStateIntelligence('IN', '06');
+    expect(haryana?.registration?.registrationFeePercent.value).toBe(1.0);
+    expect(haryana?.registration?.capOrMinimumRule).toContain('50,000');
+
+    // Official CBIC Notification 03/2019 GST rates
+    expect(telangana?.gst?.underConstructionNonAffordable.ratePercent.value).toBe(5);
+    expect(telangana?.gst?.underConstructionAffordable.ratePercent.value).toBe(1);
+    expect(telangana?.gst?.completedReadyToMove.ratePercent.value).toBe(0);
+    expect(telangana?.gst?.underConstructionNonAffordable.ratePercent.dataKind).toBe('official_reference');
+
+    // Unpopulated state stays explicit "Data not available"
+    const sikkim = getStateIntelligence('IN', '11');
+    expect(sikkim).not.toBeNull();
+    expect(sikkim?.dataAvailable).toBe(false);
+    expect(sikkim?.propertyPrices).toBeNull();
+    expect(formatGeoRateMetric(sikkim?.stampDuty?.standardRatePercent)).toBe('Data not available');
+    expect(getMetricProvenanceLabel(sikkim?.stampDuty?.standardRatePercent).label).toBe('Data not available');
+
+    expect(getCountrySummary('IN')?.name).toBe('India');
+    expect(getIndiaStateDirectory().length).toBe(36);
+  });
+
+  it('maintains a verified data source registry with portal URLs, dates, and audit counts', () => {
+    const summary = getDataAuditSummary();
+    expect(summary.totalStates).toBe(36);
+    expect(summary.verifiedTaxStates).toBe(13);
+    expect(summary.pendingStates).toBe(23);
+    expect(summary.marketPriceDistricts).toBe(25);
+
+    const registry = getDataSourceRegistry();
+    expect(registry.length).toBeGreaterThanOrEqual(15);
+    for (const entry of registry) {
+      expect(entry.officialPortalUrl).toMatch(/^https:\/\//);
+      expect(entry.effectiveDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(entry.lastVerifiedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+
+    const panelHtml = renderToString(<DataSourceStatusPanel />).replace(/&amp;/g, '&');
+    expect(panelHtml).toContain('Verified Data Sources & Update Management');
+    expect(panelHtml).toContain('CBIC Notification No. 03/2019');
+    expect(panelHtml).toContain('Export Audit JSON');
   });
 
   it('decouples country catalog metadata from display currency formatting', () => {
@@ -102,35 +165,14 @@ describe('Geo Explorer Phase 1 & 2: 3D Globe, India Drill-Down, Districts & City
     expect(formatGeoMonetaryValue(null, 'INR')).toBe('Data not available');
   });
 
-  it('provides sourced SAMPLE DATA for populated states and explicit "Data not available" for unpopulated states', () => {
-    const telangana = getStateIntelligence('IN', '36');
-    expect(telangana).not.toBeNull();
-    expect(telangana?.name).toBe('Telangana');
-    expect(telangana?.supportedDistrictsCount).toBe(33);
-    expect(telangana?.majorCities).toContain('Hyderabad');
-    expect(telangana?.propertyPrices?.averageResidentialPerSqft.isSampleData).toBe(true);
-    expect(telangana?.propertyPrices?.averageResidentialPerSqft.source).toContain('SAMPLE DATA');
-    expect(telangana?.stampDuty?.standardRatePercent.value).toBe(5.5);
-    expect(telangana?.gst?.underConstructionNonAffordable.ratePercent.value).toBe(5);
-    expect(telangana?.gst?.completedReadyToMove.ratePercent.value).toBe(0);
-
-    const sikkim = getStateIntelligence('IN', '11');
-    expect(sikkim).not.toBeNull();
-    expect(sikkim?.dataAvailable).toBe(false);
-    expect(sikkim?.propertyPrices).toBeNull();
-    expect(formatGeoRateMetric(sikkim?.stampDuty?.standardRatePercent)).toBe('Data not available');
-
-    expect(getCountrySummary('IN')?.name).toBe('India');
-    expect(getIndiaStateDirectory().length).toBe(36);
-  });
-
-  it('renders GeoExplorerView cleanly under SSR / non-WebGL environments with accessible directory fallback', () => {
-    const html = renderToString(<GeoExplorerView currency="INR" />).replace(/&amp;/g, '&');
+  it('renders GeoExplorerView cleanly under SSR / non-WebGL environments with provenance controls', () => {
+    const html = renderToString(<GeoExplorerView currency="INR" />)
+      .replace(/<!-- -->/g, '')
+      .replace(/&amp;/g, '&');
     expect(html).toContain('3D Globe');
     expect(html).toContain('Regional Cost Explorer');
-    expect(html).toContain('Accessible Geographic Explorer');
-    expect(html).toContain('Country / Boundaries');
-    expect(html).toContain('Display Currency (Independent)');
-    expect(html).toContain('Phase 2 Disclosure');
+    expect(html).toContain('13 Official State Tax Schedules');
+    expect(html).toContain('Data Sources & Audit');
+    expect(html).toContain('Data Provenance');
   });
 });

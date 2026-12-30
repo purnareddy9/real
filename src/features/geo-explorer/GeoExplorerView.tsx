@@ -1,17 +1,23 @@
-import { Info } from 'lucide-react';
+import { useState } from 'react';
+import { Database, Info } from 'lucide-react';
 import { Badge, StatusBanner } from '@/shared/ui';
 import type { CurrencyCode } from '@/types/property';
 import { CountrySelector } from './components/CountrySelector';
+import { DataSourceStatusPanel } from './components/DataSourceStatusPanel';
 import { GeographicBreadcrumbs } from './components/GeographicBreadcrumbs';
 import { GeographicInfoPanel } from './components/GeographicInfoPanel';
 import { InteractiveGlobe } from './components/InteractiveGlobe';
 import { useGeoExplorer } from './hooks/useGeoExplorer';
+import { getDataAuditSummary } from './services/propertyMetricsService';
 
 interface GeoExplorerViewProps {
   currency: CurrencyCode;
 }
 
 export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
+  const [showDataSources, setShowDataSources] = useState(false);
+  const auditSummary = getDataAuditSummary();
+
   const {
     level,
     selectedCountryCode,
@@ -67,13 +73,27 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
               3D Globe &amp; <em className="italic font-medium text-[var(--brand-primary)]">Regional Cost Explorer</em>
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-              Explore countries, Indian state boundaries, lazy-loaded district polygons, city
-              markers, stamp duty, and conditional GST rules.
+              Explore countries, state &amp; district boundaries, city hubs, verified official stamp
+              duty &amp; GST schedules, and market benchmark estimates.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="warning">Phase 2 · District &amp; City Drill-Down</Badge>
-            <Badge variant="neutral">Sample Data</Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="success">
+              {auditSummary.verifiedTaxStates} Official State Tax Schedules
+            </Badge>
+            <button
+              type="button"
+              onClick={() => setShowDataSources((v) => !v)}
+              aria-expanded={showDataSources}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 py-1 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--brand-primary)] cursor-pointer"
+            >
+              <Database className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
+              <span>
+                {showDataSources
+                  ? 'Hide Data Sources'
+                  : `Data Sources & Audit (${auditSummary.totalRegistrySources})`}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -104,6 +124,8 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
           onResetToState={goToState}
         />
       </section>
+
+      {showDataSources && <DataSourceStatusPanel />}
 
       {geoError && (
         <StatusBanner variant="danger">
@@ -167,14 +189,16 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
         </div>
       </div>
 
-      {/* Phase 2 Sample Data Transparency Notice */}
+      {/* Phase 3 Data Provenance & Governance Notice */}
       <div className="glass-tile rounded-2xl px-4 py-3 flex items-start gap-2.5 text-[11px] text-[var(--text-secondary)]">
         <Info className="h-4 w-4 shrink-0 text-[var(--brand-primary)] mt-0.5" />
         <p>
-          <strong>Phase 2 Disclosure:</strong> State, district, and city property prices displayed
-          here are <strong>SAMPLE DATA</strong> for testing real multi-level geographic drill-down
-          and lazy per-state district loading. Verified official datasets and government references
-          are scheduled for Phase 3.
+          <strong>Data Provenance (Verified vs Market Benchmarks):</strong> Statutory Stamp Duty,
+          Registration Fees, and CBIC GST schedules across{' '}
+          <strong>{auditSummary.verifiedTaxStates} states</strong> reflect verified state/central
+          portals (audited <strong>{auditSummary.lastAuditDate}</strong>). Property price/sq.ft
+          figures are <strong>Market Estimates</strong> reconciled periodically and are distinct
+          from exact survey-number Government Guideline / Circle Rates.
         </p>
       </div>
     </div>

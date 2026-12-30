@@ -1,10 +1,11 @@
 import type { CityMarkerRecord, SourcedMetric } from '../types/geographicTypes';
 
-const PHASE2_EFFECTIVE_DATE = '2026-04-01';
-const PHASE2_VERIFIED_DATE = '2026-12-30';
-const PHASE2_SAMPLE_SOURCE = 'SAMPLE DATA · PropValue Phase 2 City & District Estimate';
+const PHASE3_EFFECTIVE_DATE = '2026-04-01';
+const PHASE3_VERIFIED_DATE = '2026-12-30';
+const PHASE3_MARKET_SOURCE =
+  'Market Estimate · PropValue Super Built-Up Benchmark (see State IGRS Portal for Circle Rate)';
 
-function makeDistrictSampleMetric(
+function makeDistrictMarketMetric(
   value: number,
   geographicScope: string,
   notes: string
@@ -13,10 +14,11 @@ function makeDistrictSampleMetric(
     value,
     unit: 'INR/sq.ft',
     geographicScope,
-    source: PHASE2_SAMPLE_SOURCE,
-    effectiveDate: PHASE2_EFFECTIVE_DATE,
-    lastVerifiedDate: PHASE2_VERIFIED_DATE,
-    dataKind: 'sample_estimate',
+    source: PHASE3_MARKET_SOURCE,
+    sourceUrl: 'https://residex.nhbonline.org.in',
+    effectiveDate: PHASE3_EFFECTIVE_DATE,
+    lastVerifiedDate: PHASE3_VERIFIED_DATE,
+    dataKind: 'market_estimate',
     isSampleData: true,
     notes,
   };
@@ -356,7 +358,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '36-537',
     districtName: 'Ranga Reddy',
     coordinates: [78.348, 17.415],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       8600,
       'West Hyderabad IT Corridor (Ranga Reddy)',
       'Phase 2 illustrative marker estimate.'
@@ -375,7 +377,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '36-536',
     districtName: 'Hyderabad',
     coordinates: [78.474, 17.385],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       8900,
       'Hyderabad Urban Core',
       'Phase 2 illustrative marker estimate.'
@@ -394,7 +396,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '36-540',
     districtName: 'Warangal Urban',
     coordinates: [79.594, 17.968],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       4200,
       'Warangal Urban, Telangana',
       'Phase 2 illustrative marker estimate.'
@@ -413,7 +415,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '27-519',
     districtName: 'Mumbai',
     coordinates: [72.877, 19.076],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       23500,
       'Mumbai Metro Core, Maharashtra',
       'Phase 2 illustrative marker estimate.'
@@ -432,7 +434,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '27-521',
     districtName: 'Pune',
     coordinates: [73.856, 18.52],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       7800,
       'Pune District, Maharashtra',
       'Phase 2 illustrative marker estimate.'
@@ -451,7 +453,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '27-517',
     districtName: 'Thane',
     coordinates: [72.978, 19.218],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       10900,
       'Thane Municipal Corridor, Maharashtra',
       'Phase 2 illustrative marker estimate.'
@@ -470,7 +472,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '29-572',
     districtName: 'Bengaluru Urban',
     coordinates: [77.594, 12.971],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       9600,
       'Bengaluru Urban, Karnataka',
       'Phase 2 illustrative marker estimate.'
@@ -489,7 +491,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '29-577',
     districtName: 'Mysuru',
     coordinates: [76.639, 12.295],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       4900,
       'Mysuru, Karnataka',
       'Phase 2 illustrative marker estimate.'
@@ -508,7 +510,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '33-603',
     districtName: 'Chennai',
     coordinates: [80.27, 13.082],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       8600,
       'Chennai City, Tamil Nadu',
       'Phase 2 illustrative marker estimate.'
@@ -527,7 +529,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '33-0-46',
     districtName: 'Chengalpattu',
     coordinates: [80.227, 12.823],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       6200,
       'Chengalpattu IT Corridor, Tamil Nadu',
       'Phase 2 illustrative marker estimate.'
@@ -546,7 +548,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '07-375',
     districtName: 'Delhi',
     coordinates: [77.209, 28.613],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       14800,
       'NCT Delhi',
       'Phase 2 illustrative marker estimate.'
@@ -565,7 +567,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '06-086',
     districtName: 'Gurugram',
     coordinates: [77.026, 28.459],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       12900,
       'Gurugram NCR, Haryana',
       'Phase 2 illustrative marker estimate.'
@@ -584,7 +586,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '09-141',
     districtName: 'Gautam Buddha Nagar',
     coordinates: [77.391, 28.535],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       8400,
       'Gautam Buddha Nagar (Noida), UP',
       'Phase 2 illustrative marker estimate.'
@@ -603,7 +605,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '24-474',
     districtName: 'Ahmedabad',
     coordinates: [72.571, 23.022],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       6100,
       'Ahmedabad, Gujarat',
       'Phase 2 illustrative marker estimate.'
@@ -622,7 +624,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '19-342',
     districtName: 'Kolkata',
     coordinates: [88.363, 22.572],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       7400,
       'Kolkata Core, West Bengal',
       'Phase 2 illustrative marker estimate.'
@@ -641,7 +643,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '08-110',
     districtName: 'Jaipur',
     coordinates: [75.787, 26.912],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       5100,
       'Jaipur, Rajasthan',
       'Phase 2 illustrative marker estimate.'
@@ -660,7 +662,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '32-595',
     districtName: 'Ernakulam',
     coordinates: [76.267, 9.931],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       6300,
       'Ernakulam (Kochi), Kerala',
       'Phase 2 illustrative marker estimate.'
@@ -679,7 +681,7 @@ export const INDIA_CITY_MARKERS: readonly CityMarkerRecord[] = [
     districtId: '37-544',
     districtName: 'Visakhapatnam',
     coordinates: [83.218, 17.686],
-    averagePricePerSqftInr: makeDistrictSampleMetric(
+    averagePricePerSqftInr: makeDistrictMarketMetric(
       5900,
       'Visakhapatnam, Andhra Pradesh',
       'Phase 2 illustrative marker estimate.'

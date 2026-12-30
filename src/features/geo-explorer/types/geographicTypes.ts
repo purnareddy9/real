@@ -6,7 +6,11 @@ export type GeoInfoTab = 'overview' | 'prices' | 'stamp_duty' | 'registration' |
 
 export type GeoMapLayerMode = 'prices' | 'stamp_duty' | 'gst';
 
-export type GeoDataKind = 'sample_estimate' | 'official_reference' | 'unavailable';
+export type GeoDataKind =
+  | 'official_reference'
+  | 'market_estimate'
+  | 'sample_estimate'
+  | 'unavailable';
 
 export interface SourcedMetric<T = number> {
   /** Primary numeric value (in INR for monetary values when unit references INR, or % for tax rates), or null if unavailable. */
@@ -14,11 +18,27 @@ export interface SourcedMetric<T = number> {
   unit: string;
   geographicScope: string;
   source: string;
+  sourceUrl?: string;
   effectiveDate: string;
   lastVerifiedDate: string;
   dataKind: GeoDataKind;
+  /** True for market/sample estimates; false only for verified statutory/official references. */
   isSampleData: boolean;
   notes?: string;
+}
+
+export interface DataSourceRegistryEntry {
+  id: string;
+  name: string;
+  category: 'gst' | 'stamp_registration' | 'price_benchmark' | 'boundaries';
+  dataKind: Exclude<GeoDataKind, 'unavailable'>;
+  geographicScope: string;
+  authorityOrPublisher: string;
+  officialPortalUrl: string;
+  effectiveDate: string;
+  lastVerifiedDate: string;
+  reviewCadence: string;
+  coverageNote: string;
 }
 
 export interface CitySamplePrice {
@@ -51,6 +71,8 @@ export interface PropertyPriceDataset {
   maxPerSqft: number | null;
   districtPricesAvailable: boolean;
   districtLevelNote: string;
+  officialGuidelinePortalUrl?: string;
+  officialGuidelineNote?: string;
   cityPrices: readonly CitySamplePrice[];
 }
 
@@ -61,6 +83,7 @@ export interface StampDutyDataset {
   conditions: readonly string[];
   exemptions: readonly string[];
   governmentReferenceName: string;
+  officialPortalUrl: string;
 }
 
 export interface RegistrationDataset {
@@ -68,6 +91,7 @@ export interface RegistrationDataset {
   capOrMinimumRule: string;
   applicableConditions: readonly string[];
   governmentReferenceName: string;
+  officialPortalUrl: string;
 }
 
 export interface GstTreatmentRule {
