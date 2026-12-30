@@ -119,6 +119,17 @@ describe('Geo Explorer Phase 1–3: Verified Tax Schedules, Market Estimates & S
     expect(telangana?.gst?.completedReadyToMove.ratePercent.value).toBe(0);
     expect(telangana?.gst?.underConstructionNonAffordable.ratePercent.dataKind).toBe('official_reference');
 
+    // Verify newly added verified Indian state tax schedules (with null/unavailable uninvented prices)
+    const mp = getStateIntelligence('IN', '23');
+    expect(mp?.stampDuty?.standardRatePercent.value).toBe(7.5);
+    expect(mp?.registration?.registrationFeePercent.value).toBe(3.0);
+    expect(mp?.propertyPrices).toBeNull();
+
+    const odisha = getStateIntelligence('IN', '21');
+    expect(odisha?.stampDuty?.standardRatePercent.value).toBe(5.0);
+    expect(odisha?.stampDuty?.femaleBuyerRatePercent.value).toBe(4.0);
+    expect(odisha?.registration?.registrationFeePercent.value).toBe(2.0);
+
     // Unpopulated state stays explicit "Data not available"
     const sikkim = getStateIntelligence('IN', '11');
     expect(sikkim).not.toBeNull();
@@ -134,12 +145,12 @@ describe('Geo Explorer Phase 1–3: Verified Tax Schedules, Market Estimates & S
   it('maintains a verified data source registry with portal URLs, dates, and audit counts', () => {
     const summary = getDataAuditSummary();
     expect(summary.totalStates).toBe(36);
-    expect(summary.verifiedTaxStates).toBe(13);
-    expect(summary.pendingStates).toBe(23);
+    expect(summary.verifiedTaxStates).toBe(25);
+    expect(summary.pendingStates).toBe(11);
     expect(summary.marketPriceDistricts).toBe(25);
 
     const registry = getDataSourceRegistry();
-    expect(registry.length).toBeGreaterThanOrEqual(15);
+    expect(registry.length).toBeGreaterThanOrEqual(27);
     for (const entry of registry) {
       expect(entry.officialPortalUrl).toMatch(/^https:\/\//);
       expect(entry.effectiveDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -152,10 +163,10 @@ describe('Geo Explorer Phase 1–3: Verified Tax Schedules, Market Estimates & S
     expect(panelHtml).toContain('Export Audit JSON');
   });
 
-  it('decouples country catalog metadata from display currency formatting', () => {
+  it('focuses country catalog cleanly on India and decouples display currency formatting', () => {
     const catalog = getCountryCatalog();
-    expect(catalog.some((c) => c.iso2 === 'IN' && c.phaseSupported)).toBe(true);
-    expect(catalog.some((c) => c.iso2 === 'US' && !c.phaseSupported)).toBe(true);
+    expect(catalog.map((c) => c.iso2)).toEqual(['IN']);
+    expect(catalog[0].phaseSupported).toBe(true);
 
     const inrFormatted = formatGeoMonetaryValue(7400, 'INR');
     const usdFormatted = formatGeoMonetaryValue(7400, 'USD');
@@ -165,14 +176,15 @@ describe('Geo Explorer Phase 1–3: Verified Tax Schedules, Market Estimates & S
     expect(formatGeoMonetaryValue(null, 'INR')).toBe('Data not available');
   });
 
-  it('renders GeoExplorerView cleanly under SSR / non-WebGL environments with provenance controls', () => {
+  it('renders GeoExplorerView focused directly on India states & districts under SSR', () => {
     const html = renderToString(<GeoExplorerView currency="INR" />)
       .replace(/<!-- -->/g, '')
       .replace(/&amp;/g, '&');
     expect(html).toContain('3D Globe');
     expect(html).toContain('Regional Cost Explorer');
-    expect(html).toContain('13 Official State Tax Schedules');
-    expect(html).toContain('Data Sources & Audit');
+    expect(html).toContain('25 Official State Tax Schedules');
+    expect(html).toContain('State / Union Territory (India)');
+    expect(html).toContain('Data Sources & Audit (28)');
     expect(html).toContain('Data Provenance');
   });
 });

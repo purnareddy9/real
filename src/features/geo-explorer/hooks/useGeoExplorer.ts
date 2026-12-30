@@ -23,13 +23,17 @@ import type {
   GeoMapLayerMode,
 } from '../types/geographicTypes';
 
+import { DEFAULT_GEO_COUNTRY_CODE } from '../data/countries';
+
 interface UseGeoExplorerOptions {
   initialCurrency: CurrencyCode;
 }
 
 export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
-  const [level, setLevel] = useState<GeoLevel>('globe');
-  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(null);
+  const [level, setLevel] = useState<GeoLevel>('country');
+  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(
+    DEFAULT_GEO_COUNTRY_CODE
+  );
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
   const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null);

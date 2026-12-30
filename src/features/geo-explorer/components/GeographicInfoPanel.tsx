@@ -79,32 +79,32 @@ export function GeographicInfoPanel({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">
-              Phase 3 Intelligence Panel
+              India Property Intelligence
             </p>
             <h3 className="font-editorial text-2xl text-[var(--text-primary)] mt-0.5">
-              Select a Country to Explore
+              India States &amp; Districts Explorer
             </h3>
           </div>
-          <Badge variant="primary">3D Globe Active</Badge>
+          <Badge variant="primary">3D Globe View</Badge>
         </div>
 
         <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-          Rotate or zoom the 3D globe and click <strong>India</strong> to inspect state
-          boundaries, drill down into <strong>726+ district boundaries</strong> and city markers,
-          and compare sample pricing, stamp duty, registration rules, and GST.
+          Focus on <strong>India</strong> to browse all <strong>36 States &amp; Union Territories</strong>{' '}
+          and <strong>726 district boundaries</strong>, city hubs, verified official stamp duty &amp;
+          registration portals, and conditional CBIC GST schedules.
         </p>
 
         <div className="glass-tile rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-[var(--text-primary)]">
-                India — State &amp; District Intelligence Active
+                India — States &amp; Districts Active
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                36 States/UTs · 726 Districts · 13 Verified Tax Schedules · Market Benchmarks
+                36 States/UTs · 726 Districts · 25 Official State Tax Portals Linked
               </p>
             </div>
-            <Badge variant="success">Supported</Badge>
+            <Badge variant="success">Active</Badge>
           </div>
           <Button
             type="button"
@@ -113,7 +113,7 @@ export function GeographicInfoPanel({
             onClick={onSelectIndia}
           >
             <Compass className="h-4 w-4" />
-            <span>Explore India Map &amp; Districts</span>
+            <span>Focus on India States &amp; Districts</span>
           </Button>
         </div>
       </div>
@@ -188,7 +188,7 @@ export function GeographicInfoPanel({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Select a State ({populatedIndiaStates.length} Sampled)
+                  Verified Tax States &amp; UTs ({populatedIndiaStates.length})
                 </h4>
                 <span className="text-[11px] text-[var(--text-muted)]">Click state or city pin</span>
               </div>

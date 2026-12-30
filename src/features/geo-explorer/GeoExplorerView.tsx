@@ -73,8 +73,9 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
               3D Globe &amp; <em className="italic font-medium text-[var(--brand-primary)]">Regional Cost Explorer</em>
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-              Explore countries, state &amp; district boundaries, city hubs, verified official stamp
-              duty &amp; GST schedules, and market benchmark estimates.
+              Explore all 36 Indian States &amp; UTs and 726 districts on an interactive 3D globe
+              — official stamp duty &amp; registration schedules, CBIC GST rules, and market
+              benchmarks.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -118,6 +119,7 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
           states={indiaStateDirectory}
           selectedStateId={selectedStateId}
           onSelectState={selectState}
+          onResetToCountry={goToCountry}
           districts={districtDirectory}
           selectedDistrictId={selectedDistrictId}
           onSelectDistrict={selectDistrict}

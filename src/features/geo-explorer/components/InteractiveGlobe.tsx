@@ -183,11 +183,11 @@ export function InteractiveGlobe({
 
       const map = new maplibregl.Map({
         container: containerRef.current,
-        center: [62, 20],
-        zoom: 1.55,
+        center: [79.0, 22.4],
+        zoom: 3.75,
         minZoom: 1.1,
         maxZoom: 10.5,
-        pitch: 10,
+        pitch: 0,
         bearing: 0,
         attributionControl: false,
         style: {
@@ -387,7 +387,7 @@ export function InteractiveGlobe({
         const props = feat.properties as { name?: string; dataAvailable?: boolean };
         setHoveredFeature({
           title: props?.name ?? 'Country',
-          subtitle: props?.dataAvailable ? 'Click to view India state map' : 'Phase 4 planned region',
+          subtitle: props?.dataAvailable ? 'Click to focus on India states & districts' : 'Boundary only (India focused)',
         });
       });
 
@@ -403,8 +403,8 @@ export function InteractiveGlobe({
       map.on('click', 'countries-fill', (e: import('maplibre-gl').MapLayerMouseEvent) => {
         const feat = e.features?.[0];
         const iso2 = feat?.properties?.iso2 as string | undefined;
-        if (iso2) {
-          onSelectCountryRef.current(iso2);
+        if (iso2 === 'IN') {
+          onSelectCountryRef.current('IN');
         }
       });
 
@@ -919,7 +919,7 @@ export function InteractiveGlobe({
           </div>
 
           <div className="pointer-events-none absolute left-3 bottom-3 rounded-xl bg-white/90 backdrop-blur-xs border border-slate-200/80 px-2.5 py-1 text-[10px] font-medium text-slate-600">
-            Drag to rotate · Click country, state, district, or city badge
+            Click Indian state, district, or city badge · Drag to pan or rotate globe
           </div>
         </div>
       ) : (
@@ -958,7 +958,7 @@ export function InteractiveGlobe({
                     : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-primary)]'
                 )}
               >
-                {c.name}
+                {c.name} · 36 States &amp; 726 Districts
               </button>
             ))}
           </div>

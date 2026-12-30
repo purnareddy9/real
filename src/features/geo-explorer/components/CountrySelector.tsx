@@ -16,6 +16,7 @@ interface CountrySelectorProps {
   states?: readonly { id: string; name: string; dataAvailable: boolean }[];
   selectedStateId: string | null;
   onSelectState: (stateId: string) => void;
+  onResetToCountry: () => void;
   districts?: readonly DistrictDirectoryItem[];
   selectedDistrictId: string | null;
   onSelectDistrict: (districtId: string) => void;
@@ -32,6 +33,7 @@ export function CountrySelector({
   states,
   selectedStateId,
   onSelectState,
+  onResetToCountry,
   districts,
   selectedDistrictId,
   onSelectDistrict,
@@ -48,7 +50,7 @@ export function CountrySelector({
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
       <div className="space-y-1">
         <Label htmlFor="geo-country-select" className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-          Country / Boundaries
+          Region Focus
         </Label>
         <Select
           id="geo-country-select"
@@ -62,32 +64,36 @@ export function CountrySelector({
             }
           }}
         >
-          <option value="">Global 3D View (Select Country)</option>
           {countries.map((country) => (
             <option key={country.iso2} value={country.iso2}>
-              {country.name} {country.phaseSupported ? '· Phase 2 Active' : '· Phase 4 Planned'}
+              {country.name} · 36 States &amp; 726 Districts
             </option>
           ))}
+          <option value="">3D Globe Overview (All Earth)</option>
         </Select>
       </div>
 
       {showStateSelector && (
         <div className="space-y-1">
           <Label htmlFor="geo-state-select" className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-            State / Union Territory
+            State / Union Territory (India)
           </Label>
           <Select
             id="geo-state-select"
             value={selectedStateId ?? ''}
             onChange={(e) => {
               const val = e.target.value;
-              if (val) onSelectState(val);
+              if (!val) {
+                onResetToCountry();
+              } else {
+                onSelectState(val);
+              }
             }}
           >
-            <option value="">All India States ({states.length})</option>
+            <option value="">All India States &amp; UTs ({states.length})</option>
             {states.map((st) => (
               <option key={st.id} value={st.id}>
-                {st.name} {st.dataAvailable ? '· Sample Data' : '· Boundary Only'}
+                {st.name} {st.dataAvailable ? '· Official Tax Rules' : '· Boundaries Only'}
               </option>
             ))}
           </Select>
@@ -97,7 +103,7 @@ export function CountrySelector({
       {showDistrictSelector && (
         <div className="space-y-1">
           <Label htmlFor="geo-district-select" className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-            District (Phase 2)
+            District ({districts.length})
           </Label>
           <Select
             id="geo-district-select"
@@ -111,10 +117,10 @@ export function CountrySelector({
               }
             }}
           >
-            <option value="">All Districts ({districts.length})</option>
+            <option value="">All Districts in State ({districts.length})</option>
             {districts.map((dist) => (
               <option key={dist.id} value={dist.id}>
-                {dist.name} {dist.dataAvailable ? '· Sample Price' : '· Boundary Only'}
+                {dist.name} {dist.dataAvailable ? '· Market Estimate' : '· Boundary Only'}
               </option>
             ))}
           </Select>
