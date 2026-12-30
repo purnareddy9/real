@@ -19,6 +19,11 @@ export const TAB_SEO_METADATA: Record<SimpleTab, SeoMetadata> = {
     description:
       'Calculate EMI schedules, prepayment savings, Strategy A/B/C comparisons, property valuation break-even, and Old vs New tax regime deductions.',
   },
+  geo: {
+    title: '3D Globe & Geographic Property Intelligence — PropValue',
+    description:
+      'Explore interactive 3D global boundaries and Indian state property price benchmarks, stamp duty, registration charges, and conditional GST rules.',
+  },
   accounts: {
     title: 'My Account Balance & Upfront Cash Check — PropValue',
     description:

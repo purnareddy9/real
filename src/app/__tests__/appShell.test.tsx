@@ -27,19 +27,23 @@ describe('Phase E: Application Shell, Config, Navigation & Providers', () => {
     expect(FEATURE_NAV_REGISTRY.map((t) => t.id)).toEqual([
       'home',
       'loan',
+      'geo',
       'accounts',
       'settings',
     ]);
     const tabs = getNavigationTabs(5);
     expect(tabs[0].count).toBe(5);
     expect(tabs[1].lazyLoaded).toBe(true);
+    expect(tabs[2].lazyLoaded).toBe(true);
     expect(tabs[0].lazyLoaded).toBe(false);
 
     expect(resolveTabFromLocation('', '')).toBe('home');
     expect(resolveTabFromLocation('?tab=loan', '')).toBe('loan');
+    expect(resolveTabFromLocation('?tab=geo', '')).toBe('geo');
     expect(resolveTabFromLocation('?tab=accounts', '')).toBe('accounts');
     expect(resolveTabFromLocation('?tab=settings', '')).toBe('settings');
     expect(resolveTabFromLocation('', '#loan')).toBe('loan');
+    expect(resolveTabFromLocation('', '#geo')).toBe('geo');
     expect(resolveTabFromLocation('', '#home-estimator')).toBe('home');
     expect(resolveTabFromLocation('?tab=unknown', '')).toBe('home');
     expect(resolveSubViewFromLocation('')).toBe('table');
@@ -59,6 +63,11 @@ describe('Phase E: Application Shell, Config, Navigation & Providers', () => {
       subView: 'table',
       hasCustomerQuote: false,
     });
+    const geoMeta = resolveSeoMetadata({
+      activeTab: 'geo',
+      subView: 'table',
+      hasCustomerQuote: false,
+    });
     const formMeta = resolveSeoMetadata({
       activeTab: 'home',
       subView: 'form',
@@ -73,6 +82,7 @@ describe('Phase E: Application Shell, Config, Navigation & Providers', () => {
 
     expect(homeMeta.title).toContain('PropValue');
     expect(loanMeta.title).toContain('Home Loan Calculator');
+    expect(geoMeta.title).toContain('Geographic Property Intelligence');
     expect(formMeta.title).toContain('Configure Property Offer');
     expect(quoteMeta.title).toContain('Aarav');
   });

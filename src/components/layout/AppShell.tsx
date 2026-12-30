@@ -407,7 +407,10 @@ export function AppShell({
             : 'translate-y-full opacity-0 pointer-events-none'
         )}
       >
-        <div className="mx-auto w-full max-w-[1380px] grid grid-cols-4 items-center gap-1.5 px-3 py-1.5">
+        <div
+          className="mx-auto w-full max-w-[1380px] grid items-center gap-1.5 px-3 py-1.5"
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;

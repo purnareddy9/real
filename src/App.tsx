@@ -38,6 +38,12 @@ const LazyLoanCalculatorView = React.lazy(() =>
   }))
 );
 
+const LazyGeoExplorerView = React.lazy(() =>
+  import('@/features/geo-explorer/GeoExplorerView').then((m) => ({
+    default: m.GeoExplorerView,
+  }))
+);
+
 const LazyAccountsBalanceView = React.lazy(() =>
   import('@/features/account-balance/AccountsBalanceView').then((m) => ({
     default: m.AccountsBalanceView,
@@ -264,6 +270,15 @@ function AppContent() {
               currency={settings.currency}
               numberingSystem={settings.numberingSystem}
             />
+          </FeatureBoundary>
+        )}
+
+        {activeTab === 'geo' && (
+          <FeatureBoundary
+            featureName="3D Geographic Property Explorer"
+            loadingLabel="Loading Interactive 3D Globe & Regional Boundaries..."
+          >
+            <LazyGeoExplorerView currency={settings.currency} />
           </FeatureBoundary>
         )}
 
