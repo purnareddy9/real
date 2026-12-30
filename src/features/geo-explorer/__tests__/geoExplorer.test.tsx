@@ -184,7 +184,7 @@ describe('Geo Explorer Phase 1–3: Verified Tax Schedules, Market Estimates & S
     expect(html).toContain('Regional Cost Explorer');
     expect(html).toContain('25 Official State Tax Schedules');
     expect(html).toContain('State / Union Territory (India)');
-    expect(html).toContain('Data Sources & Audit (28)');
+    expect(html).toContain('Data Sources & Audit (29)');
     expect(html).toContain('Data Provenance');
   });
 });

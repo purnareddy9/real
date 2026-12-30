@@ -389,6 +389,11 @@ export function GeographicInfoPanel({
                       City Hub: {activeCity.name}
                     </p>
                     <p className="text-[var(--text-secondary)]">{activeCity.corridorNote}</p>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                      Use <strong>3D Street View</strong> on the map to zoom to angled 3D building
+                      extrusions &amp; street labels. Building-specific unit prices and structural/RERA
+                      safety scores are marked <strong>Data not available</strong> (never invented).
+                    </p>
                   </div>
                 )}
               </div>

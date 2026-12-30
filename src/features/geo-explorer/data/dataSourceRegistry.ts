@@ -367,4 +367,17 @@ export const GEO_DATA_SOURCE_REGISTRY: readonly DataSourceRegistryEntry[] = [
     reviewCadence: 'Administrative Boundary Updates',
     coverageNote: 'Client-side lazy-loaded polygon hierarchy without external runtime map tile or API key dependencies.',
   },
+  {
+    id: 'openfreemap-3d-buildings',
+    name: 'OpenFreeMap (OpenStreetMap Planet) — 3D Buildings & Street Labels',
+    category: 'boundaries',
+    dataKind: 'official_reference',
+    geographicScope: 'All India Cities, Roads, POIs & 3D Building Footprints',
+    authorityOrPublisher: 'OpenStreetMap Contributors / OpenFreeMap Public Vector Tiles',
+    officialPortalUrl: 'https://openfreemap.org',
+    effectiveDate: '2026-01-01',
+    lastVerifiedDate: '2026-12-30',
+    reviewCadence: 'Continuous OpenStreetMap Planet Updates',
+    coverageNote: 'Provides zoom 14+ 3D extruded building heights, place/street labels, and POIs; excludes private unit prices or safety audits.',
+  },
 ] as const;

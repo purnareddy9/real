@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Globe2, Layers, List, Minus, Pause, Play, Plus, RotateCcw, Satellite } from 'lucide-react';
+import { Building2, Compass, Eye, EyeOff, Globe2, Layers, List, Minus, Pause, Play, Plus, RotateCw, Satellite, X } from 'lucide-react';
 import type { CurrencyCode } from '@/types/property';
 import { cn } from '@/lib/utils';
 import { COUNTRY_CATALOG } from '../data/countries';
@@ -10,6 +10,7 @@ import type {
   GeoJsonFeatureCollection,
   GeoLevel,
   GeoMapLayerMode,
+  InspectedBuildingInfo,
 } from '../types/geographicTypes';
 import { DistrictMap } from './DistrictMap';
 
@@ -168,6 +169,8 @@ export function InteractiveGlobe({
   const [webglSupported, setWebglSupported] = useState<boolean>(false);
   const [mapReady, setMapReady] = useState<boolean>(false);
   const [stateSearch, setStateSearch] = useState<string>('');
+  const [showLabels, setShowLabels] = useState<boolean>(true);
+  const [inspectedBuilding, setInspectedBuilding] = useState<InspectedBuildingInfo | null>(null);
 
   const onSelectCountryRef = useRef(onSelectCountry);
   const onSelectStateRef = useRef(onSelectState);
@@ -212,13 +215,15 @@ export function InteractiveGlobe({
         center: [79.0, 21.5],
         zoom: 1.75,
         minZoom: 1.1,
-        maxZoom: 13.5,
+        maxZoom: 18.5,
+        maxPitch: 70,
         pitch: 18,
         bearing: -6,
         attributionControl: false,
         style: {
           version: 8,
           projection: { type: 'globe' },
+          glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
           light: {
             anchor: 'viewport',
             color: '#fff5e0',
@@ -243,6 +248,10 @@ export function InteractiveGlobe({
               tileSize: 256,
               maxzoom: 18,
               attribution: 'Esri World Imagery',
+            },
+            openfreemap: {
+              type: 'vector',
+              url: 'https://tiles.openfreemap.org/planet',
             },
             graticule: {
               type: 'geojson',
@@ -403,6 +412,82 @@ export function InteractiveGlobe({
                 'line-width': 2.8,
               },
             },
+            {
+              id: 'buildings-3d',
+              type: 'fill-extrusion',
+              source: 'openfreemap',
+              'source-layer': 'building',
+              minzoom: 14,
+              filter: ['!=', ['get', 'hide_3d'], true],
+              paint: {
+                'fill-extrusion-color': [
+                  'interpolate',
+                  ['linear'],
+                  ['coalesce', ['get', 'render_height'], 10],
+                  0,
+                  '#e2e8f0',
+                  30,
+                  '#cbd5e1',
+                  80,
+                  '#a5b4fc',
+                ],
+                'fill-extrusion-height': ['coalesce', ['get', 'render_height'], ['get', 'height'], 8],
+                'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+                'fill-extrusion-opacity': 0.85,
+              },
+            },
+            {
+              id: 'labels-streets',
+              type: 'symbol',
+              source: 'openfreemap',
+              'source-layer': 'transportation_name',
+              minzoom: 12,
+              layout: {
+                'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+                'text-font': ['Noto Sans Regular'],
+                'text-size': 11,
+                'symbol-placement': 'line',
+              },
+              paint: {
+                'text-color': '#ffffff',
+                'text-halo-color': '#0f172a',
+                'text-halo-width': 1.4,
+              },
+            },
+            {
+              id: 'labels-places',
+              type: 'symbol',
+              source: 'openfreemap',
+              'source-layer': 'place',
+              minzoom: 8,
+              layout: {
+                'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+                'text-font': ['Noto Sans Regular'],
+                'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 14, 14],
+              },
+              paint: {
+                'text-color': '#f8fafc',
+                'text-halo-color': '#0f172a',
+                'text-halo-width': 1.6,
+              },
+            },
+            {
+              id: 'labels-pois',
+              type: 'symbol',
+              source: 'openfreemap',
+              'source-layer': 'poi',
+              minzoom: 14,
+              layout: {
+                'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+                'text-font': ['Noto Sans Regular'],
+                'text-size': 10.5,
+              },
+              paint: {
+                'text-color': '#fef08a',
+                'text-halo-color': '#0f172a',
+                'text-halo-width': 1.4,
+              },
+            },
           ],
         },
       });
@@ -548,11 +633,64 @@ export function InteractiveGlobe({
       });
 
       map.on('click', 'districts-fill', (e: import('maplibre-gl').MapLayerMouseEvent) => {
+        // Defer to clicked 3D building first when deeply zoomed into street level
+        const bldFeatures = map.getZoom() >= 14 && map.getLayer('buildings-3d')
+          ? map.queryRenderedFeatures(e.point, { layers: ['buildings-3d'] })
+          : [];
+        if (bldFeatures.length > 0) {
+          return;
+        }
         const feat = e.features?.[0];
         const distId = feat?.properties?.id as string | undefined;
         if (distId) {
           onSelectDistrictRef.current(distId);
         }
+      });
+
+      // 3D Building Hover & Click Inspection at zoom >= 14
+      map.on('mousemove', 'buildings-3d', (e: import('maplibre-gl').MapLayerMouseEvent) => {
+        const feat = e.features?.[0];
+        if (!feat) return;
+        map.getCanvas().style.cursor = 'pointer';
+        const props = feat.properties as {
+          name?: string;
+          render_height?: number;
+          building?: string;
+        };
+        const h = typeof props?.render_height === 'number' ? Math.round(props.render_height) : null;
+        setHoveredFeature({
+          title: props?.name || 'Mapped 3D Structure',
+          subtitle: h
+            ? `Est. height ~${h}m · Click to check data availability`
+            : 'Click to inspect structure details',
+        });
+      });
+
+      map.on('mouseleave', 'buildings-3d', () => {
+        map.getCanvas().style.cursor = '';
+        setHoveredFeature(null);
+      });
+
+      map.on('click', 'buildings-3d', (e: import('maplibre-gl').MapLayerMouseEvent) => {
+        const feat = e.features?.[0];
+        if (!feat) return;
+        const props = feat.properties as {
+          name?: string;
+          render_height?: number;
+          building?: string;
+        };
+        const heightMeters =
+          typeof props?.render_height === 'number' && Number.isFinite(props.render_height)
+            ? Math.round(props.render_height)
+            : null;
+        const estimatedFloors = heightMeters !== null ? Math.max(1, Math.round(heightMeters / 3.3)) : null;
+        setInspectedBuilding({
+          name: props?.name ?? null,
+          heightMeters,
+          estimatedFloors,
+          buildingClass: props?.building ?? null,
+          coordinates: [e.lngLat.lng, e.lngLat.lat],
+        });
       });
 
       mapRef.current = map;
@@ -735,7 +873,7 @@ export function InteractiveGlobe({
         'districts-fill',
         'fill-opacity',
         isSat
-          ? ['case', ['boolean', ['feature-state', 'hover'], false], 0.48, 0.2]
+          ? ['interpolate', ['linear'], ['zoom'], 6, 0.2, 13, 0.08, 15, 0.02]
           : ['case', ['boolean', ['feature-state', 'hover'], false], 0.94, 0.82]
       );
       map.setPaintProperty(
@@ -743,6 +881,13 @@ export function InteractiveGlobe({
         'line-color',
         isSat ? '#f1f5f9' : '#1e293b'
       );
+    }
+
+    const labelVis = showLabels ? 'visible' : 'none';
+    for (const lid of ['labels-streets', 'labels-places', 'labels-pois']) {
+      if (map.getLayer(lid)) {
+        map.setLayoutProperty(lid, 'visibility', labelVis);
+      }
     }
 
     if (map.getLayer('countries-fill')) {
@@ -860,6 +1005,7 @@ export function InteractiveGlobe({
   }, [
     mapReady,
     basemapMode,
+    showLabels,
     level,
     selectedCountryCode,
     selectedStateId,
@@ -1115,38 +1261,151 @@ export function InteractiveGlobe({
             </div>
           )}
 
-          {/* Legend & Camera Controls */}
-          <div className="absolute right-3 bottom-3 z-20 flex flex-col gap-1.5">
+          {/* Top-Center Show Labels Toggle + Quick 3D Street View Trigger */}
+          <div className="absolute right-3 top-3 z-20 flex flex-wrap items-center justify-end gap-1.5">
             <button
               type="button"
-              aria-label="Zoom in"
-              onClick={() => {
-                onToggleAutoRotate(false);
-                mapRef.current?.zoomIn({ duration: 250 });
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/95 text-[#1f242b] shadow-xs hover:bg-white cursor-pointer"
+              onClick={() => setShowLabels((s) => !s)}
+              aria-pressed={showLabels}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/92 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-[#1f242b] shadow-sm border border-white/60 hover:bg-white cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
+              {showLabels ? <Eye className="h-3.5 w-3.5 text-[#4f5ce3]" /> : <EyeOff className="h-3.5 w-3.5 text-slate-400" />}
+              <span>{showLabels ? 'Labels On' : 'Labels Off'}</span>
             </button>
-            <button
-              type="button"
-              aria-label="Zoom out"
-              onClick={() => {
-                onToggleAutoRotate(false);
-                mapRef.current?.zoomOut({ duration: 250 });
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/95 text-[#1f242b] shadow-xs hover:bg-white cursor-pointer"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Reset 3D globe camera"
-              onClick={onResetGlobe}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/95 text-[#1f242b] shadow-xs hover:bg-white cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+
+            {(level === 'district' || selectedCityId) && (
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleAutoRotate(false);
+                  const activeCity = selectedCityId
+                    ? activeCityMarkers.find((c) => c.id === selectedCityId)
+                    : activeCityMarkers[0];
+                  const distCenter = districtDirectory.find((d) => d.id === selectedDistrictId)?.center;
+                  const target = activeCity?.coordinates ?? distCenter ?? [78.348, 17.415];
+                  mapRef.current?.flyTo({
+                    center: target,
+                    zoom: 16.2,
+                    pitch: 58,
+                    bearing: -24,
+                    duration: 1000,
+                    essential: true,
+                  });
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-[#4f5ce3] text-white px-3 py-1 text-[11px] font-semibold shadow-sm border border-white/30 hover:bg-[#4338ca] cursor-pointer"
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                <span>3D Street View</span>
+              </button>
+            )}
+          </div>
+
+          {inspectedBuilding && (
+            <div className="absolute left-3 bottom-12 z-25 max-w-[290px] rounded-2xl border border-white/60 bg-white/95 backdrop-blur-md p-3.5 shadow-lg space-y-1.5 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-bold text-[#1f242b]">
+                    {inspectedBuilding.name ?? 'Mapped Building Footprint'}
+                  </p>
+                  <p className="text-[11px] text-slate-600">
+                    {inspectedBuilding.heightMeters
+                      ? `Height ~${inspectedBuilding.heightMeters}m (~${inspectedBuilding.estimatedFloors} floors)`
+                      : 'OpenStreetMap 3D footprint'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close building info"
+                  onClick={() => setInspectedBuilding(null)}
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="border-t border-slate-200 pt-1.5 text-[11px] text-slate-700">
+                <p>
+                  <strong>Unit Price &amp; Safety Record:</strong> Data not available (requires live
+                  RERA / project verification feed — never fabricated).
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Legend & Camera Controls (Zoom + 3D Pitch Tilt + Spin) */}
+          <div className="absolute right-3 bottom-3 z-20 flex items-center gap-1.5">
+            <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-white/95 p-1 shadow-xs">
+              <button
+                type="button"
+                aria-label="Tilt camera down (less 3D angle)"
+                title="Flatter angle"
+                onClick={() => {
+                  onToggleAutoRotate(false);
+                  const cur = mapRef.current?.getPitch() ?? 0;
+                  mapRef.current?.easeTo({ pitch: Math.max(0, cur - 15), duration: 250 });
+                }}
+                className="px-1.5 py-1 text-[10px] font-bold text-[#1f242b] hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                2D
+              </button>
+              <button
+                type="button"
+                aria-label="Tilt camera up (3D skyline angle)"
+                title="3D skyline tilt"
+                onClick={() => {
+                  onToggleAutoRotate(false);
+                  const cur = mapRef.current?.getPitch() ?? 0;
+                  mapRef.current?.easeTo({ pitch: Math.min(68, cur + 18), duration: 250 });
+                }}
+                className="px-1.5 py-1 text-[10px] font-bold text-[#4f5ce3] hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                3D Tilt
+              </button>
+              <button
+                type="button"
+                aria-label="Rotate camera clockwise"
+                title="Rotate angle"
+                onClick={() => {
+                  onToggleAutoRotate(false);
+                  const cur = mapRef.current?.getBearing() ?? 0;
+                  mapRef.current?.easeTo({ bearing: cur + 25, duration: 250 });
+                }}
+                className="flex h-6 w-6 items-center justify-center rounded-lg text-[#1f242b] hover:bg-slate-100 cursor-pointer"
+              >
+                <RotateCw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-1">
+              <button
+                type="button"
+                aria-label="Zoom in"
+                onClick={() => {
+                  onToggleAutoRotate(false);
+                  mapRef.current?.zoomIn({ duration: 250 });
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/95 text-[#1f242b] shadow-xs hover:bg-white cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom out"
+                onClick={() => {
+                  onToggleAutoRotate(false);
+                  mapRef.current?.zoomOut({ duration: 250 });
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/95 text-[#1f242b] shadow-xs hover:bg-white cursor-pointer"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Reset 3D globe camera"
+                onClick={onResetGlobe}
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/95 text-[#1f242b] shadow-xs hover:bg-white cursor-pointer"
+              >
+                <Compass className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
           <div className="pointer-events-none absolute left-3 bottom-3 z-20 rounded-xl bg-black/65 backdrop-blur-xs border border-white/15 px-2.5 py-1 text-[10px] font-medium text-slate-100">

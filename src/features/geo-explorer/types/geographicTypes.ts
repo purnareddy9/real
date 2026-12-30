@@ -207,3 +207,11 @@ export interface GeoJsonFeatureCollection {
   type: 'FeatureCollection';
   features: GeoJsonFeature[];
 }
+
+export interface InspectedBuildingInfo {
+  name: string | null;
+  heightMeters: number | null;
+  estimatedFloors: number | null;
+  buildingClass: string | null;
+  coordinates: [number, number];
+}
