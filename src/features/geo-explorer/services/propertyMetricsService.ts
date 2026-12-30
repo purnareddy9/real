@@ -14,6 +14,10 @@ import {
   INDIA_CITY_MARKERS,
 } from '../data/districts';
 import {
+  HYDERABAD_METRO_DISTRICT_IDS,
+  INDIA_LOCALITY_BENCHMARKS,
+} from '../data/localities';
+import {
   SAMPLE_STATE_METRICS_BY_ID,
   createUnavailableStateRecord,
 } from '../data/indiaStateMetrics';
@@ -25,6 +29,8 @@ import type {
   DistrictDirectoryItem,
   DistrictIntelligenceRecord,
   GeoJsonFeatureCollection,
+  LocalitySampleBenchmark,
+  PriceRangeFilter,
   SourcedMetric,
   StateIntelligenceRecord,
 } from '../types/geographicTypes';
@@ -236,6 +242,39 @@ export function getMetricProvenanceLabel(
     return { label: 'Market Estimate', variant: 'warning' };
   }
   return { label: 'Sample Data', variant: 'warning' };
+}
+
+export function getLocalitiesForRegion(
+  countryIso2: string | null,
+  stateId: string | null,
+  districtId: string | null = null
+): readonly LocalitySampleBenchmark[] {
+  if (countryIso2 !== 'IN') return [];
+  if (districtId && HYDERABAD_METRO_DISTRICT_IDS.has(districtId)) {
+    // Show Greater Hyderabad micro-markets whenever exploring any Hyderabad metro district
+    // with exact district matches ordered first
+    const exact = INDIA_LOCALITY_BENCHMARKS.filter((l) => l.districtId === districtId);
+    const nearby = INDIA_LOCALITY_BENCHMARKS.filter((l) => l.districtId !== districtId);
+    return [...exact, ...nearby];
+  }
+  if (districtId) {
+    return INDIA_LOCALITY_BENCHMARKS.filter((l) => l.districtId === districtId);
+  }
+  if (stateId) {
+    return INDIA_LOCALITY_BENCHMARKS.filter((l) => l.stateId === stateId);
+  }
+  return [];
+}
+
+export function doesPriceMatchFilter(
+  avgInrPerSqft: number | null | undefined,
+  filter: PriceRangeFilter
+): boolean {
+  if (!filter.enabled) return false;
+  if (avgInrPerSqft === null || avgInrPerSqft === undefined || !Number.isFinite(avgInrPerSqft)) {
+    return false;
+  }
+  return avgInrPerSqft >= filter.minInrPerSqft && avgInrPerSqft <= filter.maxInrPerSqft;
 }
 
 export function formatGeoMonetaryValue(

@@ -7,6 +7,7 @@ import {
   loadStateDistrictsGeoJson,
 } from '../services/geographicDataService';
 import {
+  doesPriceMatchFilter,
   formatGeoMonetaryValue,
   formatGeoRateMetric,
   getCityMarkersForRegion,
@@ -17,6 +18,7 @@ import {
   getDistrictDirectoryFromGeoJson,
   getDistrictIntelligence,
   getIndiaStateDirectory,
+  getLocalitiesForRegion,
   getMetricProvenanceLabel,
   getStateIntelligence,
 } from '../services/propertyMetricsService';
@@ -185,6 +187,22 @@ describe('Geo Explorer Phase 1–3: Verified Tax Schedules, Market Estimates & S
     expect(html).toContain('25 Official State Tax Schedules');
     expect(html).toContain('State / Union Territory (India)');
     expect(html).toContain('Data Sources & Audit (29)');
+    expect(html).toContain('Flat Budget Filter');
     expect(html).toContain('Data Provenance');
+  });
+
+  it('filters Hyderabad micro-market localities accurately by budget range for green highlighting', () => {
+    const hydLocalities = getLocalitiesForRegion('IN', '36', '36-536');
+    expect(hydLocalities.length).toBeGreaterThanOrEqual(10);
+    expect(hydLocalities.some((l) => l.name.includes('Miyapur') && l.avgPerSqftInr === 5200)).toBe(true);
+    expect(hydLocalities.some((l) => l.name.includes('Gachibowli') && l.avgPerSqftInr === 10000)).toBe(true);
+    expect(hydLocalities.every((l) => l.isSampleData === true)).toBe(true);
+
+    const budgetFilter = { enabled: true, minInrPerSqft: 4500, maxInrPerSqft: 6500 };
+    const matched = hydLocalities.filter((l) => doesPriceMatchFilter(l.avgPerSqftInr, budgetFilter));
+    expect(matched.some((l) => l.name.includes('Miyapur'))).toBe(true);
+    expect(matched.some((l) => l.name.includes('Kompally'))).toBe(true);
+    expect(matched.some((l) => l.name.includes('Gachibowli'))).toBe(false);
+    expect(doesPriceMatchFilter(null, budgetFilter)).toBe(false);
   });
 });

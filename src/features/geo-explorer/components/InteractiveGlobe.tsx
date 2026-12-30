@@ -3,7 +3,10 @@ import { Building2, Compass, Eye, EyeOff, Globe2, Layers, List, Minus, Pause, Pl
 import type { CurrencyCode } from '@/types/property';
 import { cn } from '@/lib/utils';
 import { COUNTRY_CATALOG } from '../data/countries';
-import { formatGeoMonetaryValue } from '../services/propertyMetricsService';
+import {
+  doesPriceMatchFilter,
+  formatGeoMonetaryValue,
+} from '../services/propertyMetricsService';
 import type {
   CityMarkerRecord,
   DistrictDirectoryItem,
@@ -11,6 +14,8 @@ import type {
   GeoLevel,
   GeoMapLayerMode,
   InspectedBuildingInfo,
+  LocalitySampleBenchmark,
+  PriceRangeFilter,
 } from '../types/geographicTypes';
 import { DistrictMap } from './DistrictMap';
 
@@ -22,6 +27,8 @@ interface InteractiveGlobeProps {
   selectedStateName: string | null;
   selectedDistrictId: string | null;
   selectedCityId: string | null;
+  selectedLocalityId: string | null;
+  selectedLocality: LocalitySampleBenchmark | null;
   selectedStateBbox: [number, number, number, number] | null;
   selectedDistrictBbox: [number, number, number, number] | null;
   countriesGeoJson: GeoJsonFeatureCollection | null;
@@ -32,6 +39,7 @@ interface InteractiveGlobeProps {
   isLoadingDistricts: boolean;
   mapLayerMode: GeoMapLayerMode;
   onChangeMapLayerMode: (mode: GeoMapLayerMode) => void;
+  priceFilter: PriceRangeFilter;
   isAutoRotating: boolean;
   onToggleAutoRotate: (next: boolean) => void;
   basemapMode: 'satellite' | 'clean';
@@ -42,6 +50,7 @@ interface InteractiveGlobeProps {
   onSelectState: (stateId: string) => void;
   onSelectDistrict: (districtId: string) => void;
   onSelectCity: (city: CityMarkerRecord) => void;
+  onSelectLocality: (locality: LocalitySampleBenchmark) => void;
   onResetGlobe: () => void;
   indiaStateDirectory: readonly {
     id: string;
@@ -53,6 +62,7 @@ interface InteractiveGlobeProps {
   }[];
   districtDirectory: readonly DistrictDirectoryItem[];
   activeCityMarkers: readonly CityMarkerRecord[];
+  activeLocalities: readonly LocalitySampleBenchmark[];
 }
 
 function buildGraticuleGeoJson() {
@@ -129,6 +139,8 @@ export function InteractiveGlobe({
   selectedStateName,
   selectedDistrictId,
   selectedCityId,
+  selectedLocalityId,
+  selectedLocality,
   selectedStateBbox,
   selectedDistrictBbox,
   countriesGeoJson,
@@ -139,6 +151,7 @@ export function InteractiveGlobe({
   isLoadingDistricts,
   mapLayerMode,
   onChangeMapLayerMode,
+  priceFilter,
   isAutoRotating,
   onToggleAutoRotate,
   basemapMode,
@@ -149,10 +162,12 @@ export function InteractiveGlobe({
   onSelectState,
   onSelectDistrict,
   onSelectCity,
+  onSelectLocality,
   onResetGlobe,
   indiaStateDirectory,
   districtDirectory,
   activeCityMarkers,
+  activeLocalities,
 }: InteractiveGlobeProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<import('maplibre-gl').Map | null>(null);
@@ -176,11 +191,13 @@ export function InteractiveGlobe({
   const onSelectStateRef = useRef(onSelectState);
   const onSelectDistrictRef = useRef(onSelectDistrict);
   const onSelectCityRef = useRef(onSelectCity);
+  const onSelectLocalityRef = useRef(onSelectLocality);
   const onToggleAutoRotateRef = useRef(onToggleAutoRotate);
   onSelectCountryRef.current = onSelectCountry;
   onSelectStateRef.current = onSelectState;
   onSelectDistrictRef.current = onSelectDistrict;
   onSelectCityRef.current = onSelectCity;
+  onSelectLocalityRef.current = onSelectLocality;
   onToggleAutoRotateRef.current = onToggleAutoRotate;
 
   useEffect(() => {
@@ -266,6 +283,10 @@ export function InteractiveGlobe({
               data: { type: 'FeatureCollection', features: [] },
             },
             'state-districts': {
+              type: 'geojson',
+              data: { type: 'FeatureCollection', features: [] },
+            },
+            'locality-zones': {
               type: 'geojson',
               data: { type: 'FeatureCollection', features: [] },
             },
@@ -410,6 +431,18 @@ export function InteractiveGlobe({
               paint: {
                 'line-color': '#fde047',
                 'line-width': 2.8,
+              },
+            },
+            {
+              id: 'locality-zones-halo',
+              type: 'circle',
+              source: 'locality-zones',
+              paint: {
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 12, 11, 24, 15, 36],
+                'circle-color': ['case', ['==', ['get', 'matched'], true], '#10b981', '#64748b'],
+                'circle-opacity': ['case', ['==', ['get', 'matched'], true], 0.34, 0.14],
+                'circle-stroke-width': ['case', ['==', ['get', 'matched'], true], 2.2, 1],
+                'circle-stroke-color': ['case', ['==', ['get', 'matched'], true], '#34d399', '#cbd5e1'],
               },
             },
             {
@@ -767,14 +800,48 @@ export function InteractiveGlobe({
       return;
     }
 
+    if (activeLocalities.length > 0) {
+      markersRef.current = activeLocalities.map((loc) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        const isSelected = selectedLocalityId === loc.id;
+        const isMatched = doesPriceMatchFilter(loc.avgPerSqftInr, priceFilter);
+        const priceLabel = formatGeoMonetaryValue(loc.avgPerSqftInr, displayCurrency);
+
+        el.className = isMatched
+          ? 'inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2.5 py-0.5 text-[10px] font-bold shadow-md border border-emerald-200 cursor-pointer hover:scale-105 transition-transform'
+          : isSelected
+            ? 'inline-flex items-center gap-1 rounded-full bg-[#4f5ce3] text-white px-2.5 py-0.5 text-[10px] font-bold shadow-md border border-white cursor-pointer'
+            : priceFilter.enabled
+              ? 'inline-flex items-center gap-1 rounded-full bg-white/80 text-slate-500 px-2 py-0.5 text-[10px] font-medium border border-slate-300/70 cursor-pointer'
+              : 'inline-flex items-center gap-1 rounded-full bg-white/95 text-[#1f242b] px-2 py-0.5 text-[10px] font-semibold shadow-sm border border-slate-300/90 hover:border-[#4f5ce3] cursor-pointer';
+
+        el.textContent = `${loc.name.split(' / ')[0]} · ${priceLabel}`;
+        el.title = `${loc.name} (${loc.districtName}) — ${loc.corridorNote} [Sample Market Estimate]`;
+        el.onclick = (ev) => {
+          ev.stopPropagation();
+          onSelectLocalityRef.current(loc);
+        };
+        return new maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat(loc.coordinates)
+          .addTo(map);
+      });
+      return;
+    }
+
     markersRef.current = activeCityMarkers.map((city) => {
       const el = document.createElement('button');
       el.type = 'button';
       const isSelected = selectedCityId === city.id;
+      const isMatched = doesPriceMatchFilter(city.averagePricePerSqftInr.value, priceFilter);
       const priceLabel = formatGeoMonetaryValue(city.averagePricePerSqftInr.value, displayCurrency);
-      el.className = isSelected
-        ? 'inline-flex items-center gap-1 rounded-full bg-[#4f5ce3] text-white px-2.5 py-0.5 text-[10px] font-bold shadow-md border border-white cursor-pointer'
-        : 'inline-flex items-center gap-1 rounded-full bg-white/95 text-[#1f242b] px-2 py-0.5 text-[10px] font-semibold shadow-sm border border-slate-300/90 hover:border-[#4f5ce3] cursor-pointer';
+      el.className = isMatched
+        ? 'inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2.5 py-0.5 text-[10px] font-bold shadow-md border border-emerald-200 cursor-pointer'
+        : isSelected
+          ? 'inline-flex items-center gap-1 rounded-full bg-[#4f5ce3] text-white px-2.5 py-0.5 text-[10px] font-bold shadow-md border border-white cursor-pointer'
+          : priceFilter.enabled
+            ? 'inline-flex items-center gap-1 rounded-full bg-white/80 text-slate-500 px-2 py-0.5 text-[10px] font-medium border border-slate-300/70 cursor-pointer'
+            : 'inline-flex items-center gap-1 rounded-full bg-white/95 text-[#1f242b] px-2 py-0.5 text-[10px] font-semibold shadow-sm border border-slate-300/90 hover:border-[#4f5ce3] cursor-pointer';
       const shortCityName = city.name.split(' (')[0];
       el.textContent = `${shortCityName} · ${priceLabel}`;
       el.title = `${city.name} (${city.districtName} District, ${city.stateName})`;
@@ -796,7 +863,16 @@ export function InteractiveGlobe({
         .setLngLat(city.coordinates)
         .addTo(map);
     });
-  }, [mapReady, level, selectedCityId, activeCityMarkers, displayCurrency]);
+  }, [
+    mapReady,
+    level,
+    selectedCityId,
+    selectedLocalityId,
+    activeCityMarkers,
+    activeLocalities,
+    priceFilter,
+    displayCurrency,
+  ]);
 
   // Synchronize Satellite vs Clean Vector Basemap, India states, and District choropleth overlays
   useEffect(() => {
@@ -821,6 +897,27 @@ export function InteractiveGlobe({
     const districtsSource = map.getSource('state-districts') as
       | import('maplibre-gl').GeoJSONSource
       | undefined;
+    const localitySource = map.getSource('locality-zones') as
+      | import('maplibre-gl').GeoJSONSource
+      | undefined;
+
+    if (localitySource) {
+      localitySource.setData({
+        type: 'FeatureCollection',
+        features: activeLocalities.map((loc) => ({
+          type: 'Feature',
+          properties: {
+            id: loc.id,
+            name: loc.name,
+            matched: doesPriceMatchFilter(loc.avgPerSqftInr, priceFilter),
+          },
+          geometry: {
+            type: 'Point',
+            coordinates: loc.coordinates,
+          },
+        })),
+      });
+    }
 
     const showIndiaStates = selectedCountryCode === 'IN' && Boolean(statesGeoJson);
     if (statesSource && statesGeoJson) {
@@ -902,7 +999,21 @@ export function InteractiveGlobe({
     }
 
     if (map.getLayer('india-states-fill')) {
-      if (mapLayerMode === 'prices') {
+      if (priceFilter.enabled && mapLayerMode === 'prices') {
+        map.setPaintProperty('india-states-fill', 'fill-color', [
+          'case',
+          [
+            'all',
+            ['==', ['get', 'dataAvailable'], true],
+            ['>=', ['coalesce', ['get', 'avgPricePerSqft'], -1], priceFilter.minInrPerSqft],
+            ['<=', ['coalesce', ['get', 'avgPricePerSqft'], -1], priceFilter.maxInrPerSqft],
+          ],
+          '#10b981',
+          ['==', ['get', 'id'], selectedStateId ?? ''],
+          '#4338ca',
+          isSat ? '#64748b' : '#e2e8f0',
+        ]);
+      } else if (mapLayerMode === 'prices') {
         map.setPaintProperty('india-states-fill', 'fill-color', [
           'case',
           ['==', ['get', 'id'], selectedStateId ?? ''],
@@ -961,7 +1072,21 @@ export function InteractiveGlobe({
     }
 
     if (map.getLayer('districts-fill')) {
-      if (mapLayerMode === 'prices') {
+      if (priceFilter.enabled && mapLayerMode === 'prices') {
+        map.setPaintProperty('districts-fill', 'fill-color', [
+          'case',
+          [
+            'all',
+            ['==', ['get', 'dataAvailable'], true],
+            ['>=', ['coalesce', ['get', 'avgPricePerSqft'], -1], priceFilter.minInrPerSqft],
+            ['<=', ['coalesce', ['get', 'avgPricePerSqft'], -1], priceFilter.maxInrPerSqft],
+          ],
+          '#10b981',
+          ['==', ['get', 'id'], selectedDistrictId ?? ''],
+          '#facc15',
+          isSat ? '#64748b' : '#eef2ff',
+        ]);
+      } else if (mapLayerMode === 'prices') {
         map.setPaintProperty('districts-fill', 'fill-color', [
           'case',
           ['==', ['get', 'id'], selectedDistrictId ?? ''],
@@ -1012,6 +1137,8 @@ export function InteractiveGlobe({
     selectedDistrictId,
     statesGeoJson,
     districtsGeoJson,
+    activeLocalities,
+    priceFilter,
     mapLayerMode,
   ]);
 
@@ -1027,6 +1154,18 @@ export function InteractiveGlobe({
         pitch: 18,
         bearing: -6,
         duration: 900,
+        essential: true,
+      });
+      return;
+    }
+
+    if (selectedLocality) {
+      map.flyTo({
+        center: selectedLocality.coordinates,
+        zoom: 13.8,
+        pitch: 44,
+        bearing: -15,
+        duration: 850,
         essential: true,
       });
       return;
@@ -1077,7 +1216,7 @@ export function InteractiveGlobe({
       duration: 900,
       essential: true,
     });
-  }, [mapReady, level, selectedStateBbox, selectedDistrictBbox, cameraNonce]);
+  }, [mapReady, level, selectedLocality, selectedStateBbox, selectedDistrictBbox, cameraNonce]);
 
   const filteredStates = useMemo(() => {
     const q = stateSearch.trim().toLowerCase();
@@ -1282,7 +1421,11 @@ export function InteractiveGlobe({
                     ? activeCityMarkers.find((c) => c.id === selectedCityId)
                     : activeCityMarkers[0];
                   const distCenter = districtDirectory.find((d) => d.id === selectedDistrictId)?.center;
-                  const target = activeCity?.coordinates ?? distCenter ?? [78.348, 17.415];
+                  const target =
+                    selectedLocality?.coordinates ??
+                    activeCity?.coordinates ??
+                    distCenter ??
+                    [78.348, 17.415];
                   mapRef.current?.flyTo({
                     center: target,
                     zoom: 16.2,

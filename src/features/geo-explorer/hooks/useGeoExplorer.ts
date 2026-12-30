@@ -7,12 +7,14 @@ import {
   loadStateDistrictsGeoJson,
 } from '../services/geographicDataService';
 import {
+  doesPriceMatchFilter,
   getCityMarkersForRegion,
   getCountryCatalog,
   getCountrySummary,
   getDistrictDirectoryFromGeoJson,
   getDistrictIntelligence,
   getIndiaStateDirectory,
+  getLocalitiesForRegion,
   getStateBboxById,
   getStateIntelligence,
 } from '../services/propertyMetricsService';
@@ -22,6 +24,8 @@ import type {
   GeoJsonFeatureCollection,
   GeoLevel,
   GeoMapLayerMode,
+  LocalitySampleBenchmark,
+  PriceRangeFilter,
 } from '../types/geographicTypes';
 
 interface UseGeoExplorerOptions {
@@ -36,6 +40,12 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
   const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
+  const [selectedLocalityId, setSelectedLocalityId] = useState<string | null>(null);
+  const [priceFilter, setPriceFilter] = useState<PriceRangeFilter>({
+    enabled: false,
+    minInrPerSqft: 4500,
+    maxInrPerSqft: 7500,
+  });
   const [displayCurrency, setDisplayCurrency] = useState<CurrencyCode>(initialCurrency);
   const [activeInfoTab, setActiveInfoTab] = useState<GeoInfoTab>('overview');
   const [mapLayerMode, setMapLayerMode] = useState<GeoMapLayerMode>('prices');
@@ -152,6 +162,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedStateId(null);
     setSelectedDistrictId(null);
     setSelectedCityId(null);
+    setSelectedLocalityId(null);
     setLevel('country');
     setActiveInfoTab('overview');
     setIsAutoRotating(false);
@@ -163,6 +174,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedStateId(stateId);
     setSelectedDistrictId(null);
     setSelectedCityId(null);
+    setSelectedLocalityId(null);
     setLevel('state');
     setActiveInfoTab('overview');
     setIsAutoRotating(false);
@@ -173,6 +185,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedCountryCode('IN');
     setSelectedDistrictId(districtId);
     setSelectedCityId(null);
+    setSelectedLocalityId(null);
     setLevel('district');
     setIsAutoRotating(false);
     setCameraNonce((n) => n + 1);
@@ -183,6 +196,19 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedStateId(city.stateId);
     setSelectedDistrictId(city.districtId);
     setSelectedCityId(city.id);
+    setSelectedLocalityId(null);
+    setLevel('district');
+    setActiveInfoTab('prices');
+    setIsAutoRotating(false);
+    setCameraNonce((n) => n + 1);
+  }, []);
+
+  const selectLocality = useCallback((locality: LocalitySampleBenchmark) => {
+    setSelectedCountryCode('IN');
+    setSelectedStateId(locality.stateId);
+    setSelectedDistrictId(locality.districtId);
+    setSelectedCityId(null);
+    setSelectedLocalityId(locality.id);
     setLevel('district');
     setActiveInfoTab('prices');
     setIsAutoRotating(false);
@@ -195,6 +221,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedStateId(null);
     setSelectedDistrictId(null);
     setSelectedCityId(null);
+    setSelectedLocalityId(null);
     setActiveInfoTab('overview');
     setIsAutoRotating(true);
     setCameraNonce((n) => n + 1);
@@ -206,6 +233,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setSelectedStateId(null);
     setSelectedDistrictId(null);
     setSelectedCityId(null);
+    setSelectedLocalityId(null);
     setActiveInfoTab('overview');
     setIsAutoRotating(false);
     setCameraNonce((n) => n + 1);
@@ -219,6 +247,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     setLevel('state');
     setSelectedDistrictId(null);
     setSelectedCityId(null);
+    setSelectedLocalityId(null);
     setActiveInfoTab('overview');
     setIsAutoRotating(false);
     setCameraNonce((n) => n + 1);
@@ -260,6 +289,24 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     () => getCityMarkersForRegion(selectedCountryCode, selectedStateId, selectedDistrictId),
     [selectedCountryCode, selectedStateId, selectedDistrictId]
   );
+  const activeLocalities = useMemo(
+    () => getLocalitiesForRegion(selectedCountryCode, selectedStateId, selectedDistrictId),
+    [selectedCountryCode, selectedStateId, selectedDistrictId]
+  );
+  const selectedLocality = useMemo(
+    () => activeLocalities.find((l) => l.id === selectedLocalityId) ?? null,
+    [activeLocalities, selectedLocalityId]
+  );
+  const matchingCount = useMemo(() => {
+    if (!priceFilter.enabled) return 0;
+    if (activeLocalities.length > 0) {
+      return activeLocalities.filter((l) => doesPriceMatchFilter(l.avgPerSqftInr, priceFilter)).length;
+    }
+    if (districtDirectory.length > 0) {
+      return districtDirectory.filter((d) => doesPriceMatchFilter(d.avgPriceInr, priceFilter)).length;
+    }
+    return indiaStateDirectory.filter((s) => doesPriceMatchFilter(s.avgPriceInr, priceFilter)).length;
+  }, [priceFilter, activeLocalities, districtDirectory, indiaStateDirectory]);
 
   return {
     level,
@@ -267,6 +314,8 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     selectedStateId,
     selectedDistrictId,
     selectedCityId,
+    selectedLocalityId,
+    selectedLocality,
     selectedCountry,
     selectedState,
     selectedDistrict,
@@ -276,6 +325,10 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     indiaStateDirectory,
     districtDirectory,
     activeCityMarkers,
+    activeLocalities,
+    matchingCount,
+    priceFilter,
+    setPriceFilter,
     displayCurrency,
     setDisplayCurrency,
     activeInfoTab,
@@ -298,6 +351,7 @@ export function useGeoExplorer({ initialCurrency }: UseGeoExplorerOptions) {
     selectState,
     selectDistrict,
     selectCity,
+    selectLocality,
     goToGlobe,
     goToCountry,
     goToState,

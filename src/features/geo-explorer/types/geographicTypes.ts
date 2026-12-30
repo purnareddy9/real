@@ -215,3 +215,26 @@ export interface InspectedBuildingInfo {
   buildingClass: string | null;
   coordinates: [number, number];
 }
+
+export interface LocalitySampleBenchmark {
+  id: string;
+  name: string;
+  stateId: string;
+  districtId: string;
+  districtName: string;
+  coordinates: [number, number];
+  avgPerSqftInr: number;
+  minPerSqftInr: number;
+  maxPerSqftInr: number;
+  corridorNote: string;
+  source: string;
+  effectiveDate: string;
+  lastVerifiedDate: string;
+  isSampleData: true;
+}
+
+export interface PriceRangeFilter {
+  enabled: boolean;
+  minInrPerSqft: number;
+  maxInrPerSqft: number;
+}

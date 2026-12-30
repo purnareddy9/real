@@ -2,6 +2,7 @@ import { Building2, Compass, ExternalLink, Layers3, MapPin } from 'lucide-react'
 import { Badge, Button, Tabs, type TabOption } from '@/shared/ui';
 import type { CurrencyCode } from '@/types/property';
 import {
+  doesPriceMatchFilter,
   formatGeoMonetaryValue,
   formatGeoRateMetric,
   getMetricProvenanceLabel,
@@ -13,6 +14,8 @@ import type {
   DistrictIntelligenceRecord,
   GeoInfoTab,
   GeoLevel,
+  LocalitySampleBenchmark,
+  PriceRangeFilter,
   StateIntelligenceRecord,
 } from '../types/geographicTypes';
 import { DistrictMap } from './DistrictMap';
@@ -39,11 +42,15 @@ interface GeographicInfoPanelProps {
   districtDirectory: readonly DistrictDirectoryItem[];
   activeCityMarkers: readonly CityMarkerRecord[];
   selectedCityId: string | null;
+  activeLocalities: readonly LocalitySampleBenchmark[];
+  selectedLocalityId: string | null;
+  priceFilter: PriceRangeFilter;
   isLoadingDistricts: boolean;
   onSelectIndia: () => void;
   onSelectState: (stateId: string) => void;
   onSelectDistrict: (districtId: string) => void;
   onSelectCity: (city: CityMarkerRecord) => void;
+  onSelectLocality: (locality: LocalitySampleBenchmark) => void;
 }
 
 const INFO_TABS: readonly TabOption<GeoInfoTab>[] = [
@@ -66,11 +73,15 @@ export function GeographicInfoPanel({
   districtDirectory,
   activeCityMarkers,
   selectedCityId,
+  activeLocalities,
+  selectedLocalityId,
+  priceFilter,
   isLoadingDistricts,
   onSelectIndia,
   onSelectState,
   onSelectDistrict,
   onSelectCity,
+  onSelectLocality,
 }: GeographicInfoPanelProps) {
   // Level 1: Globe Overview
   if (level === 'globe' || !selectedCountry) {
@@ -417,6 +428,58 @@ export function GeographicInfoPanel({
               dataset={selectedState.propertyPrices}
               displayCurrency={displayCurrency}
             />
+
+            {activeLocalities.length > 0 && (
+              <div className="glass-tile rounded-2xl p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Micro-Market Areas ({selectedState.name})
+                  </span>
+                  <Badge variant="warning">Sample Market Estimate</Badge>
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Illustrative area estimates (live 99acres/portal feed unavailable via free public API).
+                  Click any area to fly to its location on the map.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[260px] overflow-y-auto pr-1">
+                  {activeLocalities.map((loc) => {
+                    const matched = doesPriceMatchFilter(loc.avgPerSqftInr, priceFilter);
+                    const selected = selectedLocalityId === loc.id;
+                    return (
+                      <button
+                        key={loc.id}
+                        type="button"
+                        onClick={() => onSelectLocality(loc)}
+                        className={`text-left rounded-xl px-3 py-2 border transition-colors cursor-pointer ${
+                          matched
+                            ? 'bg-emerald-600/12 border-emerald-500/60'
+                            : selected
+                              ? 'bg-[var(--brand-primary)]/12 border-[var(--brand-primary)]'
+                              : 'bg-[var(--surface-card)]/90 border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                            {loc.name}
+                          </span>
+                          <span
+                            className={`font-mono-num text-[11px] font-bold shrink-0 ${
+                              matched ? 'text-emerald-700 dark:text-emerald-300' : 'text-[var(--brand-primary)]'
+                            }`}
+                          >
+                            {formatGeoMonetaryValue(loc.avgPerSqftInr, displayCurrency)}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                          {formatGeoMonetaryValue(loc.minPerSqftInr, displayCurrency)} –{' '}
+                          {formatGeoMonetaryValue(loc.maxPerSqftInr, displayCurrency)} · {loc.districtName}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -587,6 +650,39 @@ export function GeographicInfoPanel({
               isLoadingDistricts={isLoadingDistricts}
             />
           </div>
+
+          {activeLocalities.length > 0 && (
+            <div className="glass-tile rounded-2xl p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  Hyderabad Metro Micro-Markets ({activeLocalities.length})
+                </span>
+                <Badge variant="warning">Sample Estimate</Badge>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {activeLocalities.map((loc) => {
+                  const matched = doesPriceMatchFilter(loc.avgPerSqftInr, priceFilter);
+                  return (
+                    <button
+                      key={loc.id}
+                      type="button"
+                      onClick={() => onSelectLocality(loc)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        matched
+                          ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs'
+                          : 'bg-[var(--surface-card)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--brand-primary)]'
+                      }`}
+                    >
+                      {loc.name} ·{' '}
+                      <span className="font-mono-num">
+                        {formatGeoMonetaryValue(loc.avgPerSqftInr, displayCurrency)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="glass-tile rounded-2xl p-3.5 space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">

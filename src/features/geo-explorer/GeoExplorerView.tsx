@@ -7,6 +7,7 @@ import { DataSourceStatusPanel } from './components/DataSourceStatusPanel';
 import { GeographicBreadcrumbs } from './components/GeographicBreadcrumbs';
 import { GeographicInfoPanel } from './components/GeographicInfoPanel';
 import { InteractiveGlobe } from './components/InteractiveGlobe';
+import { PriceRangeFilterBar } from './components/PriceRangeFilterBar';
 import { useGeoExplorer } from './hooks/useGeoExplorer';
 import { getDataAuditSummary } from './services/propertyMetricsService';
 
@@ -24,6 +25,8 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
     selectedStateId,
     selectedDistrictId,
     selectedCityId,
+    selectedLocalityId,
+    selectedLocality,
     selectedCountry,
     selectedState,
     selectedDistrict,
@@ -33,6 +36,10 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
     indiaStateDirectory,
     districtDirectory,
     activeCityMarkers,
+    activeLocalities,
+    matchingCount,
+    priceFilter,
+    setPriceFilter,
     displayCurrency,
     setDisplayCurrency,
     activeInfoTab,
@@ -55,14 +62,18 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
     selectState,
     selectDistrict,
     selectCity,
+    selectLocality,
     goToGlobe,
     goToCountry,
     goToState,
   } = useGeoExplorer({ initialCurrency: currency });
 
-  const activeCityName = selectedCityId
-    ? activeCityMarkers.find((c) => c.id === selectedCityId)?.name.split(' (')[0] ?? null
-    : null;
+  const activeLocalityName = selectedLocality?.name ?? null;
+  const activeCityName =
+    activeLocalityName ??
+    (selectedCityId
+      ? activeCityMarkers.find((c) => c.id === selectedCityId)?.name.split(' (')[0] ?? null
+      : null);
 
   return (
     <div className="space-y-5">
@@ -129,6 +140,14 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
           onSelectDistrict={selectDistrict}
           onResetToState={goToState}
         />
+
+        <PriceRangeFilterBar
+          filter={priceFilter}
+          onChange={setPriceFilter}
+          displayCurrency={displayCurrency}
+          matchingCount={matchingCount}
+          totalTrackedLocalities={activeLocalities.length}
+        />
       </section>
 
       {showDataSources && <DataSourceStatusPanel />}
@@ -150,6 +169,8 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
             selectedStateName={selectedState?.name ?? null}
             selectedDistrictId={selectedDistrictId}
             selectedCityId={selectedCityId}
+            selectedLocalityId={selectedLocalityId}
+            selectedLocality={selectedLocality}
             selectedStateBbox={selectedStateBbox}
             selectedDistrictBbox={selectedDistrictBbox}
             countriesGeoJson={countriesGeoJson}
@@ -160,6 +181,7 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
             isLoadingDistricts={isLoadingDistricts}
             mapLayerMode={mapLayerMode}
             onChangeMapLayerMode={setMapLayerMode}
+            priceFilter={priceFilter}
             isAutoRotating={isAutoRotating}
             onToggleAutoRotate={setIsAutoRotating}
             basemapMode={basemapMode}
@@ -170,10 +192,12 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
             onSelectState={selectState}
             onSelectDistrict={selectDistrict}
             onSelectCity={selectCity}
+            onSelectLocality={selectLocality}
             onResetGlobe={goToGlobe}
             indiaStateDirectory={indiaStateDirectory}
             districtDirectory={districtDirectory}
             activeCityMarkers={activeCityMarkers}
+            activeLocalities={activeLocalities}
           />
         </div>
 
@@ -190,11 +214,15 @@ export function GeoExplorerView({ currency }: GeoExplorerViewProps) {
             districtDirectory={districtDirectory}
             activeCityMarkers={activeCityMarkers}
             selectedCityId={selectedCityId}
+            activeLocalities={activeLocalities}
+            selectedLocalityId={selectedLocalityId}
+            priceFilter={priceFilter}
             isLoadingDistricts={isLoadingDistricts}
             onSelectIndia={() => selectCountry('IN')}
             onSelectState={selectState}
             onSelectDistrict={selectDistrict}
             onSelectCity={selectCity}
+            onSelectLocality={selectLocality}
           />
         </div>
       </div>
