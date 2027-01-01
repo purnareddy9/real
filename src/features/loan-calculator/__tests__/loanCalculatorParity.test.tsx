@@ -26,6 +26,7 @@ import {
   LoanTaxPlannerSection,
   PrepaymentManager,
   PropertyValuationCard,
+  calculateBankWiseEligibilities,
   calculateLoanEligibility,
   estimateBankLoanCharges,
   filterBanksBySector,
@@ -269,6 +270,26 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(sbiCharges.processingFeeExGst).toBe(12000);
     expect(sbiCharges.processingFeeGst).toBe(2160);
 
+    // Bank-wise eligibility comparison using Gross Annual Income
+    const bankWiseAll = calculateBankWiseEligibilities({
+      sector: 'all',
+      cibilRange: '780_799',
+      employmentType: 'salaried',
+      grossAnnualIncome: 2400000, // ₹2L/mo equivalent
+      coApplicantGrossAnnualIncome: 0,
+      existingMonthlyEmis: 0,
+      tenureYears: 20,
+      propertyValue: 0,
+    });
+    expect(bankWiseAll.length).toBeGreaterThanOrEqual(10);
+    const sbiRow = bankWiseAll.find((r) => r.bank.id === 'sbi')!;
+    const hdfcRow = bankWiseAll.find((r) => r.bank.id === 'hdfc')!;
+    expect(sbiRow.foirUsedPercent).toBe(60);
+    expect(hdfcRow.foirUsedPercent).toBe(55);
+    expect(sbiRow.eligibility.maxEligibleLoanAmount).toBeGreaterThan(
+      hdfcRow.eligibility.maxEligibleLoanAmount
+    );
+
     const eligHtml = renderToString(
       <LoanEligibilitySection
         defaultInterestRatePercent={8.5}
@@ -280,7 +301,8 @@ describe('Phase D: loan-calculator modularization & parity', () => {
       />
     );
     expect(eligHtml).toContain('Home Loan Eligibility Calculator');
-    expect(eligHtml).toContain('Estimated Sanction Capacity');
+    expect(eligHtml).toContain('Primary Gross Annual Income');
+    expect(eligHtml).toContain('Bank-Wise Loan Eligibility Comparison');
 
     const bankDirHtml = renderToString(
       <BankRatesDirectorySection

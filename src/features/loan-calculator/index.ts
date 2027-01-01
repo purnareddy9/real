@@ -16,11 +16,13 @@ export { formatDurationYearsMonths } from '@/features/loan-calculator/utils/loan
 export {
   CIBIL_SCORE_RANGES,
   INDIAN_BANK_HOME_LOANS,
+  calculateBankWiseEligibilities,
   calculateLoanEligibility,
   computeMonthlyEmiForRate,
   estimateBankLoanCharges,
   filterBanksBySector,
   getBankById,
+  getBankUnderwritingFoir,
   mapCustomCibilScoreToTier,
   resolveBankCibilRate,
   resolveEffectiveCibilTier,

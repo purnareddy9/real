@@ -457,6 +457,145 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
   },
 ];
 
+export interface BankUnderwritingNorms {
+  salariedFoirPercent: number;
+  selfEmployedFoirPercent: number;
+  maxTenureYears: number;
+  eligibilityNote: string;
+}
+
+export const BANK_UNDERWRITING_NORMS: Record<string, BankUnderwritingNorms> = {
+  sbi: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: up to 60% FOIR (higher slabs up to 65%–70% for high-income salaried)',
+  },
+  union: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% FOIR on gross/net monthly qualifying income',
+  },
+  bob: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% FOIR; Baroda Home Loan Advantage tiers may differ',
+  },
+  pnb: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% standard FOIR cap for salaried borrowers',
+  },
+  canara: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% standard FOIR up to 30 yrs (age <= 70/75)',
+  },
+  hdfc: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Private prime norm: ~55% FOIR salaried / ~50% self-employed ITR computation',
+  },
+  icici: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Private prime norm: ~55% FOIR salaried / ~50% self-employed',
+  },
+  axis: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Private prime norm: ~55% FOIR; higher multiplier programs optional for prime CIBIL',
+  },
+  kotak: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 25,
+    eligibilityNote: 'Private norm: ~55% FOIR; typical up to 25 yrs standard salaried tenure',
+  },
+  federal: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Private norm: ~55% FOIR salaried / ~50% self-employed',
+  },
+};
+
+export function getBankUnderwritingFoir(bankId?: string): BankUnderwritingNorms {
+  const norms = (bankId && BANK_UNDERWRITING_NORMS[bankId]) || {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Standard indicative Indian banking FOIR benchmark',
+  };
+  return norms;
+}
+
+export interface BankEligibilityComparisonRow {
+  bank: BankHomeLoanProfile;
+  applicableRatePercent: number;
+  foirUsedPercent: number;
+  effectiveTenureYears: number;
+  eligibility: LoanEligibilityResult;
+}
+
+export function calculateBankWiseEligibilities(params: {
+  sector: BankSectorFilter;
+  cibilRange: CibilScoreRangeId | string;
+  customCibilScore?: number;
+  employmentType: 'salaried' | 'self_employed';
+  grossAnnualIncome: number;
+  coApplicantGrossAnnualIncome: number;
+  existingMonthlyEmis: number;
+  tenureYears: number;
+  propertyValue: number;
+  foirOverridePercent?: number | null;
+}): BankEligibilityComparisonRow[] {
+  const tier = resolveEffectiveCibilTier(params.cibilRange, params.customCibilScore);
+  const monthlyIncome = Math.max(0, (params.grossAnnualIncome || 0) / 12);
+  const coAppMonthly = Math.max(0, (params.coApplicantGrossAnnualIncome || 0) / 12);
+  const banks = filterBanksBySector(params.sector, false);
+
+  return banks.map((bank) => {
+    const norms = getBankUnderwritingFoir(bank.id);
+    const defaultFoir =
+      params.employmentType === 'salaried'
+        ? norms.salariedFoirPercent
+        : norms.selfEmployedFoirPercent;
+    const foirUsedPercent =
+      params.foirOverridePercent && params.foirOverridePercent > 0
+        ? params.foirOverridePercent
+        : defaultFoir;
+    const effectiveTenureYears = Math.min(
+      Math.max(1, params.tenureYears || 20),
+      norms.maxTenureYears
+    );
+    const applicableRatePercent = bank.ratesByCibil[tier] ?? bank.startingRatePercent;
+    const eligibility = calculateLoanEligibility({
+      monthlyNetIncome: monthlyIncome,
+      coApplicantMonthlyIncome: coAppMonthly,
+      existingMonthlyEmis: params.existingMonthlyEmis,
+      foirPercent: foirUsedPercent,
+      annualInterestRatePercent: applicableRatePercent,
+      tenureYears: effectiveTenureYears,
+      propertyValue: params.propertyValue,
+    });
+    return {
+      bank,
+      applicableRatePercent,
+      foirUsedPercent,
+      effectiveTenureYears,
+      eligibility,
+    };
+  });
+}
+
 export function filterBanksBySector(
   sector: BankSectorFilter,
   onlyMajor = false

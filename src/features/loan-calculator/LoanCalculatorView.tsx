@@ -265,14 +265,28 @@ export function LoanCalculatorView({
               defaultTenureYears={activeScenario.tenureYears}
               defaultPropertyValue={activeScenario.totalPropertyValue}
               currentLoanAmount={activeScenario.loanAmount}
+              selectedBankId={activeScenario.selectedBankId}
+              selectedCibilRange={activeScenario.selectedCibilRange}
+              customCibilScore={activeScenario.customCibilScore}
               currency={currency}
               fmt={fmt}
-              onApplyEligibleLoan={(eligibleAmount, appliedRate, appliedTenure) => {
+              onApplyEligibleLoan={(
+                eligibleAmount,
+                appliedRate,
+                appliedTenure,
+                appliedBankId,
+                appliedCibilRange,
+                appliedCustomScore
+              ) => {
                 updateActiveScenario((prev) => ({
                   ...prev,
                   loanAmount: eligibleAmount,
                   annualInterestRatePercent: appliedRate,
                   tenureYears: appliedTenure,
+                  selectedBankId: appliedBankId ?? prev.selectedBankId,
+                  selectedCibilRange: appliedCibilRange ?? prev.selectedCibilRange,
+                  customCibilScore:
+                    appliedCustomScore !== undefined ? appliedCustomScore : prev.customCibilScore,
                 }));
                 setSubView('calculator');
               }}
