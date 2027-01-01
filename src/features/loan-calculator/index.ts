@@ -4,6 +4,17 @@ export { LoanInputsPanel } from '@/features/loan-calculator/LoanInputsPanel';
 export { BankRatesDirectorySection } from '@/features/loan-calculator/BankRatesDirectorySection';
 export { LoanDocumentsChargesSection } from '@/features/loan-calculator/LoanDocumentsChargesSection';
 export { LoanEligibilitySection } from '@/features/loan-calculator/LoanEligibilitySection';
+export { RepoRateSection } from '@/features/loan-calculator/RepoRateSection';
+export {
+  CURRENT_RBI_REPO_DATE,
+  CURRENT_RBI_REPO_RATE,
+  RBI_HISTORICAL_MILESTONES,
+  buildMonthlyHistoricalSeries,
+  computeBankRepoTransmission,
+  computeHistoricalRepoStats,
+  generateRepoForecastSeries,
+  lookupRepoRateOnDate,
+} from '@/features/loan-calculator/data/rbiRepoHistory';
 export { PropertyValuationCard } from '@/features/loan-calculator/PropertyValuationCard';
 export { LoanSummaryDashboard } from '@/features/loan-calculator/LoanSummaryDashboard';
 export { PrepaymentManager } from '@/features/loan-calculator/PrepaymentManager';
