@@ -1,3 +1,4 @@
+import * as React from 'react';
 import type { CurrencyFormatterHelpers } from '@/shared/hooks/useCurrencyFormatter';
 import type {
   QuickEstimateCalculated,
@@ -10,7 +11,7 @@ interface EstimatorLiveSummaryProps {
   formatter: CurrencyFormatterHelpers;
 }
 
-export function EstimatorLiveSummary({
+export const EstimatorLiveSummary = React.memo(function EstimatorLiveSummary({
   inputs,
   calc,
   formatter,
@@ -155,4 +156,4 @@ export function EstimatorLiveSummary({
       </div>
     </div>
   );
-}
+});
