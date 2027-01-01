@@ -20,6 +20,7 @@ import {
   CardTitle,
   Input,
   Label,
+  NumericTextInput,
   Select,
   Tabs,
 } from '@/shared/ui';
@@ -28,6 +29,7 @@ import {
   INDIAN_BANK_HOME_LOANS,
   computeMonthlyEmiForRate,
   filterBanksBySector,
+  resolveEffectiveCibilTier,
   type BankHomeLoanProfile,
 } from '@/features/loan-calculator/data/indianBankRates';
 
@@ -36,17 +38,24 @@ interface BankRatesDirectorySectionProps {
   tenureYears: number;
   selectedBankId?: string;
   selectedCibilRange?: CibilScoreRangeId;
+  customCibilScore?: number;
   activeRatePercent: number;
   currency: CurrencyCode;
   fmt: (val: number) => string;
-  onApplyBankRate: (bank: BankHomeLoanProfile, cibilRange: CibilScoreRangeId, ratePercent: number) => void;
+  onApplyBankRate: (
+    bank: BankHomeLoanProfile,
+    cibilRange: CibilScoreRangeId,
+    ratePercent: number,
+    customScore?: number
+  ) => void;
 }
 
 export function BankRatesDirectorySection({
   loanAmount,
   tenureYears,
   selectedBankId,
-  selectedCibilRange = '750_799',
+  selectedCibilRange = '750_779',
+  customCibilScore = 760,
   activeRatePercent,
   currency,
   fmt,
@@ -54,6 +63,7 @@ export function BankRatesDirectorySection({
 }: BankRatesDirectorySectionProps) {
   const [sector, setSector] = React.useState<BankSectorFilter>('all');
   const [cibilRange, setCibilRange] = React.useState<CibilScoreRangeId>(selectedCibilRange);
+  const [localCustomScore, setLocalCustomScore] = React.useState<number>(customCibilScore);
   const [searchQuery, setSearchQuery] = React.useState('');
 
   React.useEffect(() => {
@@ -61,6 +71,11 @@ export function BankRatesDirectorySection({
       setCibilRange(selectedCibilRange);
     }
   }, [selectedCibilRange]);
+
+  const effectiveTier = React.useMemo(
+    () => resolveEffectiveCibilTier(cibilRange, localCustomScore),
+    [cibilRange, localCustomScore]
+  );
 
   const filteredBanks = React.useMemo(() => {
     const bySector = filterBanksBySector(sector, false);
@@ -83,7 +98,7 @@ export function BankRatesDirectorySection({
   const privateCount = INDIAN_BANK_HOME_LOANS.filter((b) => b.sector === 'private').length;
 
   const selectedCibilMeta =
-    CIBIL_SCORE_RANGES.find((c) => c.id === cibilRange) ?? CIBIL_SCORE_RANGES[1];
+    CIBIL_SCORE_RANGES.find((c) => c.id === effectiveTier) ?? CIBIL_SCORE_RANGES[2];
 
   return (
     <div className="space-y-4">
@@ -143,6 +158,18 @@ export function BankRatesDirectorySection({
                     </option>
                   ))}
                 </Select>
+                {cibilRange === 'custom' && (
+                  <NumericTextInput
+                    id="bank-dir-custom-cibil"
+                    integer
+                    min={-1}
+                    max={900}
+                    value={localCustomScore}
+                    onValueChange={setLocalCustomScore}
+                    placeholder="Score (300–900 or -1 NTC)"
+                    className="min-h-8 py-1 text-xs mt-1.5"
+                  />
+                )}
               </div>
 
               <div className="space-y-1">
@@ -192,7 +219,7 @@ export function BankRatesDirectorySection({
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)] bg-[var(--surface-card)]">
                 {filteredBanks.map((bank) => {
-                  const applicableRate = bank.ratesByCibil[cibilRange];
+                  const applicableRate = bank.ratesByCibil[effectiveTier];
                   const estEmi = computeMonthlyEmiForRate(loanAmount, applicableRate, tenureYears);
                   const isActive =
                     selectedBankId === bank.id &&
@@ -268,7 +295,14 @@ export function BankRatesDirectorySection({
                           type="button"
                           size="sm"
                           variant={isActive ? 'secondary' : 'outline'}
-                          onClick={() => onApplyBankRate(bank, cibilRange, applicableRate)}
+                          onClick={() =>
+                            onApplyBankRate(
+                              bank,
+                              cibilRange,
+                              applicableRate,
+                              cibilRange === 'custom' ? localCustomScore : undefined
+                            )
+                          }
                           className="h-8 text-xs whitespace-nowrap"
                         >
                           {isActive ? (
@@ -298,7 +332,7 @@ export function BankRatesDirectorySection({
           {/* Mobile cards */}
           <div className="md:hidden space-y-2.5">
             {filteredBanks.map((bank) => {
-              const applicableRate = bank.ratesByCibil[cibilRange];
+              const applicableRate = bank.ratesByCibil[effectiveTier];
               const estEmi = computeMonthlyEmiForRate(loanAmount, applicableRate, tenureYears);
               const isActive =
                 selectedBankId === bank.id &&
@@ -358,7 +392,14 @@ export function BankRatesDirectorySection({
                       type="button"
                       size="sm"
                       variant={isActive ? 'secondary' : 'default'}
-                      onClick={() => onApplyBankRate(bank, cibilRange, applicableRate)}
+                      onClick={() =>
+                        onApplyBankRate(
+                          bank,
+                          cibilRange,
+                          applicableRate,
+                          cibilRange === 'custom' ? localCustomScore : undefined
+                        )
+                      }
                       className="h-8 text-xs"
                     >
                       {isActive ? 'Applied to EMI' : `Apply ${applicableRate.toFixed(2)}%`}

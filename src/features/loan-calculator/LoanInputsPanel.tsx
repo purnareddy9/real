@@ -33,6 +33,7 @@ import {
   CIBIL_SCORE_RANGES,
   filterBanksBySector,
   getBankById,
+  mapCustomCibilScoreToTier,
   resolveBankCibilRate,
 } from '@/features/loan-calculator/data/indianBankRates';
 
@@ -74,18 +75,28 @@ export function LoanInputsPanel({
     [activeScenario.selectedBankId]
   );
 
-  React.useEffect(() => {
-    if (activeBank && sectorFilter !== 'all' && activeBank.sector !== sectorFilter) {
-      setSectorFilter(activeBank.sector);
-    }
-  }, [activeBank, sectorFilter]);
-
   const banksForDropdown = React.useMemo(
     () => filterBanksBySector(sectorFilter, false),
     [sectorFilter]
   );
 
-  const activeCibil: CibilScoreRangeId = activeScenario.selectedCibilRange ?? '750_799';
+  const activeCibil: CibilScoreRangeId = activeScenario.selectedCibilRange ?? '750_779';
+  const customScoreValue = activeScenario.customCibilScore ?? 760;
+
+  const upperResolved = React.useMemo(
+    () => resolveBankCibilRate(activeScenario.selectedBankId, activeCibil, customScoreValue),
+    [activeScenario.selectedBankId, activeCibil, customScoreValue]
+  );
+
+  const handleSectorChange = (nextSector: BankSectorFilter) => {
+    setSectorFilter(nextSector);
+    if (activeBank && nextSector !== 'all' && activeBank.sector !== nextSector) {
+      onUpdateScenario((prev) => ({
+        ...prev,
+        selectedBankId: undefined,
+      }));
+    }
+  };
 
   const handleBankChange = (nextBankId: string) => {
     if (!nextBankId) {
@@ -95,7 +106,7 @@ export function LoanInputsPanel({
       }));
       return;
     }
-    const resolved = resolveBankCibilRate(nextBankId, activeCibil);
+    const resolved = resolveBankCibilRate(nextBankId, activeCibil, customScoreValue);
     if (!resolved) return;
     onUpdateScenario((prev) => ({
       ...prev,
@@ -106,17 +117,42 @@ export function LoanInputsPanel({
   };
 
   const handleCibilChange = (nextCibil: CibilScoreRangeId) => {
+    const scoreForCalc =
+      nextCibil === 'custom' ? (activeScenario.customCibilScore ?? 760) : undefined;
     if (!activeScenario.selectedBankId) {
       onUpdateScenario((prev) => ({
         ...prev,
         selectedCibilRange: nextCibil,
+        customCibilScore:
+          nextCibil === 'custom' ? (prev.customCibilScore ?? 760) : prev.customCibilScore,
       }));
       return;
     }
-    const resolved = resolveBankCibilRate(activeScenario.selectedBankId, nextCibil);
+    const resolved = resolveBankCibilRate(activeScenario.selectedBankId, nextCibil, scoreForCalc);
     onUpdateScenario((prev) => ({
       ...prev,
       selectedCibilRange: nextCibil,
+      customCibilScore:
+        nextCibil === 'custom' ? (prev.customCibilScore ?? 760) : prev.customCibilScore,
+      annualInterestRatePercent: resolved ? resolved.ratePercent : prev.annualInterestRatePercent,
+    }));
+  };
+
+  const handleCustomCibilScoreChange = (score: number) => {
+    const clamped = score === -1 ? -1 : Math.min(900, Math.max(-1, score));
+    if (!activeScenario.selectedBankId) {
+      onUpdateScenario((prev) => ({
+        ...prev,
+        selectedCibilRange: 'custom',
+        customCibilScore: clamped,
+      }));
+      return;
+    }
+    const resolved = resolveBankCibilRate(activeScenario.selectedBankId, 'custom', clamped);
+    onUpdateScenario((prev) => ({
+      ...prev,
+      selectedCibilRange: 'custom',
+      customCibilScore: clamped,
       annualInterestRatePercent: resolved ? resolved.ratePercent : prev.annualInterestRatePercent,
     }));
   };
@@ -198,10 +234,131 @@ export function LoanInputsPanel({
             1. Loan Details
           </CardTitle>
           <CardDescription className="text-xs">
-            Enter loan principal, interest rate, tenure, start date, or override monthly EMI manually.
+            Optionally choose your Lender &amp; CIBIL tier above to auto-fill the interest rate below, or edit Annual Interest Rate (%) manually anytime.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* Top Selector: Bank & CIBIL Score Rate Selector (drives manual rate below; below manual edits do NOT change upper selector) */}
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                  <Landmark className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+                  Bank &amp; CIBIL Score Rate Selector
+                </span>
+                <Badge variant="neutral">India · Repo/EBLR Linked</Badge>
+              </div>
+              {onOpenBankRates && (
+                <button
+                  type="button"
+                  onClick={onOpenBankRates}
+                  className="text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                >
+                  Compare All Bank Rates →
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="hl-bank-sector" className="text-xs">
+                  Bank Type
+                </Label>
+                <Select
+                  id="hl-bank-sector"
+                  value={sectorFilter}
+                  onChange={(e) => handleSectorChange(e.target.value as BankSectorFilter)}
+                  className="min-h-9 py-1 text-xs"
+                >
+                  <option value="all">All Major Banks (PSU + Private)</option>
+                  <option value="psu">Public Sector Banks (PSU)</option>
+                  <option value="private">Private Sector Banks</option>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="hl-bank-select" className="text-xs">
+                  Select Lender
+                </Label>
+                <Select
+                  id="hl-bank-select"
+                  value={activeScenario.selectedBankId ?? ''}
+                  onChange={(e) => handleBankChange(e.target.value)}
+                  className="min-h-9 py-1 text-xs"
+                >
+                  <option value="">Custom / Manual Interest Rate</option>
+                  {banksForDropdown.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.startingRatePercent.toFixed(2)}% – {b.endingRatePercent.toFixed(2)}%)
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="hl-cibil-range" className="text-xs">
+                  Your CIBIL Score Range
+                </Label>
+                <Select
+                  id="hl-cibil-range"
+                  value={activeCibil}
+                  onChange={(e) => handleCibilChange(e.target.value as CibilScoreRangeId)}
+                  className="min-h-9 py-1 text-xs"
+                >
+                  {CIBIL_SCORE_RANGES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+
+            {activeCibil === 'custom' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="space-y-1">
+                  <Label htmlFor="hl-custom-cibil-score" className="text-xs">
+                    Custom CIBIL Score (300–900, or -1 for NTC)
+                  </Label>
+                  <NumericTextInput
+                    id="hl-custom-cibil-score"
+                    integer
+                    min={-1}
+                    max={900}
+                    value={customScoreValue}
+                    onValueChange={handleCustomCibilScoreChange}
+                    placeholder="e.g. 765 or -1"
+                    className="min-h-9 py-1 text-xs"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <p className="text-[11px] text-[var(--text-secondary)] pb-1.5">
+                    Maps to pricing grid tier:{' '}
+                    <strong className="text-[var(--text-primary)]">
+                      {
+                        CIBIL_SCORE_RANGES.find(
+                          (c) => c.id === mapCustomCibilScoreToTier(customScoreValue)
+                        )?.shortLabel
+                      }
+                    </strong>
+                    {customScoreValue === -1 ? ' (NTC treated cleanly in 750–779 & NTC band)' : ''}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {upperResolved && (
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Lender grid rate for <strong className="text-[var(--text-primary)]">{upperResolved.bank.name}</strong>:{' '}
+                <strong className="font-mono-num text-[var(--brand-primary)]">
+                  {upperResolved.ratePercent.toFixed(2)}% p.a.
+                </strong>{' '}
+                (published range {upperResolved.bank.startingRatePercent.toFixed(2)}%–{upperResolved.bank.endingRatePercent.toFixed(2)}%) ·{' '}
+                {upperResolved.bank.processingFeeSummary}
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div className="space-y-1">
               <Label htmlFor="hl-amount">Loan Amount ({currency})</Label>
@@ -219,12 +376,18 @@ export function LoanInputsPanel({
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="hl-rate">Annual Interest Rate (%)</Label>
-                {activeBank ? (
-                  <span className="text-[10px] font-semibold text-[var(--brand-primary)]">
-                    {activeBank.shortName} · {activeBank.startingRatePercent}–{activeBank.endingRatePercent}%
-                  </span>
+                {upperResolved ? (
+                  Math.abs(activeScenario.annualInterestRatePercent - upperResolved.ratePercent) < 0.005 ? (
+                    <span className="text-[10px] font-semibold text-[var(--brand-primary)]">
+                      Synced · {upperResolved.bank.shortName}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                      Manual override
+                    </span>
+                  )
                 ) : (
-                  <span className="text-[10px] text-[var(--text-muted)]">Custom rate</span>
+                  <span className="text-[10px] text-[var(--text-muted)]">Manual rate</span>
                 )}
               </div>
               <NumericTextInput
@@ -235,7 +398,6 @@ export function LoanInputsPanel({
                   onUpdateScenario((prev) => ({
                     ...prev,
                     annualInterestRatePercent: val,
-                    selectedBankId: undefined,
                   }))
                 }
                 placeholder="e.g. 8.5"
@@ -355,95 +517,6 @@ export function LoanInputsPanel({
               />
             </div>
           </div>
-
-          {/* Bank & CIBIL Rate Assist (India) */}
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                  <Landmark className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
-                  Bank &amp; CIBIL Score Rate Selector
-                </span>
-                <Badge variant="neutral">India · Repo/EBLR Linked</Badge>
-              </div>
-              {onOpenBankRates && (
-                <button
-                  type="button"
-                  onClick={onOpenBankRates}
-                  className="text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
-                >
-                  Compare All Bank Rates →
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <Label htmlFor="hl-bank-sector" className="text-xs">
-                  Bank Type
-                </Label>
-                <Select
-                  id="hl-bank-sector"
-                  value={sectorFilter}
-                  onChange={(e) => setSectorFilter(e.target.value as BankSectorFilter)}
-                  className="min-h-9 py-1 text-xs"
-                >
-                  <option value="all">All Major Banks (PSU + Private)</option>
-                  <option value="psu">Public Sector Banks (PSU)</option>
-                  <option value="private">Private Sector Banks</option>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="hl-bank-select" className="text-xs">
-                  Select Lender
-                </Label>
-                <Select
-                  id="hl-bank-select"
-                  value={activeScenario.selectedBankId ?? ''}
-                  onChange={(e) => handleBankChange(e.target.value)}
-                  className="min-h-9 py-1 text-xs"
-                >
-                  <option value="">Custom / Manual Interest Rate</option>
-                  {banksForDropdown.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} ({b.startingRatePercent.toFixed(2)}% – {b.endingRatePercent.toFixed(2)}%)
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="hl-cibil-range" className="text-xs">
-                  Your CIBIL Score Range
-                </Label>
-                <Select
-                  id="hl-cibil-range"
-                  value={activeCibil}
-                  onChange={(e) => handleCibilChange(e.target.value as CibilScoreRangeId)}
-                  className="min-h-9 py-1 text-xs"
-                >
-                  {CIBIL_SCORE_RANGES.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-
-            {activeBank && (
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                Applied <strong className="text-[var(--text-primary)]">{activeBank.name}</strong> indicative rate of{' '}
-                <strong className="font-mono-num text-[var(--brand-primary)]">
-                  {activeScenario.annualInterestRatePercent.toFixed(2)}% p.a.
-                </strong>{' '}
-                (published range {activeBank.startingRatePercent.toFixed(2)}%–{activeBank.endingRatePercent.toFixed(2)}%) ·{' '}
-                {activeBank.processingFeeSummary}
-              </p>
-            )}
-          </div>
-
           {valuationSlot}
           {result.negativeAmortizationWarning && (
             <div className="flex items-start gap-2 rounded-lg border border-rose-300 bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger)]">

@@ -18,6 +18,7 @@ import {
   BankRatesDirectorySection,
   LoanCalculatorView,
   LoanDocumentsChargesSection,
+  LoanEligibilitySection,
   LoanInputsPanel,
   LoanScenariosCompare,
   LoanStrategiesCard,
@@ -25,6 +26,8 @@ import {
   LoanTaxPlannerSection,
   PrepaymentManager,
   PropertyValuationCard,
+  calculateBankWiseEligibilities,
+  calculateLoanEligibility,
   estimateBankLoanCharges,
   filterBanksBySector,
   resolveBankCibilRate,
@@ -188,13 +191,14 @@ describe('Phase D: loan-calculator modularization & parity', () => {
   it('renders LoanCalculatorView wrapper cleanly', () => {
     const html = renderToString(<LoanCalculatorView currency="INR" numberingSystem="indian" />);
     expect(html).toContain('Home Loan Calculator');
+    expect(html).toContain('Loan Eligibility');
     expect(html).toContain('Bank-Wise Interest Rates');
     expect(html).toContain('Loan Documents');
     expect(html).toContain('2. Loan Summary Dashboard');
     expect(html).toContain('Amortization Schedule');
   });
 
-  it('filters PSU vs Private banks, resolves CIBIL tier rates, and computes HDFC & bank loan charges accurately', () => {
+  it('filters PSU vs Private banks, resolves granular & custom CIBIL tier rates, calculates eligibility, and estimates charges', () => {
     const psuBanks = filterBanksBySector('psu');
     const privateBanks = filterBanksBySector('private');
     expect(psuBanks.length).toBeGreaterThanOrEqual(5);
@@ -203,10 +207,42 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(privateBanks.every((b) => b.sector === 'private')).toBe(true);
 
     const hdfcBest = resolveBankCibilRate('hdfc', '800_plus');
-    const hdfcFair = resolveBankCibilRate('hdfc', '650_699');
+    const hdfcMid = resolveBankCibilRate('hdfc', '780_799');
+    const hdfcCustomNtc = resolveBankCibilRate('hdfc', 'custom', -1);
+    const hdfcLow = resolveBankCibilRate('hdfc', 'below_700');
     expect(hdfcBest?.ratePercent).toBe(8.6);
-    expect(hdfcFair?.ratePercent).toBe(9.95);
-    expect(hdfcFair!.ratePercent).toBeGreaterThan(hdfcBest!.ratePercent);
+    expect(hdfcMid?.ratePercent).toBe(8.7);
+    expect(hdfcCustomNtc?.ratePercent).toBe(8.8);
+    expect(hdfcLow?.ratePercent).toBe(10.25);
+    expect(hdfcLow!.ratePercent).toBeGreaterThan(hdfcBest!.ratePercent);
+
+    // Eligibility FOIR + RBI LTV cap checks
+    const incomeOnlyElig = calculateLoanEligibility({
+      monthlyNetIncome: 200000,
+      coApplicantMonthlyIncome: 0,
+      existingMonthlyEmis: 10000,
+      foirPercent: 55,
+      annualInterestRatePercent: 8.5,
+      tenureYears: 20,
+      propertyValue: 0,
+    });
+    expect(incomeOnlyElig.netAvailableEmi).toBe(100000);
+    expect(incomeOnlyElig.foirMaxLoanAmount).toBeGreaterThan(11000000);
+    expect(incomeOnlyElig.limitingFactor).toBe('income_foir');
+
+    const ltvCappedElig = calculateLoanEligibility({
+      monthlyNetIncome: 300000,
+      coApplicantMonthlyIncome: 0,
+      existingMonthlyEmis: 0,
+      foirPercent: 55,
+      annualInterestRatePercent: 8.5,
+      tenureYears: 20,
+      propertyValue: 10000000, // 75% RBI LTV cap = ₹75,00,000
+    });
+    expect(ltvCappedElig.rbiLtvMaxPercent).toBe(75);
+    expect(ltvCappedElig.maxEligibleLoanAmount).toBe(7500000);
+    expect(ltvCappedElig.requiredOwnContribution).toBe(2500000);
+    expect(ltvCappedElig.limitingFactor).toBe('property_ltv');
 
     // HDFC 0.50% salaried processing fee + 18% GST + ₹100 CERSAI + 18% GST + ₹6,000 legal/tech + 0.2% MODT on ₹50L
     const hdfcCharges = estimateBankLoanCharges({
@@ -234,13 +270,47 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(sbiCharges.processingFeeExGst).toBe(12000);
     expect(sbiCharges.processingFeeGst).toBe(2160);
 
+    // Bank-wise eligibility comparison using Gross Annual Income
+    const bankWiseAll = calculateBankWiseEligibilities({
+      sector: 'all',
+      cibilRange: '780_799',
+      employmentType: 'salaried',
+      grossAnnualIncome: 2400000, // ₹2L/mo equivalent
+      coApplicantGrossAnnualIncome: 0,
+      existingMonthlyEmis: 0,
+      tenureYears: 20,
+      propertyValue: 0,
+    });
+    expect(bankWiseAll.length).toBeGreaterThanOrEqual(10);
+    const sbiRow = bankWiseAll.find((r) => r.bank.id === 'sbi')!;
+    const hdfcRow = bankWiseAll.find((r) => r.bank.id === 'hdfc')!;
+    expect(sbiRow.foirUsedPercent).toBe(60);
+    expect(hdfcRow.foirUsedPercent).toBe(55);
+    expect(sbiRow.eligibility.maxEligibleLoanAmount).toBeGreaterThan(
+      hdfcRow.eligibility.maxEligibleLoanAmount
+    );
+
+    const eligHtml = renderToString(
+      <LoanEligibilitySection
+        defaultInterestRatePercent={8.5}
+        defaultTenureYears={20}
+        currentLoanAmount={7500000}
+        currency="INR"
+        fmt={fmt}
+        onApplyEligibleLoan={() => {}}
+      />
+    );
+    expect(eligHtml).toContain('Home Loan Eligibility Calculator');
+    expect(eligHtml).toContain('Primary Gross Annual Income');
+    expect(eligHtml).toContain('Bank-Wise Loan Eligibility Comparison');
+
     const bankDirHtml = renderToString(
       <BankRatesDirectorySection
         loanAmount={7500000}
         tenureYears={20}
         selectedBankId="hdfc"
-        selectedCibilRange="750_799"
-        activeRatePercent={8.75}
+        selectedCibilRange="750_779"
+        activeRatePercent={8.8}
         currency="INR"
         fmt={fmt}
         onApplyBankRate={() => {}}
