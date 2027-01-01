@@ -15,7 +15,9 @@ import { computeScenarioComparisons } from '@/features/loan-calculator/utils/sce
 import { formatDurationYearsMonths } from '@/features/loan-calculator/utils/loanFormatters';
 import {
   AmortizationTables,
+  BankRatesDirectorySection,
   LoanCalculatorView,
+  LoanDocumentsChargesSection,
   LoanInputsPanel,
   LoanScenariosCompare,
   LoanStrategiesCard,
@@ -23,6 +25,9 @@ import {
   LoanTaxPlannerSection,
   PrepaymentManager,
   PropertyValuationCard,
+  estimateBankLoanCharges,
+  filterBanksBySector,
+  resolveBankCibilRate,
 } from '@/features/loan-calculator';
 import { formatCurrency } from '@/utils/formatters';
 
@@ -183,7 +188,79 @@ describe('Phase D: loan-calculator modularization & parity', () => {
   it('renders LoanCalculatorView wrapper cleanly', () => {
     const html = renderToString(<LoanCalculatorView currency="INR" numberingSystem="indian" />);
     expect(html).toContain('Home Loan Calculator');
+    expect(html).toContain('Bank-Wise Interest Rates');
+    expect(html).toContain('Loan Documents');
     expect(html).toContain('2. Loan Summary Dashboard');
     expect(html).toContain('Amortization Schedule');
+  });
+
+  it('filters PSU vs Private banks, resolves CIBIL tier rates, and computes HDFC & bank loan charges accurately', () => {
+    const psuBanks = filterBanksBySector('psu');
+    const privateBanks = filterBanksBySector('private');
+    expect(psuBanks.length).toBeGreaterThanOrEqual(5);
+    expect(privateBanks.length).toBeGreaterThanOrEqual(5);
+    expect(psuBanks.every((b) => b.sector === 'psu')).toBe(true);
+    expect(privateBanks.every((b) => b.sector === 'private')).toBe(true);
+
+    const hdfcBest = resolveBankCibilRate('hdfc', '800_plus');
+    const hdfcFair = resolveBankCibilRate('hdfc', '650_699');
+    expect(hdfcBest?.ratePercent).toBe(8.6);
+    expect(hdfcFair?.ratePercent).toBe(9.95);
+    expect(hdfcFair!.ratePercent).toBeGreaterThan(hdfcBest!.ratePercent);
+
+    // HDFC 0.50% salaried processing fee + 18% GST + ₹100 CERSAI + 18% GST + ₹6,000 legal/tech + 0.2% MODT on ₹50L
+    const hdfcCharges = estimateBankLoanCharges({
+      bankId: 'hdfc',
+      loanAmountInr: 5000000,
+      borrowerProfile: 'salaried_sep',
+      legalAndTechnicalInr: 6000,
+      modtStampPercent: 0.2,
+    });
+    expect(hdfcCharges.processingFeeExGst).toBe(25000);
+    expect(hdfcCharges.processingFeeGst).toBe(4500);
+    expect(hdfcCharges.cersaiExGst).toBe(100);
+    expect(hdfcCharges.cersaiGst).toBe(18);
+    expect(hdfcCharges.modtStampDutyInr).toBe(10000);
+    expect(hdfcCharges.totalEstimatedChargesInr).toBe(45618);
+
+    // SBI 0.35% capped at ₹12,000 ex-GST for ₹75L
+    const sbiCharges = estimateBankLoanCharges({
+      bankId: 'sbi',
+      loanAmountInr: 7500000,
+      borrowerProfile: 'salaried_sep',
+      legalAndTechnicalInr: 5000,
+      modtStampPercent: 0,
+    });
+    expect(sbiCharges.processingFeeExGst).toBe(12000);
+    expect(sbiCharges.processingFeeGst).toBe(2160);
+
+    const bankDirHtml = renderToString(
+      <BankRatesDirectorySection
+        loanAmount={7500000}
+        tenureYears={20}
+        selectedBankId="hdfc"
+        selectedCibilRange="750_799"
+        activeRatePercent={8.75}
+        currency="INR"
+        fmt={fmt}
+        onApplyBankRate={() => {}}
+      />
+    );
+    expect(bankDirHtml).toContain('HDFC Bank');
+    expect(bankDirHtml).toContain('State Bank of India');
+    expect(bankDirHtml).toContain('Public Sector PSU');
+    expect(bankDirHtml).toContain('Private Sector');
+
+    const docsHtml = renderToString(
+      <LoanDocumentsChargesSection
+        loanAmount={7500000}
+        selectedBankId="hdfc"
+        currency="INR"
+        fmt={fmt}
+      />
+    );
+    expect(docsHtml).toContain('HDFC Bank Official Charges Guide');
+    expect(docsHtml).toContain('Required Home Loan Document Checklist');
+    expect(docsHtml).toContain('homeloans.hdfc.bank.in');
   });
 });

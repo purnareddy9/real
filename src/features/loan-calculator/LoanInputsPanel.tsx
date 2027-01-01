@@ -1,19 +1,23 @@
-import type * as React from 'react';
+import * as React from 'react';
 import {
   AlertTriangle,
   Banknote,
   Copy,
+  Landmark,
   Plus,
   Scale,
   Trash2,
 } from 'lucide-react';
-import type { CurrencyCode } from '@/types/property';
 import type {
+  BankSectorFilter,
+  CibilScoreRangeId,
   LoanCalculationResult,
   LoanScenario,
   PrepaymentImpactMode,
 } from '@/types/loan';
+import type { CurrencyCode } from '@/types/property';
 import {
+  Badge,
   Button,
   Card,
   CardContent,
@@ -25,6 +29,12 @@ import {
   NumericTextInput,
   Select,
 } from '@/shared/ui';
+import {
+  CIBIL_SCORE_RANGES,
+  filterBanksBySector,
+  getBankById,
+  resolveBankCibilRate,
+} from '@/features/loan-calculator/data/indianBankRates';
 
 interface LoanInputsPanelProps {
   scenarios: LoanScenario[];
@@ -38,6 +48,7 @@ interface LoanInputsPanelProps {
   onCreateScenario: () => void;
   onDuplicateScenario: () => void;
   onDeleteScenario: () => void;
+  onOpenBankRates?: () => void;
   valuationSlot?: React.ReactNode;
 }
 
@@ -53,8 +64,62 @@ export function LoanInputsPanel({
   onCreateScenario,
   onDuplicateScenario,
   onDeleteScenario,
+  onOpenBankRates,
   valuationSlot,
 }: LoanInputsPanelProps) {
+  const [sectorFilter, setSectorFilter] = React.useState<BankSectorFilter>('all');
+
+  const activeBank = React.useMemo(
+    () => getBankById(activeScenario.selectedBankId),
+    [activeScenario.selectedBankId]
+  );
+
+  React.useEffect(() => {
+    if (activeBank && sectorFilter !== 'all' && activeBank.sector !== sectorFilter) {
+      setSectorFilter(activeBank.sector);
+    }
+  }, [activeBank, sectorFilter]);
+
+  const banksForDropdown = React.useMemo(
+    () => filterBanksBySector(sectorFilter, false),
+    [sectorFilter]
+  );
+
+  const activeCibil: CibilScoreRangeId = activeScenario.selectedCibilRange ?? '750_799';
+
+  const handleBankChange = (nextBankId: string) => {
+    if (!nextBankId) {
+      onUpdateScenario((prev) => ({
+        ...prev,
+        selectedBankId: undefined,
+      }));
+      return;
+    }
+    const resolved = resolveBankCibilRate(nextBankId, activeCibil);
+    if (!resolved) return;
+    onUpdateScenario((prev) => ({
+      ...prev,
+      selectedBankId: resolved.bank.id,
+      selectedCibilRange: activeCibil,
+      annualInterestRatePercent: resolved.ratePercent,
+    }));
+  };
+
+  const handleCibilChange = (nextCibil: CibilScoreRangeId) => {
+    if (!activeScenario.selectedBankId) {
+      onUpdateScenario((prev) => ({
+        ...prev,
+        selectedCibilRange: nextCibil,
+      }));
+      return;
+    }
+    const resolved = resolveBankCibilRate(activeScenario.selectedBankId, nextCibil);
+    onUpdateScenario((prev) => ({
+      ...prev,
+      selectedCibilRange: nextCibil,
+      annualInterestRatePercent: resolved ? resolved.ratePercent : prev.annualInterestRatePercent,
+    }));
+  };
   return (
     <>
       <Card>
@@ -152,7 +217,16 @@ export function LoanInputsPanel({
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="hl-rate">Annual Interest Rate (%)</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="hl-rate">Annual Interest Rate (%)</Label>
+                {activeBank ? (
+                  <span className="text-[10px] font-semibold text-[var(--brand-primary)]">
+                    {activeBank.shortName} · {activeBank.startingRatePercent}–{activeBank.endingRatePercent}%
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-[var(--text-muted)]">Custom rate</span>
+                )}
+              </div>
               <NumericTextInput
                 id="hl-rate"
                 max={40}
@@ -161,6 +235,7 @@ export function LoanInputsPanel({
                   onUpdateScenario((prev) => ({
                     ...prev,
                     annualInterestRatePercent: val,
+                    selectedBankId: undefined,
                   }))
                 }
                 placeholder="e.g. 8.5"
@@ -280,6 +355,95 @@ export function LoanInputsPanel({
               />
             </div>
           </div>
+
+          {/* Bank & CIBIL Rate Assist (India) */}
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                  <Landmark className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+                  Bank &amp; CIBIL Score Rate Selector
+                </span>
+                <Badge variant="neutral">India · Repo/EBLR Linked</Badge>
+              </div>
+              {onOpenBankRates && (
+                <button
+                  type="button"
+                  onClick={onOpenBankRates}
+                  className="text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                >
+                  Compare All Bank Rates →
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="hl-bank-sector" className="text-xs">
+                  Bank Type
+                </Label>
+                <Select
+                  id="hl-bank-sector"
+                  value={sectorFilter}
+                  onChange={(e) => setSectorFilter(e.target.value as BankSectorFilter)}
+                  className="min-h-9 py-1 text-xs"
+                >
+                  <option value="all">All Major Banks (PSU + Private)</option>
+                  <option value="psu">Public Sector Banks (PSU)</option>
+                  <option value="private">Private Sector Banks</option>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="hl-bank-select" className="text-xs">
+                  Select Lender
+                </Label>
+                <Select
+                  id="hl-bank-select"
+                  value={activeScenario.selectedBankId ?? ''}
+                  onChange={(e) => handleBankChange(e.target.value)}
+                  className="min-h-9 py-1 text-xs"
+                >
+                  <option value="">Custom / Manual Interest Rate</option>
+                  {banksForDropdown.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.startingRatePercent.toFixed(2)}% – {b.endingRatePercent.toFixed(2)}%)
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="hl-cibil-range" className="text-xs">
+                  Your CIBIL Score Range
+                </Label>
+                <Select
+                  id="hl-cibil-range"
+                  value={activeCibil}
+                  onChange={(e) => handleCibilChange(e.target.value as CibilScoreRangeId)}
+                  className="min-h-9 py-1 text-xs"
+                >
+                  {CIBIL_SCORE_RANGES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+
+            {activeBank && (
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Applied <strong className="text-[var(--text-primary)]">{activeBank.name}</strong> indicative rate of{' '}
+                <strong className="font-mono-num text-[var(--brand-primary)]">
+                  {activeScenario.annualInterestRatePercent.toFixed(2)}% p.a.
+                </strong>{' '}
+                (published range {activeBank.startingRatePercent.toFixed(2)}%–{activeBank.endingRatePercent.toFixed(2)}%) ·{' '}
+                {activeBank.processingFeeSummary}
+              </p>
+            )}
+          </div>
+
           {valuationSlot}
           {result.negativeAmortizationWarning && (
             <div className="flex items-start gap-2 rounded-lg border border-rose-300 bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger)]">
