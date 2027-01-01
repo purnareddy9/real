@@ -1,6 +1,8 @@
 export { LoanCalculatorView } from '@/features/loan-calculator/LoanCalculatorView';
 export type { LoanCalculatorViewProps } from '@/features/loan-calculator/LoanCalculatorView';
 export { LoanInputsPanel } from '@/features/loan-calculator/LoanInputsPanel';
+export { BankRatesDirectorySection } from '@/features/loan-calculator/BankRatesDirectorySection';
+export { LoanDocumentsChargesSection } from '@/features/loan-calculator/LoanDocumentsChargesSection';
 export { PropertyValuationCard } from '@/features/loan-calculator/PropertyValuationCard';
 export { LoanSummaryDashboard } from '@/features/loan-calculator/LoanSummaryDashboard';
 export { PrepaymentManager } from '@/features/loan-calculator/PrepaymentManager';
@@ -10,3 +12,12 @@ export { AmortizationTables } from '@/features/loan-calculator/AmortizationTable
 export { LoanScenariosCompare } from '@/features/loan-calculator/LoanScenariosCompare';
 export { computeScenarioComparisons } from '@/features/loan-calculator/utils/scenarioComparisons';
 export { formatDurationYearsMonths } from '@/features/loan-calculator/utils/loanFormatters';
+export {
+  CIBIL_SCORE_RANGES,
+  INDIAN_BANK_HOME_LOANS,
+  computeMonthlyEmiForRate,
+  estimateBankLoanCharges,
+  filterBanksBySector,
+  getBankById,
+  resolveBankCibilRate,
+} from '@/features/loan-calculator/data/indianBankRates';

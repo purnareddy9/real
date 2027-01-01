@@ -60,6 +60,10 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
         label: 'Account Balance',
         target: { kind: 'tab', tab: 'accounts' },
       },
+      {
+        label: '3D Geographic Explorer',
+        target: { kind: 'tab', tab: 'geo' },
+      },
     ],
   },
   {

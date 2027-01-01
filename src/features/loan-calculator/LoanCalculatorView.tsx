@@ -18,7 +18,7 @@ import {
 } from '@/services/loanStorageService';
 import { exportLoanToExcel, exportLoanToPdf } from '@/services/loanExportService';
 import { formatCurrency } from '@/utils/formatters';
-import { Button, LoadingFallback } from '@/shared/ui';
+import { Button, LoadingFallback, Tabs } from '@/shared/ui';
 import { LoanInputsPanel } from '@/features/loan-calculator/LoanInputsPanel';
 import { PropertyValuationCard } from '@/features/loan-calculator/PropertyValuationCard';
 import { LoanSummaryDashboard } from '@/features/loan-calculator/LoanSummaryDashboard';
@@ -27,7 +27,11 @@ import { LoanTaxPlannerSection } from '@/features/loan-calculator/LoanTaxPlanner
 import { LoanStrategiesCard } from '@/features/loan-calculator/LoanStrategiesCard';
 import { AmortizationTables } from '@/features/loan-calculator/AmortizationTables';
 import { LoanScenariosCompare } from '@/features/loan-calculator/LoanScenariosCompare';
+import { BankRatesDirectorySection } from '@/features/loan-calculator/BankRatesDirectorySection';
+import { LoanDocumentsChargesSection } from '@/features/loan-calculator/LoanDocumentsChargesSection';
 import { AdSlot } from '@/features/ads';
+
+type LoanSubView = 'calculator' | 'bank_rates' | 'docs_charges';
 
 const LazyLoanChartsPanel = React.lazy(() =>
   import('@/features/loan-calculator/LoanChartsPanel').then((m) => ({
@@ -48,6 +52,7 @@ export function LoanCalculatorView({
   const [scenarios, setScenarios] = React.useState<LoanScenario[]>(initial.scenarios);
   const [activeId, setActiveId] = React.useState<string>(initial.activeScenarioId);
   const [showScenariosComparison, setShowScenariosComparison] = React.useState(false);
+  const [subView, setSubView] = React.useState<LoanSubView>('calculator');
   const [isClientMounted, setIsClientMounted] = React.useState(false);
 
   React.useEffect(() => {
@@ -238,79 +243,124 @@ export function LoanCalculatorView({
         />
       ) : (
         <>
-          <LoanInputsPanel
-            scenarios={scenarios}
-            activeScenario={activeScenario}
-            result={result}
-            currency={currency}
-            fmt={fmt}
-            onSelectScenario={setActiveId}
-            onUpdateScenario={updateActiveScenario}
-            onOpenScenariosCompare={() => setShowScenariosComparison(true)}
-            onCreateScenario={handleCreateScenario}
-            onDuplicateScenario={() => handleDuplicateScenarioById(activeScenario.id)}
-            onDeleteScenario={() => handleDeleteScenarioById(activeScenario.id)}
-            valuationSlot={
-              <PropertyValuationCard
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Tabs
+              variant="pills"
+              ariaLabel="Home Loan Calculator Sections"
+              activeTab={subView}
+              onChange={(val) => setSubView(val as LoanSubView)}
+              tabs={[
+                { id: 'calculator', label: 'EMI & Tax Planner' },
+                { id: 'bank_rates', label: 'Bank-Wise Interest Rates (PSU & Private)' },
+                { id: 'docs_charges', label: 'Loan Documents & Est. Charges' },
+              ]}
+            />
+          </div>
+
+          {subView === 'bank_rates' ? (
+            <BankRatesDirectorySection
+              loanAmount={activeScenario.loanAmount}
+              tenureYears={activeScenario.tenureYears}
+              selectedBankId={activeScenario.selectedBankId}
+              selectedCibilRange={activeScenario.selectedCibilRange}
+              activeRatePercent={activeScenario.annualInterestRatePercent}
+              currency={currency}
+              fmt={fmt}
+              onApplyBankRate={(bank, cibilRange, ratePercent) => {
+                updateActiveScenario((prev) => ({
+                  ...prev,
+                  selectedBankId: bank.id,
+                  selectedCibilRange: cibilRange,
+                  annualInterestRatePercent: ratePercent,
+                }));
+                setSubView('calculator');
+              }}
+            />
+          ) : subView === 'docs_charges' ? (
+            <LoanDocumentsChargesSection
+              loanAmount={activeScenario.loanAmount}
+              selectedBankId={activeScenario.selectedBankId}
+              currency={currency}
+              fmt={fmt}
+            />
+          ) : (
+            <>
+              <LoanInputsPanel
+                scenarios={scenarios}
                 activeScenario={activeScenario}
-                valuationSummary={valuationSummary}
+                result={result}
+                currency={currency}
+                fmt={fmt}
+                onSelectScenario={setActiveId}
+                onUpdateScenario={updateActiveScenario}
+                onOpenScenariosCompare={() => setShowScenariosComparison(true)}
+                onCreateScenario={handleCreateScenario}
+                onDuplicateScenario={() => handleDuplicateScenarioById(activeScenario.id)}
+                onDeleteScenario={() => handleDeleteScenarioById(activeScenario.id)}
+                onOpenBankRates={() => setSubView('bank_rates')}
+                valuationSlot={
+                  <PropertyValuationCard
+                    activeScenario={activeScenario}
+                    valuationSummary={valuationSummary}
+                    currency={currency}
+                    fmt={fmt}
+                    onUpdateScenario={updateActiveScenario}
+                  />
+                }
+              />
+
+              <LoanSummaryDashboard
+                activeScenario={activeScenario}
+                result={result}
+                fmt={fmt}
+              />
+
+              <AdSlot slotId="loan_below_summary" />
+
+              <PrepaymentManager
+                activeScenario={activeScenario}
                 currency={currency}
                 fmt={fmt}
                 onUpdateScenario={updateActiveScenario}
               />
-            }
-          />
 
-          <LoanSummaryDashboard
-            activeScenario={activeScenario}
-            result={result}
-            fmt={fmt}
-          />
-
-          <AdSlot slotId="loan_below_summary" />
-
-          <PrepaymentManager
-            activeScenario={activeScenario}
-            currency={currency}
-            fmt={fmt}
-            onUpdateScenario={updateActiveScenario}
-          />
-
-          <LoanTaxPlannerSection
-            activeTaxCfg={activeTaxCfg}
-            taxSummary={taxSummary}
-            currency={currency}
-            fmt={fmt}
-            onUpdateTaxCfg={updateTaxCfg}
-          />
-
-          <LoanStrategiesCard
-            activeScenario={activeScenario}
-            strategies={strategies}
-            currency={currency}
-            fmt={fmt}
-            onUpdateScenario={updateActiveScenario}
-          />
-
-          {isClientMounted && (
-            <React.Suspense fallback={<LoadingFallback label="Loading interactive loan charts..." />}>
-              <LazyLoanChartsPanel
-                result={result}
-                strategies={strategies}
-                valuationSummary={valuationSummary}
+              <LoanTaxPlannerSection
+                activeTaxCfg={activeTaxCfg}
+                taxSummary={taxSummary}
                 currency={currency}
-                numberingSystem={numberingSystem}
+                fmt={fmt}
+                onUpdateTaxCfg={updateTaxCfg}
               />
-            </React.Suspense>
+
+              <LoanStrategiesCard
+                activeScenario={activeScenario}
+                strategies={strategies}
+                currency={currency}
+                fmt={fmt}
+                onUpdateScenario={updateActiveScenario}
+              />
+
+              {isClientMounted && (
+                <React.Suspense fallback={<LoadingFallback label="Loading interactive loan charts..." />}>
+                  <LazyLoanChartsPanel
+                    result={result}
+                    strategies={strategies}
+                    valuationSummary={valuationSummary}
+                    currency={currency}
+                    numberingSystem={numberingSystem}
+                  />
+                </React.Suspense>
+              )}
+
+              <AmortizationTables
+                result={result}
+                valuationSummary={valuationSummary}
+                fmt={fmt}
+              />
+
+              <AdSlot slotId="loan_results_footer" />
+            </>
           )}
-
-          <AmortizationTables
-            result={result}
-            valuationSummary={valuationSummary}
-            fmt={fmt}
-          />
-
-          <AdSlot slotId="loan_results_footer" />
         </>
       )}
     </div>

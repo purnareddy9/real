@@ -1,7 +1,7 @@
 import type * as React from 'react';
-import { Banknote, Home, Settings, Wallet } from 'lucide-react';
+import { Banknote, Globe2, Home, Settings, Wallet } from 'lucide-react';
 
-export type SimpleTab = 'home' | 'loan' | 'accounts' | 'settings';
+export type SimpleTab = 'home' | 'loan' | 'geo' | 'accounts' | 'settings';
 export type CompareSubView = 'table' | 'form' | 'breakdown';
 
 export interface FeatureNavRegistration {
@@ -34,6 +34,13 @@ export const FEATURE_NAV_REGISTRY: readonly FeatureNavRegistration[] = [
     lazyLoaded: true,
   },
   {
+    id: 'geo',
+    shortLabel: 'Geo Explorer',
+    label: '3D Globe & Geographic Property Explorer',
+    icon: Globe2,
+    lazyLoaded: true,
+  },
+  {
     id: 'accounts',
     shortLabel: 'My Account Balance',
     label: 'My Account Balance',
@@ -49,7 +56,7 @@ export const FEATURE_NAV_REGISTRY: readonly FeatureNavRegistration[] = [
   },
 ] as const;
 
-const VALID_TABS = new Set<SimpleTab>(['home', 'loan', 'accounts', 'settings']);
+const VALID_TABS = new Set<SimpleTab>(['home', 'loan', 'geo', 'accounts', 'settings']);
 
 export function isValidTab(value: string | null | undefined): value is SimpleTab {
   return Boolean(value && VALID_TABS.has(value as SimpleTab));
