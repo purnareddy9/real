@@ -29,9 +29,10 @@ import { AmortizationTables } from '@/features/loan-calculator/AmortizationTable
 import { LoanScenariosCompare } from '@/features/loan-calculator/LoanScenariosCompare';
 import { BankRatesDirectorySection } from '@/features/loan-calculator/BankRatesDirectorySection';
 import { LoanDocumentsChargesSection } from '@/features/loan-calculator/LoanDocumentsChargesSection';
+import { LoanEligibilitySection } from '@/features/loan-calculator/LoanEligibilitySection';
 import { AdSlot } from '@/features/ads';
 
-type LoanSubView = 'calculator' | 'bank_rates' | 'docs_charges';
+type LoanSubView = 'calculator' | 'eligibility' | 'bank_rates' | 'docs_charges';
 
 const LazyLoanChartsPanel = React.lazy(() =>
   import('@/features/loan-calculator/LoanChartsPanel').then((m) => ({
@@ -251,26 +252,48 @@ export function LoanCalculatorView({
               onChange={(val) => setSubView(val as LoanSubView)}
               tabs={[
                 { id: 'calculator', label: 'EMI & Tax Planner' },
+                { id: 'eligibility', label: 'Loan Eligibility' },
                 { id: 'bank_rates', label: 'Bank-Wise Interest Rates (PSU & Private)' },
                 { id: 'docs_charges', label: 'Loan Documents & Est. Charges' },
               ]}
             />
           </div>
 
-          {subView === 'bank_rates' ? (
+          {subView === 'eligibility' ? (
+            <LoanEligibilitySection
+              defaultInterestRatePercent={activeScenario.annualInterestRatePercent}
+              defaultTenureYears={activeScenario.tenureYears}
+              defaultPropertyValue={activeScenario.totalPropertyValue}
+              currentLoanAmount={activeScenario.loanAmount}
+              currency={currency}
+              fmt={fmt}
+              onApplyEligibleLoan={(eligibleAmount, appliedRate, appliedTenure) => {
+                updateActiveScenario((prev) => ({
+                  ...prev,
+                  loanAmount: eligibleAmount,
+                  annualInterestRatePercent: appliedRate,
+                  tenureYears: appliedTenure,
+                }));
+                setSubView('calculator');
+              }}
+            />
+          ) : subView === 'bank_rates' ? (
             <BankRatesDirectorySection
               loanAmount={activeScenario.loanAmount}
               tenureYears={activeScenario.tenureYears}
               selectedBankId={activeScenario.selectedBankId}
               selectedCibilRange={activeScenario.selectedCibilRange}
+              customCibilScore={activeScenario.customCibilScore}
               activeRatePercent={activeScenario.annualInterestRatePercent}
               currency={currency}
               fmt={fmt}
-              onApplyBankRate={(bank, cibilRange, ratePercent) => {
+              onApplyBankRate={(bank, cibilRange, ratePercent, customScore) => {
                 updateActiveScenario((prev) => ({
                   ...prev,
                   selectedBankId: bank.id,
                   selectedCibilRange: cibilRange,
+                  customCibilScore:
+                    customScore !== undefined ? customScore : prev.customCibilScore,
                   annualInterestRatePercent: ratePercent,
                 }));
                 setSubView('calculator');
