@@ -26,10 +26,14 @@ import {
   LoanTaxPlannerSection,
   PrepaymentManager,
   PropertyValuationCard,
+  RepoRateSection,
+  buildMonthlyHistoricalSeries,
   calculateBankWiseEligibilities,
   calculateLoanEligibility,
+  computeBankRepoTransmission,
   estimateBankLoanCharges,
   filterBanksBySector,
+  lookupRepoRateOnDate,
   resolveBankCibilRate,
 } from '@/features/loan-calculator';
 import { formatCurrency } from '@/utils/formatters';
@@ -193,6 +197,7 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(html).toContain('Home Loan Calculator');
     expect(html).toContain('Loan Eligibility');
     expect(html).toContain('Bank-Wise Interest Rates');
+    expect(html).toContain('RBI Repo Rate');
     expect(html).toContain('Loan Documents');
     expect(html).toContain('2. Loan Summary Dashboard');
     expect(html).toContain('Amortization Schedule');
@@ -332,5 +337,51 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(docsHtml).toContain('HDFC Bank Official Charges Guide');
     expect(docsHtml).toContain('Required Home Loan Document Checklist');
     expect(docsHtml).toContain('homeloans.hdfc.bank.in');
+  });
+
+  it('provides 36-year RBI repo rate history, specific-date forecast lookup, EBLR transmission, and SSR-safe chart section', () => {
+    const monthlyHistory = buildMonthlyHistoricalSeries();
+    expect(monthlyHistory.length).toBeGreaterThanOrEqual(440); // 1990-2026 = 444 months
+    expect(monthlyHistory[0].time).toBe('1990-01-01');
+    expect(monthlyHistory[0].value).toBe(10.0);
+
+    // Exact historical lookup checks
+    expect(lookupRepoRateOnDate('1992-01-01').ratePercent).toBe(12.0);
+    expect(lookupRepoRateOnDate('2020-06-01').ratePercent).toBe(4.0);
+    expect(lookupRepoRateOnDate('2023-03-01').ratePercent).toBe(6.5);
+    expect(lookupRepoRateOnDate('2026-12-15').ratePercent).toBe(6.0);
+    expect(lookupRepoRateOnDate('2026-12-15').isForecast).toBe(false);
+
+    // Specific future forecast date checks
+    const nextOneYearBaseline = lookupRepoRateOnDate('2028-01-01', 'baseline');
+    const nextOneYearEasing = lookupRepoRateOnDate('2028-01-01', 'easing');
+    const nextOneYearTightening = lookupRepoRateOnDate('2028-01-01', 'tightening');
+    expect(nextOneYearBaseline.isForecast).toBe(true);
+    expect(nextOneYearEasing.ratePercent).toBeLessThan(nextOneYearBaseline.ratePercent);
+    expect(nextOneYearTightening.ratePercent).toBeGreaterThan(nextOneYearBaseline.ratePercent);
+
+    // Bank transmission math (+50 bps repo change lifts SBI starting 8.00% -> 8.50%)
+    const transmission = computeBankRepoTransmission({
+      projectedRepoRate: 6.5,
+      loanAmount: 7500000,
+      tenureYears: 20,
+    });
+    const sbiRow = transmission.find((r) => r.bankId === 'sbi')!;
+    expect(sbiRow.currentStartingRate).toBe(8.0);
+    expect(sbiRow.projectedStartingRate).toBe(8.5);
+    expect(sbiRow.monthlyEmiDelta).toBeGreaterThan(0);
+
+    const repoHtml = renderToString(
+      <RepoRateSection
+        loanAmount={7500000}
+        tenureYears={20}
+        currency="INR"
+        fmt={fmt}
+        onSimulateRateInCalculator={() => {}}
+      />
+    );
+    expect(repoHtml).toContain('RBI Repo Rate Terminal');
+    expect(repoHtml).toContain('Specific Date Repo Rate');
+    expect(repoHtml).toContain('Bank-Wise EBLR Home Loan Impact');
   });
 });

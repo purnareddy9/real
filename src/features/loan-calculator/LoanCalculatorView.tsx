@@ -32,11 +32,17 @@ import { LoanDocumentsChargesSection } from '@/features/loan-calculator/LoanDocu
 import { LoanEligibilitySection } from '@/features/loan-calculator/LoanEligibilitySection';
 import { AdSlot } from '@/features/ads';
 
-type LoanSubView = 'calculator' | 'eligibility' | 'bank_rates' | 'docs_charges';
+type LoanSubView = 'calculator' | 'eligibility' | 'bank_rates' | 'repo_rate' | 'docs_charges';
 
 const LazyLoanChartsPanel = React.lazy(() =>
   import('@/features/loan-calculator/LoanChartsPanel').then((m) => ({
     default: m.LoanChartsPanel,
+  }))
+);
+
+const LazyRepoRateSection = React.lazy(() =>
+  import('@/features/loan-calculator/RepoRateSection').then((m) => ({
+    default: m.RepoRateSection,
   }))
 );
 
@@ -254,6 +260,7 @@ export function LoanCalculatorView({
                 { id: 'calculator', label: 'EMI & Tax Planner' },
                 { id: 'eligibility', label: 'Loan Eligibility' },
                 { id: 'bank_rates', label: 'Bank-Wise Interest Rates (PSU & Private)' },
+                { id: 'repo_rate', label: 'RBI Repo Rate & Forecast Chart' },
                 { id: 'docs_charges', label: 'Loan Documents & Est. Charges' },
               ]}
             />
@@ -313,6 +320,25 @@ export function LoanCalculatorView({
                 setSubView('calculator');
               }}
             />
+          ) : subView === 'repo_rate' ? (
+            <React.Suspense
+              fallback={<LoadingFallback label="Loading interactive Repo Rate chart..." />}
+            >
+              <LazyRepoRateSection
+                loanAmount={activeScenario.loanAmount}
+                tenureYears={activeScenario.tenureYears}
+                currency={currency}
+                fmt={fmt}
+                onSimulateRateInCalculator={(projectedRate, bankId) => {
+                  updateActiveScenario((prev) => ({
+                    ...prev,
+                    annualInterestRatePercent: projectedRate,
+                    selectedBankId: bankId ?? prev.selectedBankId,
+                  }));
+                  setSubView('calculator');
+                }}
+              />
+            </React.Suspense>
           ) : subView === 'docs_charges' ? (
             <LoanDocumentsChargesSection
               loanAmount={activeScenario.loanAmount}

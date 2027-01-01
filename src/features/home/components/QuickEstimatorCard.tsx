@@ -59,13 +59,13 @@ export function QuickEstimatorCard({
   const [savedBanner, setSavedBanner] = React.useState(false);
   const [printOpen, setPrintOpen] = React.useState(false);
 
-  const updateField = <K extends keyof QuickEstimateInputs>(
-    key: K,
-    value: QuickEstimateInputs[K]
-  ) => {
-    setSavedBanner(false);
-    setInputs((prev) => ({ ...prev, [key]: value }));
-  };
+  const updateField = React.useCallback(
+    <K extends keyof QuickEstimateInputs>(key: K, value: QuickEstimateInputs[K]) => {
+      setSavedBanner(false);
+      setInputs((prev) => ({ ...prev, [key]: value }));
+    },
+    []
+  );
 
   const evaluation = React.useMemo(
     () =>
@@ -79,7 +79,7 @@ export function QuickEstimatorCard({
 
   const { offer: evaluatedOffer, breakdown: evaluatedBreakdown, calc } = evaluation;
 
-  const handleAddExtraExpense = () => {
+  const handleAddExtraExpense = React.useCallback(() => {
     setSavedBanner(false);
     setInputs((prev) => ({
       ...prev,
@@ -93,28 +93,31 @@ export function QuickEstimatorCard({
         },
       ],
     }));
-  };
+  }, []);
 
-  const handleUpdateExtraExpense = (id: string, patch: Partial<QuickExtraExpense>) => {
-    setSavedBanner(false);
-    setInputs((prev) => ({
-      ...prev,
-      extraExpenses: prev.extraExpenses.map((e) => (e.id === id ? { ...e, ...patch } : e)),
-    }));
-  };
+  const handleUpdateExtraExpense = React.useCallback(
+    (id: string, patch: Partial<QuickExtraExpense>) => {
+      setSavedBanner(false);
+      setInputs((prev) => ({
+        ...prev,
+        extraExpenses: prev.extraExpenses.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+      }));
+    },
+    []
+  );
 
-  const handleRemoveExtraExpense = (id: string) => {
+  const handleRemoveExtraExpense = React.useCallback((id: string) => {
     setSavedBanner(false);
     setInputs((prev) => ({
       ...prev,
       extraExpenses: prev.extraExpenses.filter((e) => e.id !== id),
     }));
-  };
+  }, []);
 
-  const handleSaveEstimateToCompare = () => {
+  const handleSaveEstimateToCompare = React.useCallback(() => {
     onAddOfferFromEstimate(evaluatedOffer);
     setSavedBanner(true);
-  };
+  }, [evaluatedOffer, onAddOfferFromEstimate]);
 
   return (
     <section id="home-estimator" className="space-y-4 scroll-mt-20">
@@ -140,7 +143,7 @@ export function QuickEstimatorCard({
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Left Studio Column */}
-        <div className="xl:col-span-7 glass-panel rounded-3xl p-5 sm:p-6 space-y-5 overflow-x-hidden">
+        <div className="xl:col-span-7 glass-panel rounded-3xl p-5 sm:p-6 space-y-5 overflow-x-clip">
           <div className="space-y-3">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--text-muted)]">
@@ -318,15 +321,7 @@ export function QuickEstimatorCard({
             onUpdateExtraExpense={handleUpdateExtraExpense}
             onRemoveExtraExpense={handleRemoveExtraExpense}
             onNavigateTab={onNavigateTab}
-            onSelectStep={(tab) => {
-              setEstTab(tab);
-              if (typeof document !== 'undefined') {
-                const topEl = document.getElementById('quick-estimator-steps-top');
-                if (topEl && topEl.getBoundingClientRect().top < 80) {
-                  topEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
-              }
-            }}
+            onSelectStep={setEstTab}
           />
         </div>
 
