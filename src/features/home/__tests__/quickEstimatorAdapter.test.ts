@@ -1,11 +1,15 @@
+import * as React from 'react';
 import { describe, expect, it } from 'vitest';
+import { renderToString } from 'react-dom/server';
 import {
   DEFAULT_ESTIMATE,
   ZERO_ESTIMATE,
   evaluateQuickEstimate,
   type QuickEstimateInputs,
 } from '@/features/home/quickEstimatorAdapter';
+import { QuickEstimatorSteps } from '@/features/home/components/QuickEstimatorSteps';
 import { formatCurrency } from '@/utils/formatters';
+import type { CurrencyFormatterHelpers } from '@/shared/hooks/useCurrencyFormatter';
 
 describe('quickEstimatorAdapter parity with PropValue calculation engines', () => {
   it('matches DEFAULT_ESTIMATE exact baseline totals & formatted INR strings', () => {
@@ -71,5 +75,54 @@ describe('quickEstimatorAdapter parity with PropValue calculation engines', () =
     expect(calc.grandTotal).toBe(9982500 + 1147500 + 314700);
     expect(calc.eligibleLoanBase).toBe(9982500 + 459000 + 164700 + 100000);
     expect(calc.unfinancedCharges).toBe(688500 + 50000);
+  });
+
+  it('keeps inner scroll chained to page (overscroll-auto) with sticky footer & meets fast evaluation benchmark', () => {
+    const start = performance.now();
+    for (let i = 0; i < 500; i++) {
+      evaluateQuickEstimate(DEFAULT_ESTIMATE, 2130000, 200000);
+    }
+    const elapsedMs = performance.now() - start;
+    expect(elapsedMs).toBeLessThan(200);
+
+    const { calc } = evaluateQuickEstimate(DEFAULT_ESTIMATE, 2130000, 200000);
+    const formatter: CurrencyFormatterHelpers = {
+      currency: 'INR',
+      numberingSystem: 'indian',
+      symbol: '₹',
+      rateInr: 1,
+      fmt: (v) => formatCurrency(v, 'INR', 'indian'),
+      fmtCompact: (v) => formatCurrency(v, 'INR', 'indian', { compact: true }),
+      fmtNumber: (v) => v.toLocaleString('en-IN'),
+      fmtPercent: (v, d = 1) => `${v.toFixed(d)}%`,
+      toInputDisplay: (v) => v,
+      fromInputDisplay: (v) => v,
+    };
+    const html = renderToString(
+      React.createElement(QuickEstimatorSteps, {
+        activeTab: 'addons',
+        inputs: DEFAULT_ESTIMATE,
+        calc,
+        formatter,
+        accountsSummary: {
+          grossBalance: 2130000,
+          includedCount: 1,
+          emergencyReserve: 0,
+          usableCash: 2130000,
+          totalAlreadyPaid: 200000,
+          paidCount: 1,
+        },
+        onUpdateField: () => {},
+        onAddExtraExpense: () => {},
+        onUpdateExtraExpense: () => {},
+        onRemoveExtraExpense: () => {},
+        onNavigateTab: () => {},
+        onSelectStep: () => {},
+      })
+    );
+    expect(html).toContain('overscroll-auto');
+    expect(html).not.toContain('overscroll-contain');
+    expect(html).toContain('sticky');
+    expect(html).toContain('estimator-step-footer');
   });
 });

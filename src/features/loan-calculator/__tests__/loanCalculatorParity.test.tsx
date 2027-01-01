@@ -18,6 +18,7 @@ import {
   BankRatesDirectorySection,
   LoanCalculatorView,
   LoanDocumentsChargesSection,
+  LoanEligibilitySection,
   LoanInputsPanel,
   LoanScenariosCompare,
   LoanStrategiesCard,
@@ -25,8 +26,14 @@ import {
   LoanTaxPlannerSection,
   PrepaymentManager,
   PropertyValuationCard,
+  RepoRateSection,
+  buildMonthlyHistoricalSeries,
+  calculateBankWiseEligibilities,
+  calculateLoanEligibility,
+  computeBankRepoTransmission,
   estimateBankLoanCharges,
   filterBanksBySector,
+  lookupRepoRateOnDate,
   resolveBankCibilRate,
 } from '@/features/loan-calculator';
 import { formatCurrency } from '@/utils/formatters';
@@ -188,13 +195,15 @@ describe('Phase D: loan-calculator modularization & parity', () => {
   it('renders LoanCalculatorView wrapper cleanly', () => {
     const html = renderToString(<LoanCalculatorView currency="INR" numberingSystem="indian" />);
     expect(html).toContain('Home Loan Calculator');
+    expect(html).toContain('Loan Eligibility');
     expect(html).toContain('Bank-Wise Interest Rates');
+    expect(html).toContain('RBI Repo Rate');
     expect(html).toContain('Loan Documents');
     expect(html).toContain('2. Loan Summary Dashboard');
     expect(html).toContain('Amortization Schedule');
   });
 
-  it('filters PSU vs Private banks, resolves CIBIL tier rates, and computes HDFC & bank loan charges accurately', () => {
+  it('filters PSU vs Private banks, resolves granular & custom CIBIL tier rates, calculates eligibility, and estimates charges', () => {
     const psuBanks = filterBanksBySector('psu');
     const privateBanks = filterBanksBySector('private');
     expect(psuBanks.length).toBeGreaterThanOrEqual(5);
@@ -203,10 +212,42 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(privateBanks.every((b) => b.sector === 'private')).toBe(true);
 
     const hdfcBest = resolveBankCibilRate('hdfc', '800_plus');
-    const hdfcFair = resolveBankCibilRate('hdfc', '650_699');
+    const hdfcMid = resolveBankCibilRate('hdfc', '780_799');
+    const hdfcCustomNtc = resolveBankCibilRate('hdfc', 'custom', -1);
+    const hdfcLow = resolveBankCibilRate('hdfc', 'below_700');
     expect(hdfcBest?.ratePercent).toBe(8.6);
-    expect(hdfcFair?.ratePercent).toBe(9.95);
-    expect(hdfcFair!.ratePercent).toBeGreaterThan(hdfcBest!.ratePercent);
+    expect(hdfcMid?.ratePercent).toBe(8.7);
+    expect(hdfcCustomNtc?.ratePercent).toBe(8.8);
+    expect(hdfcLow?.ratePercent).toBe(10.25);
+    expect(hdfcLow!.ratePercent).toBeGreaterThan(hdfcBest!.ratePercent);
+
+    // Eligibility FOIR + RBI LTV cap checks
+    const incomeOnlyElig = calculateLoanEligibility({
+      monthlyNetIncome: 200000,
+      coApplicantMonthlyIncome: 0,
+      existingMonthlyEmis: 10000,
+      foirPercent: 55,
+      annualInterestRatePercent: 8.5,
+      tenureYears: 20,
+      propertyValue: 0,
+    });
+    expect(incomeOnlyElig.netAvailableEmi).toBe(100000);
+    expect(incomeOnlyElig.foirMaxLoanAmount).toBeGreaterThan(11000000);
+    expect(incomeOnlyElig.limitingFactor).toBe('income_foir');
+
+    const ltvCappedElig = calculateLoanEligibility({
+      monthlyNetIncome: 300000,
+      coApplicantMonthlyIncome: 0,
+      existingMonthlyEmis: 0,
+      foirPercent: 55,
+      annualInterestRatePercent: 8.5,
+      tenureYears: 20,
+      propertyValue: 10000000, // 75% RBI LTV cap = ₹75,00,000
+    });
+    expect(ltvCappedElig.rbiLtvMaxPercent).toBe(75);
+    expect(ltvCappedElig.maxEligibleLoanAmount).toBe(7500000);
+    expect(ltvCappedElig.requiredOwnContribution).toBe(2500000);
+    expect(ltvCappedElig.limitingFactor).toBe('property_ltv');
 
     // HDFC 0.50% salaried processing fee + 18% GST + ₹100 CERSAI + 18% GST + ₹6,000 legal/tech + 0.2% MODT on ₹50L
     const hdfcCharges = estimateBankLoanCharges({
@@ -234,13 +275,47 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(sbiCharges.processingFeeExGst).toBe(12000);
     expect(sbiCharges.processingFeeGst).toBe(2160);
 
+    // Bank-wise eligibility comparison using Gross Annual Income
+    const bankWiseAll = calculateBankWiseEligibilities({
+      sector: 'all',
+      cibilRange: '780_799',
+      employmentType: 'salaried',
+      grossAnnualIncome: 2400000, // ₹2L/mo equivalent
+      coApplicantGrossAnnualIncome: 0,
+      existingMonthlyEmis: 0,
+      tenureYears: 20,
+      propertyValue: 0,
+    });
+    expect(bankWiseAll.length).toBeGreaterThanOrEqual(10);
+    const sbiRow = bankWiseAll.find((r) => r.bank.id === 'sbi')!;
+    const hdfcRow = bankWiseAll.find((r) => r.bank.id === 'hdfc')!;
+    expect(sbiRow.foirUsedPercent).toBe(60);
+    expect(hdfcRow.foirUsedPercent).toBe(55);
+    expect(sbiRow.eligibility.maxEligibleLoanAmount).toBeGreaterThan(
+      hdfcRow.eligibility.maxEligibleLoanAmount
+    );
+
+    const eligHtml = renderToString(
+      <LoanEligibilitySection
+        defaultInterestRatePercent={8.5}
+        defaultTenureYears={20}
+        currentLoanAmount={7500000}
+        currency="INR"
+        fmt={fmt}
+        onApplyEligibleLoan={() => {}}
+      />
+    );
+    expect(eligHtml).toContain('Home Loan Eligibility Calculator');
+    expect(eligHtml).toContain('Primary Gross Annual Income');
+    expect(eligHtml).toContain('Bank-Wise Loan Eligibility Comparison');
+
     const bankDirHtml = renderToString(
       <BankRatesDirectorySection
         loanAmount={7500000}
         tenureYears={20}
         selectedBankId="hdfc"
-        selectedCibilRange="750_799"
-        activeRatePercent={8.75}
+        selectedCibilRange="750_779"
+        activeRatePercent={8.8}
         currency="INR"
         fmt={fmt}
         onApplyBankRate={() => {}}
@@ -262,5 +337,51 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(docsHtml).toContain('HDFC Bank Official Charges Guide');
     expect(docsHtml).toContain('Required Home Loan Document Checklist');
     expect(docsHtml).toContain('homeloans.hdfc.bank.in');
+  });
+
+  it('provides 36-year RBI repo rate history, specific-date forecast lookup, EBLR transmission, and SSR-safe chart section', () => {
+    const monthlyHistory = buildMonthlyHistoricalSeries();
+    expect(monthlyHistory.length).toBeGreaterThanOrEqual(440); // 1990-2026 = 444 months
+    expect(monthlyHistory[0].time).toBe('1990-01-01');
+    expect(monthlyHistory[0].value).toBe(10.0);
+
+    // Exact historical lookup checks
+    expect(lookupRepoRateOnDate('1992-01-01').ratePercent).toBe(12.0);
+    expect(lookupRepoRateOnDate('2020-06-01').ratePercent).toBe(4.0);
+    expect(lookupRepoRateOnDate('2023-03-01').ratePercent).toBe(6.5);
+    expect(lookupRepoRateOnDate('2026-12-15').ratePercent).toBe(6.0);
+    expect(lookupRepoRateOnDate('2026-12-15').isForecast).toBe(false);
+
+    // Specific future forecast date checks
+    const nextOneYearBaseline = lookupRepoRateOnDate('2028-01-01', 'baseline');
+    const nextOneYearEasing = lookupRepoRateOnDate('2028-01-01', 'easing');
+    const nextOneYearTightening = lookupRepoRateOnDate('2028-01-01', 'tightening');
+    expect(nextOneYearBaseline.isForecast).toBe(true);
+    expect(nextOneYearEasing.ratePercent).toBeLessThan(nextOneYearBaseline.ratePercent);
+    expect(nextOneYearTightening.ratePercent).toBeGreaterThan(nextOneYearBaseline.ratePercent);
+
+    // Bank transmission math (+50 bps repo change lifts SBI starting 8.00% -> 8.50%)
+    const transmission = computeBankRepoTransmission({
+      projectedRepoRate: 6.5,
+      loanAmount: 7500000,
+      tenureYears: 20,
+    });
+    const sbiRow = transmission.find((r) => r.bankId === 'sbi')!;
+    expect(sbiRow.currentStartingRate).toBe(8.0);
+    expect(sbiRow.projectedStartingRate).toBe(8.5);
+    expect(sbiRow.monthlyEmiDelta).toBeGreaterThan(0);
+
+    const repoHtml = renderToString(
+      <RepoRateSection
+        loanAmount={7500000}
+        tenureYears={20}
+        currency="INR"
+        fmt={fmt}
+        onSimulateRateInCalculator={() => {}}
+      />
+    );
+    expect(repoHtml).toContain('RBI Repo Rate Terminal');
+    expect(repoHtml).toContain('Specific Date Repo Rate');
+    expect(repoHtml).toContain('Bank-Wise EBLR Home Loan Impact');
   });
 });

@@ -29,13 +29,20 @@ import { AmortizationTables } from '@/features/loan-calculator/AmortizationTable
 import { LoanScenariosCompare } from '@/features/loan-calculator/LoanScenariosCompare';
 import { BankRatesDirectorySection } from '@/features/loan-calculator/BankRatesDirectorySection';
 import { LoanDocumentsChargesSection } from '@/features/loan-calculator/LoanDocumentsChargesSection';
+import { LoanEligibilitySection } from '@/features/loan-calculator/LoanEligibilitySection';
 import { AdSlot } from '@/features/ads';
 
-type LoanSubView = 'calculator' | 'bank_rates' | 'docs_charges';
+type LoanSubView = 'calculator' | 'eligibility' | 'bank_rates' | 'repo_rate' | 'docs_charges';
 
 const LazyLoanChartsPanel = React.lazy(() =>
   import('@/features/loan-calculator/LoanChartsPanel').then((m) => ({
     default: m.LoanChartsPanel,
+  }))
+);
+
+const LazyRepoRateSection = React.lazy(() =>
+  import('@/features/loan-calculator/RepoRateSection').then((m) => ({
+    default: m.RepoRateSection,
   }))
 );
 
@@ -251,31 +258,87 @@ export function LoanCalculatorView({
               onChange={(val) => setSubView(val as LoanSubView)}
               tabs={[
                 { id: 'calculator', label: 'EMI & Tax Planner' },
+                { id: 'eligibility', label: 'Loan Eligibility' },
                 { id: 'bank_rates', label: 'Bank-Wise Interest Rates (PSU & Private)' },
+                { id: 'repo_rate', label: 'RBI Repo Rate & Forecast Chart' },
                 { id: 'docs_charges', label: 'Loan Documents & Est. Charges' },
               ]}
             />
           </div>
 
-          {subView === 'bank_rates' ? (
+          {subView === 'eligibility' ? (
+            <LoanEligibilitySection
+              defaultInterestRatePercent={activeScenario.annualInterestRatePercent}
+              defaultTenureYears={activeScenario.tenureYears}
+              defaultPropertyValue={activeScenario.totalPropertyValue}
+              currentLoanAmount={activeScenario.loanAmount}
+              selectedBankId={activeScenario.selectedBankId}
+              selectedCibilRange={activeScenario.selectedCibilRange}
+              customCibilScore={activeScenario.customCibilScore}
+              currency={currency}
+              fmt={fmt}
+              onApplyEligibleLoan={(
+                eligibleAmount,
+                appliedRate,
+                appliedTenure,
+                appliedBankId,
+                appliedCibilRange,
+                appliedCustomScore
+              ) => {
+                updateActiveScenario((prev) => ({
+                  ...prev,
+                  loanAmount: eligibleAmount,
+                  annualInterestRatePercent: appliedRate,
+                  tenureYears: appliedTenure,
+                  selectedBankId: appliedBankId ?? prev.selectedBankId,
+                  selectedCibilRange: appliedCibilRange ?? prev.selectedCibilRange,
+                  customCibilScore:
+                    appliedCustomScore !== undefined ? appliedCustomScore : prev.customCibilScore,
+                }));
+                setSubView('calculator');
+              }}
+            />
+          ) : subView === 'bank_rates' ? (
             <BankRatesDirectorySection
               loanAmount={activeScenario.loanAmount}
               tenureYears={activeScenario.tenureYears}
               selectedBankId={activeScenario.selectedBankId}
               selectedCibilRange={activeScenario.selectedCibilRange}
+              customCibilScore={activeScenario.customCibilScore}
               activeRatePercent={activeScenario.annualInterestRatePercent}
               currency={currency}
               fmt={fmt}
-              onApplyBankRate={(bank, cibilRange, ratePercent) => {
+              onApplyBankRate={(bank, cibilRange, ratePercent, customScore) => {
                 updateActiveScenario((prev) => ({
                   ...prev,
                   selectedBankId: bank.id,
                   selectedCibilRange: cibilRange,
+                  customCibilScore:
+                    customScore !== undefined ? customScore : prev.customCibilScore,
                   annualInterestRatePercent: ratePercent,
                 }));
                 setSubView('calculator');
               }}
             />
+          ) : subView === 'repo_rate' ? (
+            <React.Suspense
+              fallback={<LoadingFallback label="Loading interactive Repo Rate chart..." />}
+            >
+              <LazyRepoRateSection
+                loanAmount={activeScenario.loanAmount}
+                tenureYears={activeScenario.tenureYears}
+                currency={currency}
+                fmt={fmt}
+                onSimulateRateInCalculator={(projectedRate, bankId) => {
+                  updateActiveScenario((prev) => ({
+                    ...prev,
+                    annualInterestRatePercent: projectedRate,
+                    selectedBankId: bankId ?? prev.selectedBankId,
+                  }));
+                  setSubView('calculator');
+                }}
+              />
+            </React.Suspense>
           ) : subView === 'docs_charges' ? (
             <LoanDocumentsChargesSection
               loanAmount={activeScenario.loanAmount}

@@ -15,7 +15,13 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
+          if (
+            id.includes('lightweight-charts') ||
+            id.includes('recharts') ||
+            id.includes('d3-')
+          ) {
+            return 'vendor-charts';
+          }
           if (id.includes('maplibre-gl') || id.includes('topojson-client') || id.includes('world-atlas')) return 'vendor-maps';
           if (id.includes('jspdf') || id.includes('html2canvas')) return 'vendor-pdf';
           if (id.includes('xlsx')) return 'vendor-excel';

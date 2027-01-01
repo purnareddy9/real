@@ -88,12 +88,15 @@ export interface LoanTaxBenefitSummary {
 
 export type BankSectorFilter = 'all' | 'psu' | 'private';
 
-export type CibilScoreRangeId =
+export type CibilScoreTierId =
   | '800_plus'
-  | '750_799'
-  | '700_749'
-  | '650_699'
-  | 'below_650';
+  | '780_799'
+  | '750_779'
+  | '730_749'
+  | '700_729'
+  | 'below_700';
+
+export type CibilScoreRangeId = CibilScoreTierId | 'custom';
 
 export type BorrowerProfileType = 'salaried_sep' | 'self_employed_non_prof' | 'nri';
 
@@ -104,6 +107,7 @@ export interface LoanScenario {
   annualInterestRatePercent: number;
   selectedBankId?: string;
   selectedCibilRange?: CibilScoreRangeId;
+  customCibilScore?: number;
   tenureYears: number;
   manualEmiEnabled: boolean;
   manualEmiAmount: number;

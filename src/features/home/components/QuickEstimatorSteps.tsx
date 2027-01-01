@@ -43,7 +43,7 @@ const STEP_SEQUENCE: readonly { id: EstimatorTab; shortLabel: string }[] = [
   { id: 'loan', shortLabel: 'Loan & Cash' },
 ];
 
-export function QuickEstimatorSteps({
+export const QuickEstimatorSteps = React.memo(function QuickEstimatorSteps({
   activeTab,
   inputs,
   calc,
@@ -65,8 +65,15 @@ export function QuickEstimatorSteps({
       ? STEP_SEQUENCE[activeStepIdx + 1]
       : null;
 
+  const stepScrollRef = React.useRef<HTMLDivElement | null>(null);
   const touchStartRef = React.useRef<{ x: number; y: number; ignore: boolean } | null>(null);
   const [dragOffsetX, setDragOffsetX] = React.useState(0);
+
+  React.useEffect(() => {
+    if (stepScrollRef.current) {
+      stepScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
@@ -121,7 +128,6 @@ export function QuickEstimatorSteps({
 
   return (
     <div
-      key={activeTab}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -130,11 +136,17 @@ export function QuickEstimatorSteps({
         setDragOffsetX(0);
       }}
       style={dragOffsetX !== 0 ? { transform: `translate3d(${dragOffsetX}px, 0, 0)` } : undefined}
-      className="estimator-tab-panel touch-pan-y space-y-3 transition-transform duration-150 ease-out"
+      className="touch-pan-y space-y-3 transition-transform duration-150 ease-out"
     >
-      {/* Tab 1: Property Basics (Super Built-up Area, Base Price, Amenities) */}
-      {activeTab === 'basics' && (
-        <div className="glass-tile grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl p-4">
+      <div
+        key={activeTab}
+        ref={stepScrollRef}
+        data-testid="estimator-step-scroll"
+        className="estimator-tab-panel h-[min(350px,48dvh)] sm:h-[min(395px,54dvh)] overflow-y-auto overscroll-auto rounded-2xl"
+      >
+        {/* Tab 1: Property Basics (Super Built-up Area, Base Price, Amenities) */}
+        {activeTab === 'basics' && (
+          <div className="glass-tile min-h-full grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl p-4">
           <RangeField
             id="home-sft"
             label="Super Built-up Area"
@@ -248,7 +260,7 @@ export function QuickEstimatorSteps({
 
       {/* Tab 2: Add-on Charges (Floor #, Floor Rise Start, Floor Rising, Facing, Area-Based Corpus/Maint & + Add Expense) */}
       {activeTab === 'addons' && (
-        <div className="glass-tile space-y-4 rounded-2xl p-4">
+        <div className="glass-tile min-h-full space-y-4 rounded-2xl p-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
@@ -547,7 +559,7 @@ export function QuickEstimatorSteps({
 
       {/* Tab 3: Taxes & Registration */}
       {activeTab === 'taxes' && (
-        <div className="glass-tile grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl p-4">
+        <div className="glass-tile min-h-full grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl p-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <label htmlFor="home-gst" className="font-semibold text-[var(--text-primary)]">
@@ -707,7 +719,7 @@ export function QuickEstimatorSteps({
 
       {/* Tab 4: Loan & Cash Check */}
       {activeTab === 'loan' && (
-        <div className="glass-tile space-y-4 rounded-2xl p-4">
+        <div className="glass-tile min-h-full space-y-4 rounded-2xl p-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <label htmlFor="home-ltv" className="block text-xs font-semibold text-[var(--text-primary)]">
@@ -866,12 +878,13 @@ export function QuickEstimatorSteps({
           )}
         </div>
       )}
+      </div>
 
-      {/* Bottom Step Navigation Footer: Prev (left) · Dots 1/4 (center) · Next (right) on one row */}
-      <div className="space-y-1">
+      {/* Bottom Step Navigation Footer: sticky & anchored cleanly; overscroll-auto lets inner scroll chain to page */}
+      <div className="sticky bottom-20 sm:bottom-2 z-20 space-y-1">
         <div
           data-testid="estimator-step-footer"
-          className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)]/85 px-3 py-2 text-xs"
+          className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)]/92 backdrop-blur-md shadow-xs px-3 py-2 text-xs"
         >
           <button
             type="button"
@@ -939,4 +952,4 @@ export function QuickEstimatorSteps({
       </div>
     </div>
   );
-}
+});

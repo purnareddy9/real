@@ -1,4 +1,9 @@
-import type { BankSectorFilter, BorrowerProfileType, CibilScoreRangeId } from '@/types/loan';
+import type {
+  BankSectorFilter,
+  BorrowerProfileType,
+  CibilScoreRangeId,
+  CibilScoreTierId,
+} from '@/types/loan';
 
 export interface CibilRangeOption {
   id: CibilScoreRangeId;
@@ -17,7 +22,7 @@ export interface BankHomeLoanProfile {
   benchmarkType: string;
   startingRatePercent: number;
   endingRatePercent: number;
-  ratesByCibil: Record<CibilScoreRangeId, number>;
+  ratesByCibil: Record<CibilScoreTierId, number>;
   processingFeePercentSalaried: number;
   processingFeePercentSelfEmployed: number;
   processingFeeMinInr: number;
@@ -43,46 +48,121 @@ export interface BankChargeEstimate {
   notes: string[];
 }
 
+export interface LoanEligibilityInput {
+  monthlyNetIncome: number;
+  coApplicantMonthlyIncome: number;
+  existingMonthlyEmis: number;
+  foirPercent: number;
+  annualInterestRatePercent: number;
+  tenureYears: number;
+  propertyValue: number;
+}
+
+export interface LoanEligibilityResult {
+  totalMonthlyIncome: number;
+  grossAffordableEmi: number;
+  netAvailableEmi: number;
+  foirMaxLoanAmount: number;
+  rbiLtvMaxPercent: number | null;
+  ltvMaxLoanAmount: number | null;
+  maxEligibleLoanAmount: number;
+  limitingFactor: 'income_foir' | 'property_ltv' | 'none';
+  requiredOwnContribution: number | null;
+}
+
+/**
+ * Granular Indian bank home loan CIBIL pricing brackets aligned with standard
+ * RBI Repo-linked pricing grids (800+, 780-799, 750-779 & NTC, 730-749, 700-729, <700)
+ * plus a Custom CIBIL Score option (-1 for NTC or 300-900).
+ */
 export const CIBIL_SCORE_RANGES: CibilRangeOption[] = [
   {
     id: '800_plus',
-    label: '800+ (Excellent · Best Floor Rate)',
+    label: '800 & Above (Excellent · Best Prime Tier)',
     shortLabel: '800+',
-    tierDescription: 'Lowest lender floor rates & fastest sanction',
+    tierDescription: 'Lowest repo-linked floor & negotiated prime bracket',
   },
   {
-    id: '750_799',
-    label: '750 – 799 (Very Good · Prime Tier)',
-    shortLabel: '750–799',
-    tierDescription: 'Prime card rate with minimal or zero spread',
+    id: '780_799',
+    label: '780 – 799 (Prime Plus Tier)',
+    shortLabel: '780–799',
+    tierDescription: 'Near-floor prime spread (+0.10% over 800+)',
   },
   {
-    id: '700_749',
-    label: '700 – 749 (Good · Standard Tier)',
-    shortLabel: '700–749',
-    tierDescription: 'Typical +0.15% to +0.35% risk spread above floor',
+    id: '750_779',
+    label: '750 – 779 & NTC (-1) (Prime Standard)',
+    shortLabel: '750–779 / NTC',
+    tierDescription: 'Standard prime & New-to-Credit (CIBIL -1) pricing tier',
   },
   {
-    id: '650_699',
-    label: '650 – 699 (Fair · Higher Spread)',
-    shortLabel: '650–699',
-    tierDescription: 'Significant risk spread (+1.00% to +1.75%) or higher margin',
+    id: '730_749',
+    label: '730 – 749 (Good · Moderate Spread)',
+    shortLabel: '730–749',
+    tierDescription: 'Moderate spread (+0.30% to +0.55% over base floor)',
   },
   {
-    id: 'below_650',
-    label: 'Below 650 (Low Credit · Upper / HFC Slab)',
-    shortLabel: '<650',
-    tierDescription: 'Strict underwriting / upper bank or HFC range',
+    id: '700_729',
+    label: '700 – 729 (Fair · Standard Risk Spread)',
+    shortLabel: '700–729',
+    tierDescription: 'Higher bureau spread (+0.60% to +0.95% over floor)',
+  },
+  {
+    id: 'below_700',
+    label: 'Below 700 (Sub-700 · Higher Risk Tier)',
+    shortLabel: '<700',
+    tierDescription: 'Maximum commercial risk spread / tighter LTV',
+  },
+  {
+    id: 'custom',
+    label: 'Custom CIBIL Score (Enter 300–900 or -1 NTC)',
+    shortLabel: 'Custom',
+    tierDescription: 'Enter your exact bureau score (-1 for NTC, 300–900)',
   },
 ];
 
+export function mapCustomCibilScoreToTier(score?: number): CibilScoreTierId {
+  if (score === undefined || score === null || Number.isNaN(score)) {
+    return '750_779';
+  }
+  if (score === -1) return '750_779'; // NTC (-1) maps into 750-779 & NTC bracket per pricing grid
+  if (score >= 800) return '800_plus';
+  if (score >= 780) return '780_799';
+  if (score >= 750) return '750_779';
+  if (score >= 730) return '730_749';
+  if (score >= 700) return '700_729';
+  return 'below_700';
+}
+
 /**
- * Indicative India bank home loan ranges & processing fee structures.
- * Sources: Bank MITC schedules & aggregator benchmark disclosures verified 2026-12-30
- * including HDFC Bank (homeloans.hdfc.bank.in), SBI, BoB, PNB, Union Bank, Canara,
- * ICICI Bank, Axis Bank, Kotak Mahindra Bank, and Federal Bank.
- * Users should confirm final live repo-linked sanction spread directly with the lender.
+ * Normalizes both new granular CIBIL IDs and any legacy saved IDs from localStorage.
  */
+export function resolveEffectiveCibilTier(
+  rangeId?: string,
+  customScore?: number
+): CibilScoreTierId {
+  if (rangeId === 'custom') {
+    return mapCustomCibilScoreToTier(customScore);
+  }
+  switch (rangeId) {
+    case '800_plus':
+    case '780_799':
+    case '750_779':
+    case '730_749':
+    case '700_729':
+    case 'below_700':
+      return rangeId;
+    case '750_799':
+      return '780_799';
+    case '700_749':
+      return '730_749';
+    case '650_699':
+    case 'below_650':
+      return 'below_700';
+    default:
+      return '750_779';
+  }
+}
+
 export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
   {
     id: 'hdfc',
@@ -96,10 +176,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 13.45,
     ratesByCibil: {
       '800_plus': 8.6,
-      '750_799': 8.75,
-      '700_749': 9.0,
-      '650_699': 9.95,
-      below_650: 11.5,
+      '780_799': 8.7,
+      '750_779': 8.8,
+      '730_749': 9.15,
+      '700_729': 9.45,
+      below_700: 10.25,
     },
     processingFeePercentSalaried: 0.5,
     processingFeePercentSelfEmployed: 1.5,
@@ -125,10 +206,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 9.85,
     ratesByCibil: {
       '800_plus': 8.0,
-      '750_799': 8.15,
-      '700_749': 8.45,
-      '650_699': 9.15,
-      below_650: 9.85,
+      '780_799': 8.1,
+      '750_779': 8.2,
+      '730_749': 8.45,
+      '700_729': 8.75,
+      below_700: 9.35,
     },
     processingFeePercentSalaried: 0.35,
     processingFeePercentSelfEmployed: 0.35,
@@ -153,10 +235,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 10.0,
     ratesByCibil: {
       '800_plus': 7.85,
-      '750_799': 8.0,
-      '700_749': 8.35,
-      '650_699': 9.1,
-      below_650: 10.0,
+      '780_799': 7.95,
+      '750_779': 8.05,
+      '730_749': 8.35,
+      '700_729': 8.65,
+      below_700: 9.45,
     },
     processingFeePercentSalaried: 0.5,
     processingFeePercentSelfEmployed: 0.5,
@@ -181,10 +264,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 9.95,
     ratesByCibil: {
       '800_plus': 7.9,
-      '750_799': 8.05,
-      '700_749': 8.4,
-      '650_699': 9.2,
-      below_650: 9.95,
+      '780_799': 8.0,
+      '750_779': 8.1,
+      '730_749': 8.4,
+      '700_729': 8.75,
+      below_700: 9.5,
     },
     processingFeePercentSalaried: 0.5,
     processingFeePercentSelfEmployed: 0.5,
@@ -209,10 +293,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 10.25,
     ratesByCibil: {
       '800_plus': 7.95,
-      '750_799': 8.1,
-      '700_749': 8.45,
-      '650_699': 9.3,
-      below_650: 10.25,
+      '780_799': 8.05,
+      '750_779': 8.15,
+      '730_749': 8.45,
+      '700_729': 8.85,
+      below_700: 9.6,
     },
     processingFeePercentSalaried: 0.35,
     processingFeePercentSelfEmployed: 0.35,
@@ -237,10 +322,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 10.1,
     ratesByCibil: {
       '800_plus': 7.9,
-      '750_799': 8.05,
-      '700_749': 8.4,
-      '650_699': 9.25,
-      below_650: 10.1,
+      '780_799': 8.0,
+      '750_779': 8.1,
+      '730_749': 8.4,
+      '700_729': 8.8,
+      below_700: 9.55,
     },
     processingFeePercentSalaried: 0.5,
     processingFeePercentSelfEmployed: 0.5,
@@ -265,10 +351,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 11.5,
     ratesByCibil: {
       '800_plus': 8.45,
-      '750_799': 8.75,
-      '700_749': 9.1,
-      '650_699': 9.95,
-      below_650: 11.5,
+      '780_799': 8.6,
+      '750_779': 8.75,
+      '730_749': 9.1,
+      '700_729': 9.45,
+      below_700: 10.2,
     },
     processingFeePercentSalaried: 0.5,
     processingFeePercentSelfEmployed: 1.0,
@@ -293,10 +380,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 11.0,
     ratesByCibil: {
       '800_plus': 8.4,
-      '750_799': 8.65,
-      '700_749': 9.0,
-      '650_699': 9.85,
-      below_650: 11.0,
+      '780_799': 8.55,
+      '750_779': 8.7,
+      '730_749': 9.0,
+      '700_729': 9.35,
+      below_700: 10.1,
     },
     processingFeePercentSalaried: 1.0,
     processingFeePercentSelfEmployed: 1.0,
@@ -321,10 +409,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 10.5,
     ratesByCibil: {
       '800_plus': 8.1,
-      '750_799': 8.35,
-      '700_749': 8.7,
-      '650_699': 9.55,
-      below_650: 10.5,
+      '780_799': 8.25,
+      '750_779': 8.4,
+      '730_749': 8.75,
+      '700_729': 9.15,
+      below_700: 9.85,
     },
     processingFeePercentSalaried: 0.5,
     processingFeePercentSelfEmployed: 1.5,
@@ -349,10 +438,11 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 10.5,
     ratesByCibil: {
       '800_plus': 7.9,
-      '750_799': 8.15,
-      '700_749': 8.55,
-      '650_699': 9.4,
-      below_650: 10.5,
+      '780_799': 8.05,
+      '750_779': 8.2,
+      '730_749': 8.6,
+      '700_729': 9.0,
+      below_700: 9.75,
     },
     processingFeePercentSalaried: 0.5,
     processingFeePercentSelfEmployed: 0.5,
@@ -366,6 +456,145 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     lastVerifiedDate: '2026-12-30',
   },
 ];
+
+export interface BankUnderwritingNorms {
+  salariedFoirPercent: number;
+  selfEmployedFoirPercent: number;
+  maxTenureYears: number;
+  eligibilityNote: string;
+}
+
+export const BANK_UNDERWRITING_NORMS: Record<string, BankUnderwritingNorms> = {
+  sbi: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: up to 60% FOIR (higher slabs up to 65%–70% for high-income salaried)',
+  },
+  union: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% FOIR on gross/net monthly qualifying income',
+  },
+  bob: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% FOIR; Baroda Home Loan Advantage tiers may differ',
+  },
+  pnb: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% standard FOIR cap for salaried borrowers',
+  },
+  canara: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% standard FOIR up to 30 yrs (age <= 70/75)',
+  },
+  hdfc: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Private prime norm: ~55% FOIR salaried / ~50% self-employed ITR computation',
+  },
+  icici: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Private prime norm: ~55% FOIR salaried / ~50% self-employed',
+  },
+  axis: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Private prime norm: ~55% FOIR; higher multiplier programs optional for prime CIBIL',
+  },
+  kotak: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 25,
+    eligibilityNote: 'Private norm: ~55% FOIR; typical up to 25 yrs standard salaried tenure',
+  },
+  federal: {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Private norm: ~55% FOIR salaried / ~50% self-employed',
+  },
+};
+
+export function getBankUnderwritingFoir(bankId?: string): BankUnderwritingNorms {
+  const norms = (bankId && BANK_UNDERWRITING_NORMS[bankId]) || {
+    salariedFoirPercent: 55,
+    selfEmployedFoirPercent: 50,
+    maxTenureYears: 30,
+    eligibilityNote: 'Standard indicative Indian banking FOIR benchmark',
+  };
+  return norms;
+}
+
+export interface BankEligibilityComparisonRow {
+  bank: BankHomeLoanProfile;
+  applicableRatePercent: number;
+  foirUsedPercent: number;
+  effectiveTenureYears: number;
+  eligibility: LoanEligibilityResult;
+}
+
+export function calculateBankWiseEligibilities(params: {
+  sector: BankSectorFilter;
+  cibilRange: CibilScoreRangeId | string;
+  customCibilScore?: number;
+  employmentType: 'salaried' | 'self_employed';
+  grossAnnualIncome: number;
+  coApplicantGrossAnnualIncome: number;
+  existingMonthlyEmis: number;
+  tenureYears: number;
+  propertyValue: number;
+  foirOverridePercent?: number | null;
+}): BankEligibilityComparisonRow[] {
+  const tier = resolveEffectiveCibilTier(params.cibilRange, params.customCibilScore);
+  const monthlyIncome = Math.max(0, (params.grossAnnualIncome || 0) / 12);
+  const coAppMonthly = Math.max(0, (params.coApplicantGrossAnnualIncome || 0) / 12);
+  const banks = filterBanksBySector(params.sector, false);
+
+  return banks.map((bank) => {
+    const norms = getBankUnderwritingFoir(bank.id);
+    const defaultFoir =
+      params.employmentType === 'salaried'
+        ? norms.salariedFoirPercent
+        : norms.selfEmployedFoirPercent;
+    const foirUsedPercent =
+      params.foirOverridePercent && params.foirOverridePercent > 0
+        ? params.foirOverridePercent
+        : defaultFoir;
+    const effectiveTenureYears = Math.min(
+      Math.max(1, params.tenureYears || 20),
+      norms.maxTenureYears
+    );
+    const applicableRatePercent = bank.ratesByCibil[tier] ?? bank.startingRatePercent;
+    const eligibility = calculateLoanEligibility({
+      monthlyNetIncome: monthlyIncome,
+      coApplicantMonthlyIncome: coAppMonthly,
+      existingMonthlyEmis: params.existingMonthlyEmis,
+      foirPercent: foirUsedPercent,
+      annualInterestRatePercent: applicableRatePercent,
+      tenureYears: effectiveTenureYears,
+      propertyValue: params.propertyValue,
+    });
+    return {
+      bank,
+      applicableRatePercent,
+      foirUsedPercent,
+      effectiveTenureYears,
+      eligibility,
+    };
+  });
+}
 
 export function filterBanksBySector(
   sector: BankSectorFilter,
@@ -385,12 +614,14 @@ export function getBankById(bankId?: string): BankHomeLoanProfile | undefined {
 
 export function resolveBankCibilRate(
   bankId?: string,
-  cibilRange: CibilScoreRangeId = '750_799'
-): { bank: BankHomeLoanProfile; ratePercent: number } | null {
+  cibilRange: CibilScoreRangeId | string = '750_779',
+  customCibilScore?: number
+): { bank: BankHomeLoanProfile; ratePercent: number; effectiveTier: CibilScoreTierId } | null {
   const bank = getBankById(bankId);
   if (!bank) return null;
-  const ratePercent = bank.ratesByCibil[cibilRange] ?? bank.startingRatePercent;
-  return { bank, ratePercent };
+  const effectiveTier = resolveEffectiveCibilTier(cibilRange, customCibilScore);
+  const ratePercent = bank.ratesByCibil[effectiveTier] ?? bank.startingRatePercent;
+  return { bank, ratePercent, effectiveTier };
 }
 
 export function computeMonthlyEmiForRate(
@@ -404,6 +635,73 @@ export function computeMonthlyEmiForRate(
   if (monthlyRate <= 0) return Math.round(loanAmount / totalMonths);
   const factor = Math.pow(1 + monthlyRate, totalMonths);
   return Math.round((loanAmount * monthlyRate * factor) / (factor - 1));
+}
+
+/**
+ * Computes FOIR (Fixed Obligation-to-Income Ratio) + RBI LTV home loan eligibility.
+ * RBI LTV guidelines: up to 90% (loan <= ₹30L), 80% (₹30L–₹75L), 75% (> ₹75L).
+ */
+export function calculateLoanEligibility(
+  input: LoanEligibilityInput
+): LoanEligibilityResult {
+  const totalMonthlyIncome = Math.max(
+    0,
+    (input.monthlyNetIncome || 0) + (input.coApplicantMonthlyIncome || 0)
+  );
+  const foirRatio = Math.min(80, Math.max(20, input.foirPercent || 50)) / 100;
+  const grossAffordableEmi = Math.round(totalMonthlyIncome * foirRatio);
+  const netAvailableEmi = Math.max(0, grossAffordableEmi - Math.max(0, input.existingMonthlyEmis || 0));
+
+  const months = Math.max(12, Math.round((input.tenureYears || 20) * 12));
+  const monthlyRate = Math.max(0, input.annualInterestRatePercent || 0) / 12 / 100;
+
+  let foirMaxLoanAmount = 0;
+  if (netAvailableEmi > 0) {
+    if (monthlyRate <= 0) {
+      foirMaxLoanAmount = Math.round(netAvailableEmi * months);
+    } else {
+      const factor = Math.pow(1 + monthlyRate, months);
+      foirMaxLoanAmount = Math.round(
+        netAvailableEmi * ((factor - 1) / (monthlyRate * factor))
+      );
+    }
+  }
+
+  const propertyVal = Math.max(0, input.propertyValue || 0);
+  let rbiLtvMaxPercent: number | null = null;
+  let ltvMaxLoanAmount: number | null = null;
+  if (propertyVal > 0) {
+    if (propertyVal <= 3000000) rbiLtvMaxPercent = 90;
+    else if (propertyVal <= 7500000) rbiLtvMaxPercent = 80;
+    else rbiLtvMaxPercent = 75;
+    ltvMaxLoanAmount = Math.round((propertyVal * rbiLtvMaxPercent) / 100);
+  }
+
+  let maxEligibleLoanAmount = foirMaxLoanAmount;
+  let limitingFactor: LoanEligibilityResult['limitingFactor'] =
+    foirMaxLoanAmount > 0 ? 'income_foir' : 'none';
+
+  if (ltvMaxLoanAmount !== null && ltvMaxLoanAmount > 0) {
+    if (foirMaxLoanAmount === 0 || ltvMaxLoanAmount < foirMaxLoanAmount) {
+      maxEligibleLoanAmount = Math.min(foirMaxLoanAmount, ltvMaxLoanAmount);
+      limitingFactor = foirMaxLoanAmount > 0 ? 'property_ltv' : 'none';
+    }
+  }
+
+  const requiredOwnContribution =
+    propertyVal > 0 ? Math.max(0, propertyVal - maxEligibleLoanAmount) : null;
+
+  return {
+    totalMonthlyIncome,
+    grossAffordableEmi,
+    netAvailableEmi,
+    foirMaxLoanAmount,
+    rbiLtvMaxPercent,
+    ltvMaxLoanAmount,
+    maxEligibleLoanAmount,
+    limitingFactor,
+    requiredOwnContribution,
+  };
 }
 
 export function estimateBankLoanCharges(params: {

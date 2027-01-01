@@ -21,6 +21,7 @@
     "clsx": "^2.1.1",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
+    "lightweight-charts": "^5.4.0",
     "lucide-react": "^1.91.0",
     "maplibre-gl": "^6.23.1",
     "react": "^19.3.1",
