@@ -4,6 +4,7 @@ export { LoanInputsPanel } from '@/features/loan-calculator/LoanInputsPanel';
 export { BankRatesDirectorySection } from '@/features/loan-calculator/BankRatesDirectorySection';
 export { LoanDocumentsChargesSection } from '@/features/loan-calculator/LoanDocumentsChargesSection';
 export { LoanEligibilitySection } from '@/features/loan-calculator/LoanEligibilitySection';
+export { SbiCampaignRateCard } from '@/features/loan-calculator/SbiCampaignRateCard';
 export { RepoRateSection } from '@/features/loan-calculator/RepoRateSection';
 export {
   CURRENT_RBI_REPO_DATE,
@@ -27,14 +28,17 @@ export { formatDurationYearsMonths } from '@/features/loan-calculator/utils/loan
 export {
   CIBIL_SCORE_RANGES,
   INDIAN_BANK_HOME_LOANS,
+  SBI_KHUSHIYON_CAMPAIGN,
   calculateBankWiseEligibilities,
   calculateLoanEligibility,
   computeMonthlyEmiForRate,
+  computeSbiEffectiveRate,
   estimateBankLoanCharges,
   filterBanksBySector,
   getBankById,
   getBankUnderwritingFoir,
   mapCustomCibilScoreToTier,
+  mapScoreToSbiSlab,
   resolveBankCibilRate,
   resolveEffectiveCibilTier,
 } from '@/features/loan-calculator/data/indianBankRates';

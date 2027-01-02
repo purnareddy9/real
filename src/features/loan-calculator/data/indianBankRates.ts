@@ -203,25 +203,27 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     isMajor: true,
     benchmarkType: 'EBLR (RBI Repo)',
     startingRatePercent: 8.0,
-    endingRatePercent: 9.85,
+    endingRatePercent: 9.3,
     ratesByCibil: {
       '800_plus': 8.0,
-      '780_799': 8.1,
-      '750_779': 8.2,
-      '730_749': 8.45,
-      '700_729': 8.75,
-      below_700: 9.35,
+      '780_799': 8.25,
+      '750_779': 8.35,
+      '730_749': 8.55,
+      '700_729': 8.55,
+      below_700: 9.0,
     },
     processingFeePercentSalaried: 0.35,
     processingFeePercentSelfEmployed: 0.35,
-    processingFeeMinInr: 3000,
-    processingFeeMaxInr: 12000,
-    processingFeeSummary: '0.35% of loan amount + GST (Min ₹3,000 · Max ₹12,000 + GST; campaign waivers apply)',
+    processingFeeMinInr: 5000,
+    processingFeeMaxInr: 7500,
+    processingFeeSummary:
+      'Campaign (Oct–Dec 2026): 50% waiver · Min ₹5,000 + 18% GST · Max ₹7,500 + GST (Salaried) / ₹9,000 + GST (Non-Salaried)',
     prepaymentPolicy: 'Zero prepayment / foreclosure penalty on floating-rate individual home loans.',
-    concessionNote: 'Women borrowers & Privilege/Shaurya/Green home schemes may carry 0.05%–0.10% concession.',
-    sourceName: 'SBI Home Loan EBLR Card / Market Benchmark',
+    concessionNote:
+      'Khushiyon Ka Tyohar (disburse by 15.01.2027): Women -0.05%, Takeover/Resale/Ready-to-Move -0.05%, Non-Salaried +10 bps, Maxgain OD +50 bps, CRE +75/+100 bps.',
+    sourceName: "SBI Home Loan Rate Card · Festive Campaign 'Khushiyon Ka Tyohar'",
     officialUrl: 'https://homeloans.sbi/',
-    lastVerifiedDate: '2026-12-30',
+    lastVerifiedDate: '2027-01-02',
   },
   {
     id: 'union',
@@ -612,6 +614,101 @@ export function getBankById(bankId?: string): BankHomeLoanProfile | undefined {
   return INDIAN_BANK_HOME_LOANS.find((bank) => bank.id === bankId);
 }
 
+export interface SbiCibilSlab {
+  id:
+    | 'gte_825'
+    | '780_824'
+    | '750_779'
+    | '700_749'
+    | '650_699'
+    | '550_649'
+    | '151_200'
+    | '101_150'
+    | 'ntc_minus_1';
+  cibilLabel: string;
+  regularSalariedRate: number;
+  festiveOfferRate: number | null;
+}
+
+export const SBI_KHUSHIYON_CAMPAIGN = {
+  title: "SBI Home Loan Interest Rates — Festive Campaign 'Khushiyon Ka Tyohar'",
+  period: 'Oct 2026 – Dec 2026 (Disburse RLMS-sanctioned proposals by 15.01.2027)',
+  policyNote: 'Revised rates: +50 bps as per latest RBI monetary policy',
+  concessionEligibleText:
+    '0.05% (5 bps) concession applicable — Takeover Home Loans (completed residential units only), Takeover of Top Up Loans along with HL Takeover, Ready-to-move Home Loans, Home Loans for Resale properties, Personal Loan Against Property.',
+  womenConcessionPercent: 0.05,
+  takeoverResaleConcessionPercent: 0.05,
+  nonSalariedMarkupPercent: 0.1, // +10 bps
+  maxgainOdMarkupPercent: 0.5, // +50 bps
+  creSalariedMarkupPercent: 0.75, // +75 bps
+  creNonSalariedMarkupPercent: 1.0, // +100 bps
+  processingFeeNote:
+    '50% of applicable Processing Fee, with minimum ₹5,000 + GST (18%). Applicable structure: Min ₹5,000 + GST | Max ₹7,500 + GST (Salaried) | Max ₹9,000 + GST (Non-Salaried).',
+  additionalNote:
+    'No additional concessions (Privilege, Shaurya, CSP, Tie-ups, Energy Efficient, etc.) over the above rates.',
+  slabs: [
+    { id: 'gte_825', cibilLabel: '>= 825', regularSalariedRate: 8.0, festiveOfferRate: null },
+    { id: '780_824', cibilLabel: '780 – 824', regularSalariedRate: 8.35, festiveOfferRate: 8.25 },
+    { id: '750_779', cibilLabel: '750 – 779', regularSalariedRate: 8.45, festiveOfferRate: 8.35 },
+    { id: '700_749', cibilLabel: '700 – 749', regularSalariedRate: 8.55, festiveOfferRate: null },
+    { id: '650_699', cibilLabel: '650 – 699', regularSalariedRate: 9.0, festiveOfferRate: null },
+    { id: '550_649', cibilLabel: '550 – 649', regularSalariedRate: 9.3, festiveOfferRate: null },
+    { id: '151_200', cibilLabel: '151 – 200', regularSalariedRate: 9.0, festiveOfferRate: null },
+    { id: '101_150', cibilLabel: '101 – 150', regularSalariedRate: 9.1, festiveOfferRate: null },
+    {
+      id: 'ntc_minus_1',
+      cibilLabel: 'No Score / -1',
+      regularSalariedRate: 8.65,
+      festiveOfferRate: null,
+    },
+  ] satisfies SbiCibilSlab[],
+} as const;
+
+export function mapScoreToSbiSlab(score?: number): SbiCibilSlab {
+  const s = score === undefined || score === null || Number.isNaN(score) ? 785 : score;
+  if (s === -1 || s < 101) return SBI_KHUSHIYON_CAMPAIGN.slabs[8]; // No Score/-1 -> 8.65%
+  if (s <= 150) return SBI_KHUSHIYON_CAMPAIGN.slabs[7]; // 101-150 -> 9.10%
+  if (s <= 200) return SBI_KHUSHIYON_CAMPAIGN.slabs[6]; // 151-200 -> 9.00%
+  if (s < 550) return SBI_KHUSHIYON_CAMPAIGN.slabs[5]; // <550 treated at 550-649 ceiling -> 9.30%
+  if (s <= 649) return SBI_KHUSHIYON_CAMPAIGN.slabs[5]; // 550-649 -> 9.30%
+  if (s <= 699) return SBI_KHUSHIYON_CAMPAIGN.slabs[4]; // 650-699 -> 9.00%
+  if (s <= 749) return SBI_KHUSHIYON_CAMPAIGN.slabs[3]; // 700-749 -> 8.55%
+  if (s <= 779) return SBI_KHUSHIYON_CAMPAIGN.slabs[2]; // 750-779 -> 8.45% / 8.35%
+  if (s <= 824) return SBI_KHUSHIYON_CAMPAIGN.slabs[1]; // 780-824 -> 8.35% / 8.25%
+  return SBI_KHUSHIYON_CAMPAIGN.slabs[0]; // >=825 -> 8.00%
+}
+
+export function computeSbiEffectiveRate(params: {
+  slabId: SbiCibilSlab['id'];
+  applyFestiveOffer?: boolean;
+  womenBorrower?: boolean;
+  takeoverOrReadyToMoveOrResale?: boolean;
+  nonSalaried?: boolean;
+  maxgainOd?: boolean;
+  isCreProperty?: boolean;
+}): number {
+  const slab =
+    SBI_KHUSHIYON_CAMPAIGN.slabs.find((s) => s.id === params.slabId) ??
+    SBI_KHUSHIYON_CAMPAIGN.slabs[1];
+  let rate =
+    params.applyFestiveOffer && slab.festiveOfferRate !== null
+      ? slab.festiveOfferRate
+      : slab.regularSalariedRate;
+
+  if (params.womenBorrower) rate -= SBI_KHUSHIYON_CAMPAIGN.womenConcessionPercent;
+  if (params.takeoverOrReadyToMoveOrResale) {
+    rate -= SBI_KHUSHIYON_CAMPAIGN.takeoverResaleConcessionPercent;
+  }
+  if (params.nonSalaried) rate += SBI_KHUSHIYON_CAMPAIGN.nonSalariedMarkupPercent;
+  if (params.maxgainOd) rate += SBI_KHUSHIYON_CAMPAIGN.maxgainOdMarkupPercent;
+  if (params.isCreProperty) {
+    rate += params.nonSalaried
+      ? SBI_KHUSHIYON_CAMPAIGN.creNonSalariedMarkupPercent
+      : SBI_KHUSHIYON_CAMPAIGN.creSalariedMarkupPercent;
+  }
+  return Number(Math.max(4.0, rate).toFixed(2));
+}
+
 export function resolveBankCibilRate(
   bankId?: string,
   cibilRange: CibilScoreRangeId | string = '750_779',
@@ -620,6 +717,11 @@ export function resolveBankCibilRate(
   const bank = getBankById(bankId);
   if (!bank) return null;
   const effectiveTier = resolveEffectiveCibilTier(cibilRange, customCibilScore);
+  if (bank.id === 'sbi' && cibilRange === 'custom' && customCibilScore !== undefined) {
+    const slab = mapScoreToSbiSlab(customCibilScore);
+    const ratePercent = slab.festiveOfferRate ?? slab.regularSalariedRate;
+    return { bank, ratePercent, effectiveTier };
+  }
   const ratePercent = bank.ratesByCibil[effectiveTier] ?? bank.startingRatePercent;
   return { bank, ratePercent, effectiveTier };
 }
@@ -734,10 +836,15 @@ export function estimateBankLoanCharges(params: {
       ? bank.processingFeePercentSalaried
       : bank.processingFeePercentSelfEmployed;
 
+  const maxCapInr =
+    bank.id === 'sbi' && params.borrowerProfile !== 'salaried_sep'
+      ? 9000
+      : bank.processingFeeMaxInr;
+
   let rawFee = Math.round((amount * feePct) / 100);
   rawFee = Math.max(rawFee, bank.processingFeeMinInr);
-  if (bank.processingFeeMaxInr !== null) {
-    rawFee = Math.min(rawFee, bank.processingFeeMaxInr);
+  if (maxCapInr !== null) {
+    rawFee = Math.min(rawFee, maxCapInr);
   }
 
   const processingFeeGst = Math.round(rawFee * 0.18);
@@ -758,7 +865,7 @@ export function estimateBankLoanCharges(params: {
     totalEstimatedChargesInr:
       rawFee + processingFeeGst + cersaiExGst + cersaiGst + legalAndTechnicalInr + modtStampDutyInr,
     notes: [
-      `Processing fee estimated at up to ${feePct}%${bank.processingFeeMaxInr ? ` (capped at ₹${bank.processingFeeMaxInr.toLocaleString('en-IN')})` : ''} + 18% GST.`,
+      `Processing fee estimated at up to ${feePct}%${maxCapInr ? ` (capped at ₹${maxCapInr.toLocaleString('en-IN')})` : ''} + 18% GST.`,
       `CERSAI statutory registration: ₹${cersaiExGst} + 18% GST (${amount <= 500000 ? 'loan ≤ ₹5L' : 'loan > ₹5L'}).`,
       'Legal title search & technical valuation are billed at actuals as per bank empanelled advocate/valuer.',
       'MODT / Equitable Mortgage stamp duty varies by Indian state (typically 0.1% – 0.5% on loan value).',

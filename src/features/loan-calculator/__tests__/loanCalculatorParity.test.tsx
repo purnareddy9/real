@@ -27,13 +27,16 @@ import {
   PrepaymentManager,
   PropertyValuationCard,
   RepoRateSection,
+  SbiCampaignRateCard,
   buildMonthlyHistoricalSeries,
   calculateBankWiseEligibilities,
   calculateLoanEligibility,
   computeBankRepoTransmission,
+  computeSbiEffectiveRate,
   estimateBankLoanCharges,
   filterBanksBySector,
   lookupRepoRateOnDate,
+  mapScoreToSbiSlab,
   resolveBankCibilRate,
 } from '@/features/loan-calculator';
 import { formatCurrency } from '@/utils/formatters';
@@ -264,7 +267,7 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(hdfcCharges.modtStampDutyInr).toBe(10000);
     expect(hdfcCharges.totalEstimatedChargesInr).toBe(45618);
 
-    // SBI 0.35% capped at ₹12,000 ex-GST for ₹75L
+    // SBI Khushiyon Ka Tyohar campaign 0.35% capped at ₹7,500 (salaried) & ₹9,000 (non-salaried) ex-GST
     const sbiCharges = estimateBankLoanCharges({
       bankId: 'sbi',
       loanAmountInr: 7500000,
@@ -272,8 +275,49 @@ describe('Phase D: loan-calculator modularization & parity', () => {
       legalAndTechnicalInr: 5000,
       modtStampPercent: 0,
     });
-    expect(sbiCharges.processingFeeExGst).toBe(12000);
-    expect(sbiCharges.processingFeeGst).toBe(2160);
+    expect(sbiCharges.processingFeeExGst).toBe(7500);
+    expect(sbiCharges.processingFeeGst).toBe(1350);
+
+    const sbiSenpCharges = estimateBankLoanCharges({
+      bankId: 'sbi',
+      loanAmountInr: 7500000,
+      borrowerProfile: 'self_employed_non_prof',
+      legalAndTechnicalInr: 5000,
+      modtStampPercent: 0,
+    });
+    expect(sbiSenpCharges.processingFeeExGst).toBe(9000);
+
+    // Exact SBI official 9-slab mapping + Khushiyon Ka Tyohar concessions/markups
+    expect(mapScoreToSbiSlab(830).regularSalariedRate).toBe(8.0);
+    expect(mapScoreToSbiSlab(790).festiveOfferRate).toBe(8.25);
+    expect(mapScoreToSbiSlab(760).festiveOfferRate).toBe(8.35);
+    expect(mapScoreToSbiSlab(125).regularSalariedRate).toBe(9.1);
+    expect(mapScoreToSbiSlab(-1).regularSalariedRate).toBe(8.65);
+
+    // 780-824 Festive 8.25% - Women 0.05% - Takeover/Resale 0.05% = 8.15%
+    expect(
+      computeSbiEffectiveRate({
+        slabId: '780_824',
+        applyFestiveOffer: true,
+        womenBorrower: true,
+        takeoverOrReadyToMoveOrResale: true,
+      })
+    ).toBe(8.15);
+
+    // 750-779 Card 8.45% + Non-Salaried 0.10% + Maxgain OD 0.50% + CRE Non-Salaried 1.00% = 10.05%
+    expect(
+      computeSbiEffectiveRate({
+        slabId: '750_779',
+        applyFestiveOffer: false,
+        nonSalaried: true,
+        maxgainOd: true,
+        isCreProperty: true,
+      })
+    ).toBe(10.05);
+
+    expect(renderToString(
+      <SbiCampaignRateCard loanAmount={7500000} tenureYears={20} fmt={fmt} onApplyBankRate={() => {}} />
+    )).toContain('Khushiyon Ka Tyohar');
 
     // Bank-wise eligibility comparison using Gross Annual Income
     const bankWiseAll = calculateBankWiseEligibilities({
