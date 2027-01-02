@@ -15,7 +15,10 @@ import { computeScenarioComparisons } from '@/features/loan-calculator/utils/sce
 import { formatDurationYearsMonths } from '@/features/loan-calculator/utils/loanFormatters';
 import {
   AmortizationTables,
+  BANK_COMPARISON_PROFILES,
+  BankComparisonPlatformSection,
   BankRatesDirectorySection,
+  DEFAULT_SCORECARD_WEIGHTS,
   LoanCalculatorView,
   LoanDocumentsChargesSection,
   LoanEligibilitySection,
@@ -31,8 +34,10 @@ import {
   buildMonthlyHistoricalSeries,
   calculateBankWiseEligibilities,
   calculateLoanEligibility,
+  calculateOverdraftInterestImpact,
   computeBankRepoTransmission,
   computeSbiEffectiveRate,
+  computeWeightedBankScores,
   estimateBankLoanCharges,
   filterBanksBySector,
   lookupRepoRateOnDate,
@@ -198,6 +203,7 @@ describe('Phase D: loan-calculator modularization & parity', () => {
   it('renders LoanCalculatorView wrapper cleanly', () => {
     const html = renderToString(<LoanCalculatorView currency="INR" numberingSystem="indian" />);
     expect(html).toContain('Home Loan Calculator');
+    expect(html).toContain('Compare 10 Banks');
     expect(html).toContain('Loan Eligibility');
     expect(html).toContain('Bank-Wise Interest Rates');
     expect(html).toContain('RBI Repo Rate');
@@ -267,7 +273,7 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(hdfcCharges.modtStampDutyInr).toBe(10000);
     expect(hdfcCharges.totalEstimatedChargesInr).toBe(45618);
 
-    // SBI Khushiyon Ka Tyohar campaign 0.35% capped at ₹7,500 (salaried) & ₹9,000 (non-salaried) ex-GST
+    // Standard SBI 0.35% capped at ₹12,000 ex-GST by default (no campaign auto-applied)
     const sbiCharges = estimateBankLoanCharges({
       bankId: 'sbi',
       loanAmountInr: 7500000,
@@ -275,30 +281,42 @@ describe('Phase D: loan-calculator modularization & parity', () => {
       legalAndTechnicalInr: 5000,
       modtStampPercent: 0,
     });
-    expect(sbiCharges.processingFeeExGst).toBe(7500);
-    expect(sbiCharges.processingFeeGst).toBe(1350);
+    expect(sbiCharges.processingFeeExGst).toBe(12000);
+    expect(sbiCharges.processingFeeGst).toBe(2160);
 
-    const sbiSenpCharges = estimateBankLoanCharges({
+    // Optional offer-waiver only applies when explicitly enabled
+    const sbiWaiverCharges = estimateBankLoanCharges({
       bankId: 'sbi',
       loanAmountInr: 7500000,
       borrowerProfile: 'self_employed_non_prof',
       legalAndTechnicalInr: 5000,
       modtStampPercent: 0,
+      applySbiOfferWaiver: true,
     });
-    expect(sbiSenpCharges.processingFeeExGst).toBe(9000);
+    expect(sbiWaiverCharges.processingFeeExGst).toBe(9000);
 
-    // Exact SBI official 9-slab mapping + Khushiyon Ka Tyohar concessions/markups
+    // Actual Card Rates resolved by default (NOT festive offer); custom offer applies only when opted in
+    expect(resolveBankCibilRate('sbi', '780_799')?.ratePercent).toBe(8.35);
+    expect(resolveBankCibilRate('sbi', 'custom', 790)?.ratePercent).toBe(8.35);
+    expect(resolveBankCibilRate('sbi', 'custom', 760)?.ratePercent).toBe(8.45);
     expect(mapScoreToSbiSlab(830).regularSalariedRate).toBe(8.0);
-    expect(mapScoreToSbiSlab(790).festiveOfferRate).toBe(8.25);
-    expect(mapScoreToSbiSlab(760).festiveOfferRate).toBe(8.35);
     expect(mapScoreToSbiSlab(125).regularSalariedRate).toBe(9.1);
     expect(mapScoreToSbiSlab(-1).regularSalariedRate).toBe(8.65);
 
-    // 780-824 Festive 8.25% - Women 0.05% - Takeover/Resale 0.05% = 8.15%
+    // By default (no festive / offer-letter toggle): 780-824 actual 8.35% - Women 0.05% - Takeover 0.05% = 8.25%
     expect(
       computeSbiEffectiveRate({
         slabId: '780_824',
-        applyFestiveOffer: true,
+        womenBorrower: true,
+        takeoverOrReadyToMoveOrResale: true,
+      })
+    ).toBe(8.25);
+
+    // Explicitly opting into an offer-letter discount (10 bps) lowers 8.35% -> 8.15%
+    expect(
+      computeSbiEffectiveRate({
+        slabId: '780_824',
+        offerLetterDiscountBps: 10,
         womenBorrower: true,
         takeoverOrReadyToMoveOrResale: true,
       })
@@ -308,16 +326,18 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(
       computeSbiEffectiveRate({
         slabId: '750_779',
-        applyFestiveOffer: false,
         nonSalaried: true,
         maxgainOd: true,
         isCreProperty: true,
       })
     ).toBe(10.05);
 
-    expect(renderToString(
+    const sbiCardHtml = renderToString(
       <SbiCampaignRateCard loanAmount={7500000} tenureYears={20} fmt={fmt} onApplyBankRate={() => {}} />
-    )).toContain('Khushiyon Ka Tyohar');
+    );
+    expect(sbiCardHtml).toContain('Actual Card Rates (No Auto Offer)');
+    expect(sbiCardHtml).toContain('8.35');
+    expect(sbiCardHtml).not.toContain('Festive Offer');
 
     // Bank-wise eligibility comparison using Gross Annual Income
     const bankWiseAll = calculateBankWiseEligibilities({
@@ -427,5 +447,68 @@ describe('Phase D: loan-calculator modularization & parity', () => {
     expect(repoHtml).toContain('RBI Repo Rate Terminal');
     expect(repoHtml).toContain('Specific Date Repo Rate');
     expect(repoHtml).toContain('Bank-Wise EBLR Home Loan Impact');
+  });
+
+  it('covers all 10 required Indian banks, OD ₹90L/8.30%/₹5L math, ₹90L/30y EMI & custom Scorecard', () => {
+    const ids = BANK_COMPARISON_PROFILES.map((p) => p.core.id);
+    expect(ids).toEqual([
+      'sbi',
+      'hdfc',
+      'icici',
+      'axis',
+      'bob',
+      'union',
+      'canara',
+      'pnb',
+      'boi',
+      'central',
+    ]);
+
+    // Overdraft ₹90L @ 8.30% with ₹5L surplus -> effective ₹85L
+    const od = calculateOverdraftInterestImpact({
+      loanOutstanding: 9000000,
+      annualRatePercent: 8.3,
+      surplusDeposited: 500000,
+    });
+    expect(od.effectiveInterestBearingBalance).toBe(8500000);
+    expect(od.monthlyInterestSaved).toBe(3458);
+    expect(od.annualizedInterestSaved).toBe(41500);
+
+    // Default ₹90,00,000 / 30y / 8.30% using homeLoanEngine
+    const sc = createDefaultLoanScenario('₹90L @ 8.30%');
+    sc.loanAmount = 9000000;
+    sc.annualInterestRatePercent = 8.3;
+    sc.tenureYears = 30;
+    const baseline90L = calculateHomeLoan(sc);
+    expect(Math.round(baseline90L.calculatedRegularEmi)).toBe(67931);
+
+    // Custom Scorecard weight sensitivity: maximizing Overdraft weight rewards OD banks over non-OD banks
+    const defaultRank = computeWeightedBankScores(DEFAULT_SCORECARD_WEIGHTS);
+    expect(defaultRank).toHaveLength(10);
+
+    const odFocusedRank = computeWeightedBankScores({
+      lowestInterestRate: 5,
+      prepaymentFlexibility: 5,
+      chargeTransparency: 5,
+      digitalServicing: 5,
+      overdraftFacility: 70,
+      loanProcessingExperience: 5,
+      customerSupport: 5,
+    });
+    expect(odFocusedRank[0].profile.overdraft.offered).toBe(true);
+    expect(odFocusedRank[0].profile.core.id).toBe('sbi');
+
+    const platformHtml = renderToString(
+      <BankComparisonPlatformSection
+        currency="INR"
+        numberingSystem="indian"
+        fmt={fmt}
+        onApplyBankSelectionToMain={() => {}}
+      />
+    );
+    expect(platformHtml).toContain('Home Loan Comparison');
+    expect(platformHtml).toContain('State Bank of India (SBI)');
+    expect(platformHtml).toContain('Central Bank of India');
+    expect(platformHtml).toContain('Bank of India (BOI)');
   });
 });

@@ -32,7 +32,19 @@ import { LoanDocumentsChargesSection } from '@/features/loan-calculator/LoanDocu
 import { LoanEligibilitySection } from '@/features/loan-calculator/LoanEligibilitySection';
 import { AdSlot } from '@/features/ads';
 
-type LoanSubView = 'calculator' | 'eligibility' | 'bank_rates' | 'repo_rate' | 'docs_charges';
+type LoanSubView =
+  | 'calculator'
+  | 'bank_compare'
+  | 'eligibility'
+  | 'bank_rates'
+  | 'repo_rate'
+  | 'docs_charges';
+
+const LazyBankComparisonPlatform = React.lazy(() =>
+  import('@/features/loan-calculator/BankComparisonPlatformSection').then((m) => ({
+    default: m.BankComparisonPlatformSection,
+  }))
+);
 
 const LazyLoanChartsPanel = React.lazy(() =>
   import('@/features/loan-calculator/LoanChartsPanel').then((m) => ({
@@ -258,6 +270,7 @@ export function LoanCalculatorView({
               onChange={(val) => setSubView(val as LoanSubView)}
               tabs={[
                 { id: 'calculator', label: 'EMI & Tax Planner' },
+                { id: 'bank_compare', label: 'Compare 10 Banks (Research Hub)' },
                 { id: 'eligibility', label: 'Loan Eligibility' },
                 { id: 'bank_rates', label: 'Bank-Wise Interest Rates (PSU & Private)' },
                 { id: 'repo_rate', label: 'RBI Repo Rate & Forecast Chart' },
@@ -334,6 +347,24 @@ export function LoanCalculatorView({
                     ...prev,
                     annualInterestRatePercent: projectedRate,
                     selectedBankId: bankId ?? prev.selectedBankId,
+                  }));
+                  setSubView('calculator');
+                }}
+              />
+            </React.Suspense>
+          ) : subView === 'bank_compare' ? (
+            <React.Suspense
+              fallback={<LoadingFallback label="Loading 10-bank comparison platform..." />}
+            >
+              <LazyBankComparisonPlatform
+                currency={currency}
+                numberingSystem={numberingSystem}
+                fmt={fmt}
+                onApplyBankSelectionToMain={(bankId, ratePercent) => {
+                  updateActiveScenario((prev) => ({
+                    ...prev,
+                    selectedBankId: bankId,
+                    annualInterestRatePercent: ratePercent,
                   }));
                   setSubView('calculator');
                 }}
