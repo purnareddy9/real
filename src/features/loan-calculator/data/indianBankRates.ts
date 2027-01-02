@@ -206,22 +206,22 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     endingRatePercent: 9.3,
     ratesByCibil: {
       '800_plus': 8.0,
-      '780_799': 8.25,
-      '750_779': 8.35,
+      '780_799': 8.35,
+      '750_779': 8.45,
       '730_749': 8.55,
       '700_729': 8.55,
       below_700: 9.0,
     },
     processingFeePercentSalaried: 0.35,
     processingFeePercentSelfEmployed: 0.35,
-    processingFeeMinInr: 5000,
-    processingFeeMaxInr: 7500,
+    processingFeeMinInr: 3000,
+    processingFeeMaxInr: 12000,
     processingFeeSummary:
-      'Campaign (Oct–Dec 2026): 50% waiver · Min ₹5,000 + 18% GST · Max ₹7,500 + GST (Salaried) / ₹9,000 + GST (Non-Salaried)',
+      '0.35% of loan amount + GST (Standard Min ₹3,000 · Max ₹12,000 + GST; sanction-letter waivers optional)',
     prepaymentPolicy: 'Zero prepayment / foreclosure penalty on floating-rate individual home loans.',
     concessionNote:
-      'Khushiyon Ka Tyohar (disburse by 15.01.2027): Women -0.05%, Takeover/Resale/Ready-to-Move -0.05%, Non-Salaried +10 bps, Maxgain OD +50 bps, CRE +75/+100 bps.',
-    sourceName: "SBI Home Loan Rate Card · Festive Campaign 'Khushiyon Ka Tyohar'",
+      'Standard Card Rate shown by default. Women (-0.05%), Takeover/Resale/RTM (-0.05%), Non-Salaried (+10 bps), Maxgain OD (+50 bps), CRE (+75/+100 bps) apply per eligibility.',
+    sourceName: 'SBI Home Loan EBLR Card Rate Schedule',
     officialUrl: 'https://homeloans.sbi/',
     lastVerifiedDate: '2027-01-02',
   },
@@ -429,6 +429,66 @@ export const INDIAN_BANK_HOME_LOANS: BankHomeLoanProfile[] = [
     lastVerifiedDate: '2026-12-30',
   },
   {
+    id: 'boi',
+    name: 'Bank of India (BOI)',
+    shortName: 'BOI',
+    sector: 'psu',
+    country: 'India',
+    isMajor: true,
+    benchmarkType: 'RBLR (~8.85%)',
+    startingRatePercent: 7.85,
+    endingRatePercent: 10.75,
+    ratesByCibil: {
+      '800_plus': 8.0,
+      '780_799': 8.15,
+      '750_779': 8.25,
+      '730_749': 8.65,
+      '700_729': 9.15,
+      below_700: 10.75,
+    },
+    processingFeePercentSalaried: 0.35,
+    processingFeePercentSelfEmployed: 0.35,
+    processingFeeMinInr: 2500,
+    processingFeeMaxInr: 30000,
+    processingFeeSummary:
+      '0.35% of loan amount + GST (caps up to ₹30,000–₹35,000; periodic waivers for CIBIL ≥725)',
+    prepaymentPolicy: 'Nil prepayment / foreclosure charges on floating-rate individual loans.',
+    concessionNote: '840+ CIBIL tier qualifies down to ~7.85% p.a. (RBLR + CRP 0% - BSD 1.00%).',
+    sourceName: 'Bank of India Star Home Loan RBLR Schedule',
+    officialUrl: 'https://www.bankofindia.co.in/',
+    lastVerifiedDate: '2027-01-02',
+  },
+  {
+    id: 'central',
+    name: 'Central Bank of India',
+    shortName: 'Central Bank',
+    sector: 'psu',
+    country: 'India',
+    isMajor: true,
+    benchmarkType: 'RBLR (~9.00%)',
+    startingRatePercent: 7.95,
+    endingRatePercent: 10.0,
+    ratesByCibil: {
+      '800_plus': 7.95,
+      '780_799': 8.15,
+      '750_779': 8.35,
+      '730_749': 8.65,
+      '700_729': 9.0,
+      below_700: 9.5,
+    },
+    processingFeePercentSalaried: 0.5,
+    processingFeePercentSelfEmployed: 0.5,
+    processingFeeMinInr: 2000,
+    processingFeeMaxInr: 20000,
+    processingFeeSummary: 'Up to 0.50% of loan amount + GST (typically capped around ₹20,000 + GST)',
+    prepaymentPolicy: 'Nil on floating-rate individual home loans per RBI guidelines.',
+    concessionNote:
+      'Cent Grih Lakshmi (Women Borrowers) offers lower tiers (from ~7.75%); 3rd+ units priced at 8.45%–10.00%.',
+    sourceName: 'Central Bank of India Cent Home RBLR Disclosures',
+    officialUrl: 'https://www.centralbankofindia.co.in/',
+    lastVerifiedDate: '2027-01-02',
+  },
+  {
     id: 'federal',
     name: 'Federal Bank',
     shortName: 'Federal',
@@ -526,6 +586,18 @@ export const BANK_UNDERWRITING_NORMS: Record<string, BankUnderwritingNorms> = {
     selfEmployedFoirPercent: 50,
     maxTenureYears: 30,
     eligibilityNote: 'Private norm: ~55% FOIR salaried / ~50% self-employed',
+  },
+  boi: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% FOIR; BOI Star Diamond caters to higher-value limits',
+  },
+  central: {
+    salariedFoirPercent: 60,
+    selfEmployedFoirPercent: 55,
+    maxTenureYears: 30,
+    eligibilityNote: 'PSU norm: ~60% FOIR under Cent Home & Cent Grih Lakshmi schemes',
   },
 };
 
@@ -631,9 +703,9 @@ export interface SbiCibilSlab {
 }
 
 export const SBI_KHUSHIYON_CAMPAIGN = {
-  title: "SBI Home Loan Interest Rates — Festive Campaign 'Khushiyon Ka Tyohar'",
-  period: 'Oct 2026 – Dec 2026 (Disburse RLMS-sanctioned proposals by 15.01.2027)',
-  policyNote: 'Revised rates: +50 bps as per latest RBI monetary policy',
+  title: 'SBI Home Loan Interest Rates (Official EBLR Card Schedule)',
+  period: 'Standard Effective Salaried Card Rates (Seasonal Oct–Dec 2026 festive campaign ended 31 Dec 2026)',
+  policyNote: 'Policy Repo 6.00% benchmarked schedule',
   concessionEligibleText:
     '0.05% (5 bps) concession applicable — Takeover Home Loans (completed residential units only), Takeover of Top Up Loans along with HL Takeover, Ready-to-move Home Loans, Home Loans for Resale properties, Personal Loan Against Property.',
   womenConcessionPercent: 0.05,
@@ -643,9 +715,9 @@ export const SBI_KHUSHIYON_CAMPAIGN = {
   creSalariedMarkupPercent: 0.75, // +75 bps
   creNonSalariedMarkupPercent: 1.0, // +100 bps
   processingFeeNote:
-    '50% of applicable Processing Fee, with minimum ₹5,000 + GST (18%). Applicable structure: Min ₹5,000 + GST | Max ₹7,500 + GST (Salaried) | Max ₹9,000 + GST (Non-Salaried).',
+    'Standard Processing Fee: 0.35% + GST (Min ₹3,000 · Standard cap ₹12,000 + GST). Optional sanction-letter waiver tiers are applied only if explicitly selected.',
   additionalNote:
-    'No additional concessions (Privilege, Shaurya, CSP, Tie-ups, Energy Efficient, etc.) over the above rates.',
+    'Promotional campaign offers are disabled by default; actual card rates appear unless you explicitly apply an offer-letter discount.',
   slabs: [
     { id: 'gte_825', cibilLabel: '>= 825', regularSalariedRate: 8.0, festiveOfferRate: null },
     { id: '780_824', cibilLabel: '780 – 824', regularSalariedRate: 8.35, festiveOfferRate: 8.25 },
@@ -681,6 +753,7 @@ export function mapScoreToSbiSlab(score?: number): SbiCibilSlab {
 export function computeSbiEffectiveRate(params: {
   slabId: SbiCibilSlab['id'];
   applyFestiveOffer?: boolean;
+  offerLetterDiscountBps?: number;
   womenBorrower?: boolean;
   takeoverOrReadyToMoveOrResale?: boolean;
   nonSalaried?: boolean;
@@ -695,6 +768,9 @@ export function computeSbiEffectiveRate(params: {
       ? slab.festiveOfferRate
       : slab.regularSalariedRate;
 
+  if (params.offerLetterDiscountBps && params.offerLetterDiscountBps > 0) {
+    rate -= params.offerLetterDiscountBps / 100;
+  }
   if (params.womenBorrower) rate -= SBI_KHUSHIYON_CAMPAIGN.womenConcessionPercent;
   if (params.takeoverOrReadyToMoveOrResale) {
     rate -= SBI_KHUSHIYON_CAMPAIGN.takeoverResaleConcessionPercent;
@@ -719,7 +795,8 @@ export function resolveBankCibilRate(
   const effectiveTier = resolveEffectiveCibilTier(cibilRange, customCibilScore);
   if (bank.id === 'sbi' && cibilRange === 'custom' && customCibilScore !== undefined) {
     const slab = mapScoreToSbiSlab(customCibilScore);
-    const ratePercent = slab.festiveOfferRate ?? slab.regularSalariedRate;
+    // Always default to actual card rate (do not auto-apply expired festive offers)
+    const ratePercent = slab.regularSalariedRate;
     return { bank, ratePercent, effectiveTier };
   }
   const ratePercent = bank.ratesByCibil[effectiveTier] ?? bank.startingRatePercent;
@@ -812,6 +889,7 @@ export function estimateBankLoanCharges(params: {
   borrowerProfile: BorrowerProfileType;
   legalAndTechnicalInr: number;
   modtStampPercent: number;
+  applySbiOfferWaiver?: boolean;
 }): BankChargeEstimate {
   const bank = getBankById(params.bankId) ?? INDIAN_BANK_HOME_LOANS[0];
   const amount = Math.max(0, params.loanAmountInr || 0);
@@ -837,12 +915,17 @@ export function estimateBankLoanCharges(params: {
       : bank.processingFeePercentSelfEmployed;
 
   const maxCapInr =
-    bank.id === 'sbi' && params.borrowerProfile !== 'salaried_sep'
-      ? 9000
+    bank.id === 'sbi' && params.applySbiOfferWaiver
+      ? params.borrowerProfile === 'salaried_sep'
+        ? 7500
+        : 9000
       : bank.processingFeeMaxInr;
 
+  const minCapInr =
+    bank.id === 'sbi' && params.applySbiOfferWaiver ? 5000 : bank.processingFeeMinInr;
+
   let rawFee = Math.round((amount * feePct) / 100);
-  rawFee = Math.max(rawFee, bank.processingFeeMinInr);
+  rawFee = Math.max(rawFee, minCapInr);
   if (maxCapInr !== null) {
     rawFee = Math.min(rawFee, maxCapInr);
   }

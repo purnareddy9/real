@@ -2,6 +2,14 @@ export { LoanCalculatorView } from '@/features/loan-calculator/LoanCalculatorVie
 export type { LoanCalculatorViewProps } from '@/features/loan-calculator/LoanCalculatorView';
 export { LoanInputsPanel } from '@/features/loan-calculator/LoanInputsPanel';
 export { BankRatesDirectorySection } from '@/features/loan-calculator/BankRatesDirectorySection';
+export { BankComparisonPlatformSection } from '@/features/loan-calculator/BankComparisonPlatformSection';
+export {
+  BANK_COMPARISON_PROFILES,
+  COMPARISON_CORE_BANK_IDS,
+  DEFAULT_SCORECARD_WEIGHTS,
+  calculateOverdraftInterestImpact,
+  computeWeightedBankScores,
+} from '@/features/loan-calculator/data/bankComparisonMatrix';
 export { LoanDocumentsChargesSection } from '@/features/loan-calculator/LoanDocumentsChargesSection';
 export { LoanEligibilitySection } from '@/features/loan-calculator/LoanEligibilitySection';
 export { SbiCampaignRateCard } from '@/features/loan-calculator/SbiCampaignRateCard';
