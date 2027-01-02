@@ -32,6 +32,7 @@ import {
   resolveEffectiveCibilTier,
   type BankHomeLoanProfile,
 } from '@/features/loan-calculator/data/indianBankRates';
+import { SbiCampaignRateCard } from '@/features/loan-calculator/SbiCampaignRateCard';
 
 interface BankRatesDirectorySectionProps {
   loanAmount: number;
@@ -413,11 +414,22 @@ export function BankRatesDirectorySection({
           <div className="flex items-start gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 text-[11px] text-[var(--text-secondary)]">
             <ShieldCheck className="h-4 w-4 text-[var(--brand-primary)] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              <strong>Indicative Rate Disclaimer:</strong> Published India floating home loan rate ranges are benchmarked to RBI Policy Repo / EBLR schedules verified on 2026-12-30. Final interest rates vary by exact CIBIL bureau score, loan slab, salaried vs self-employed income, and women borrower concessions.
+              <strong>Indicative Rate Disclaimer:</strong> Published India floating home loan rate ranges are benchmarked to RBI Policy Repo / EBLR schedules &amp; official bank campaigns verified through 2027-01-02. Final interest rates vary by exact CIBIL bureau score, loan slab, salaried vs self-employed income, and women borrower concessions.
             </span>
           </div>
         </CardContent>
       </Card>
+
+      {sector !== 'private' && (
+        <SbiCampaignRateCard
+          loanAmount={loanAmount}
+          tenureYears={tenureYears}
+          fmt={fmt}
+          onApplyBankRate={(bank, nextCibilRange, ratePercent) =>
+            onApplyBankRate(bank, nextCibilRange, ratePercent)
+          }
+        />
+      )}
     </div>
   );
 }
