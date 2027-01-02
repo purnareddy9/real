@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { CheckCircle2, Info, Landmark, Sparkles } from 'lucide-react';
+import { CheckCircle2, Info, Landmark } from 'lucide-react';
 import type { CibilScoreRangeId } from '@/types/loan';
 import {
   Badge,
@@ -9,6 +9,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Label,
+  NumericTextInput,
 } from '@/shared/ui';
 import {
   INDIAN_BANK_HOME_LOANS,
@@ -58,7 +60,11 @@ export function SbiCampaignRateCard({
   );
 
   const [selectedSlabId, setSelectedSlabId] = React.useState<SbiCibilSlab['id']>('780_824');
-  const [applyFestiveOffer, setApplyFestiveOffer] = React.useState<boolean>(true);
+  // By default NO campaign or offer discounts are applied — user applies offers explicitly
+  const [applyOfferSection, setApplyOfferSection] = React.useState<boolean>(false);
+  const [applyPastFestiveOffer, setApplyPastFestiveOffer] = React.useState<boolean>(false);
+  const [offerLetterDiscountBps, setOfferLetterDiscountBps] = React.useState<number>(0);
+
   const [womenBorrower, setWomenBorrower] = React.useState<boolean>(false);
   const [takeoverOrRtm, setTakeoverOrRtm] = React.useState<boolean>(false);
   const [nonSalaried, setNonSalaried] = React.useState<boolean>(false);
@@ -73,7 +79,8 @@ export function SbiCampaignRateCard({
     () =>
       computeSbiEffectiveRate({
         slabId: selectedSlabId,
-        applyFestiveOffer,
+        applyFestiveOffer: applyOfferSection ? applyPastFestiveOffer : false,
+        offerLetterDiscountBps: applyOfferSection ? offerLetterDiscountBps : 0,
         womenBorrower,
         takeoverOrReadyToMoveOrResale: takeoverOrRtm,
         nonSalaried,
@@ -82,7 +89,9 @@ export function SbiCampaignRateCard({
       }),
     [
       selectedSlabId,
-      applyFestiveOffer,
+      applyOfferSection,
+      applyPastFestiveOffer,
+      offerLetterDiscountBps,
       womenBorrower,
       takeoverOrRtm,
       nonSalaried,
@@ -106,20 +115,19 @@ export function SbiCampaignRateCard({
               {SBI_KHUSHIYON_CAMPAIGN.period} · {SBI_KHUSHIYON_CAMPAIGN.policyNote}
             </CardDescription>
           </div>
-          <Badge variant="success">SBI Official Slab Grid</Badge>
+          <Badge variant="neutral">Actual Card Rates (No Auto Offer)</Badge>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* 9-Slab SBI CIBIL Grid */}
+          {/* 9-Slab Actual SBI CIBIL Grid */}
           <div className="lg:col-span-7 overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   <th className="py-2 px-3">CIBIL Score</th>
-                  <th className="py-2 px-3">Effective Rate (Salaried)</th>
-                  <th className="py-2 px-3">Festive Offer</th>
+                  <th className="py-2 px-3">Actual Effective Rate (Salaried)</th>
                   <th className="py-2 px-3 text-right">Select</th>
                 </tr>
               </thead>
@@ -132,25 +140,15 @@ export function SbiCampaignRateCard({
                       onClick={() => setSelectedSlabId(slab.id)}
                       className={`cursor-pointer transition-colors ${
                         active
-                          ? 'bg-emerald-50/75 dark:bg-emerald-950/25'
+                          ? 'bg-indigo-50/75 dark:bg-indigo-950/25'
                           : 'hover:bg-[var(--surface-elevated)]/60'
                       }`}
                     >
                       <td className="py-2 px-3 font-mono-num font-semibold text-[var(--text-primary)]">
                         {slab.cibilLabel}
                       </td>
-                      <td className="py-2 px-3 font-mono-num text-[var(--text-primary)]">
+                      <td className="py-2 px-3 font-mono-num font-semibold text-[var(--text-primary)]">
                         {slab.regularSalariedRate.toFixed(2)}%
-                      </td>
-                      <td className="py-2 px-3 font-mono-num">
-                        {slab.festiveOfferRate !== null ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400">
-                            <Sparkles className="h-3 w-3" aria-hidden="true" />
-                            {slab.festiveOfferRate.toFixed(2)}%
-                          </span>
-                        ) : (
-                          <span className="text-[var(--text-muted)]">—</span>
-                        )}
                       </td>
                       <td className="py-2 px-3 text-right">
                         <button
@@ -175,11 +173,11 @@ export function SbiCampaignRateCard({
             </table>
           </div>
 
-          {/* Interactive Concessions, Markups & Processing Fee Summary */}
+          {/* Standard Profile Adjustments + Explicit Optional Offer-Letter Input */}
           <div className="lg:col-span-5 space-y-3">
             <div className="slate-dark-summary rounded-2xl p-4 space-y-1.5">
               <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-slate-300">
-                SBI Applicable Rate ({selectedSlab.cibilLabel})
+                SBI Applicable Card Rate ({selectedSlab.cibilLabel})
               </span>
               <p className="font-editorial text-3xl font-semibold tabular-nums text-white">
                 {effectiveRate.toFixed(2)}% p.a.
@@ -193,20 +191,8 @@ export function SbiCampaignRateCard({
 
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 space-y-2 text-xs">
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Apply Official SBI Concessions &amp; Add-Ons
+                Standard Profile Concessions &amp; Add-Ons
               </span>
-
-              <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span className="inline-flex items-center gap-2 text-[var(--text-primary)]">
-                  <input
-                    type="checkbox"
-                    checked={applyFestiveOffer}
-                    onChange={(e) => setApplyFestiveOffer(e.target.checked)}
-                  />
-                  Festive Campaign (750–824)
-                </span>
-                <span className="font-mono-num font-semibold text-emerald-600">-0.10%</span>
-              </label>
 
               <label className="flex items-center justify-between gap-2 cursor-pointer">
                 <span className="inline-flex items-center gap-2 text-[var(--text-primary)]">
@@ -269,6 +255,62 @@ export function SbiCampaignRateCard({
                   +{nonSalaried ? '100' : '75'} bps
                 </span>
               </label>
+
+              {/* Explicit Opt-In Offer Letter / Expired Campaign Simulator */}
+              <div className="pt-2 mt-1 border-t border-[var(--border-subtle)] space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                    <input
+                      id="sbi-enable-offer-optin"
+                      type="checkbox"
+                      checked={applyOfferSection}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setApplyOfferSection(checked);
+                        if (!checked) {
+                          setApplyPastFestiveOffer(false);
+                          setOfferLetterDiscountBps(0);
+                        }
+                      }}
+                    />
+                    Apply Offer Letter / Special Discount
+                  </span>
+                  <span className="text-[10px] text-[var(--text-muted)]">Opt-in only</span>
+                </label>
+
+                {applyOfferSection && (
+                  <div className="space-y-2 pl-5">
+                    <div className="space-y-1">
+                      <Label htmlFor="sbi-offer-bps" className="text-[11px]">
+                        Sanction / Offer Letter Discount (bps)
+                      </Label>
+                      <NumericTextInput
+                        id="sbi-offer-bps"
+                        integer
+                        min={0}
+                        max={200}
+                        value={offerLetterDiscountBps}
+                        onValueChange={setOfferLetterDiscountBps}
+                        placeholder="e.g. 10 for -0.10%"
+                        className="min-h-8 py-1 text-xs"
+                      />
+                    </div>
+                    {selectedSlab.festiveOfferRate !== null && (
+                      <label className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)] cursor-pointer">
+                        <span className="inline-flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={applyPastFestiveOffer}
+                            onChange={(e) => setApplyPastFestiveOffer(e.target.checked)}
+                          />
+                          Historical Oct–Dec 2026 Festive (-10 bps)
+                        </span>
+                        <span className="text-[10px] text-amber-600">Ended 31 Dec</span>
+                      </label>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             <Button
@@ -284,11 +326,11 @@ export function SbiCampaignRateCard({
           </div>
         </div>
 
-        <div className="space-y-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20 p-3 text-[11px] text-[var(--text-secondary)]">
+        <div className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 text-[11px] text-[var(--text-secondary)]">
           <p className="flex items-start gap-2">
-            <Info className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <Info className="h-4 w-4 text-[var(--brand-primary)] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              <strong className="text-[var(--text-primary)]">Processing Fee (Campaign):</strong>{' '}
+              <strong className="text-[var(--text-primary)]">Processing Fee:</strong>{' '}
               {SBI_KHUSHIYON_CAMPAIGN.processingFeeNote}
             </span>
           </p>

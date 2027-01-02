@@ -9,6 +9,11 @@ import type {
 } from '@/types/loan';
 import { formatCurrency, roundCurrency } from '@/utils/formatters';
 
+import type {
+  ComprehensiveBankProfile,
+  RankedBankScorecardRow,
+} from '@/features/loan-calculator/data/bankComparisonMatrix';
+
 function slugify(text: string): string {
   return (
     text
@@ -169,4 +174,64 @@ export function exportLoanToPdf(
   });
 
   doc.save(`${slugify(scenario.name)}.pdf`);
+}
+
+export function exportBankComparisonToPdf(params: {
+  profiles: ComprehensiveBankProfile[];
+  rankedScores: RankedBankScorecardRow[];
+  cibilLabel: string;
+  cibilTierId: '800_plus' | '780_799' | '750_779' | '730_749' | 'below_700';
+  loanAmount: number;
+  tenureYears: number;
+  currency: CurrencyCode;
+  numberingSystem: NumberingSystem;
+}): void {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const fmt = (val: number) =>
+    formatCurrency(Math.round(val), params.currency, params.numberingSystem);
+
+  doc.setFontSize(15);
+  doc.setTextColor(15, 41, 74);
+  doc.text('PropValue — Indian Home Loan Bank Comparison & Scorecard Report', 40, 38);
+
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    `Sample Benchmark: ${fmt(params.loanAmount)} | Tenure: ${params.tenureYears} yrs | CIBIL Filter: ${params.cibilLabel} | Sources: Bank KFS/MITC & Official Portals (Verified 2027-01-02)`,
+    40,
+    56
+  );
+
+  const scoreByBank = new Map(
+    params.rankedScores.map((r) => [r.profile.core.id, r.weightedScoreOutOf100])
+  );
+
+  autoTable(doc, {
+    startY: 72,
+    head: [
+      [
+        'Bank',
+        'Sector',
+        'Advertised Range',
+        `CIBIL (${params.cibilLabel})`,
+        'Online Prepay',
+        'Overdraft Facility',
+        'Score (/100)',
+      ],
+    ],
+    body: params.profiles.map((p) => [
+      p.core.name,
+      p.core.sector === 'psu' ? 'PSU' : 'Private',
+      `${p.core.startingRatePercent.toFixed(2)}% – ${p.core.endingRatePercent.toFixed(2)}%`,
+      `${p.core.ratesByCibil[params.cibilTierId].toFixed(2)}%`,
+      p.prepayment.onlinePrepayment,
+      p.overdraft.offered ? p.overdraft.productName : 'Not offered / Not confirmed',
+      `${scoreByBank.get(p.core.id) ?? '-'}`,
+    ]),
+    styles: { fontSize: 8, cellPadding: 4 },
+    headStyles: { fillColor: [15, 41, 74], textColor: 255 },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+  });
+
+  doc.save('propvalue-home-loan-bank-comparison.pdf');
 }
